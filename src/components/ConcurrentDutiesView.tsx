@@ -109,18 +109,22 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
       const customReduction = isLeader ? 0 : (teacher.customReductionPeriods || 0);
       const totalReduction = hrReduction + dutyReduction + customReduction;
 
-      // Base standard periods:
+      // Base standard periods (TT 99/2026/TT-BGDĐT từ 30/11 - Tuần 13):
       // - Hiệu trưởng: 2t
-      // - Phó Hiệu trưởng: 4t
-      // - Tổng phụ trách Đội (Trường THCS Đốc Binh Kiều trên 28 lớp): Định mức 2 tiết/tuần (theo TT 28/2009 & TT 05/2025)
-      // - GV THPT: 17t, GV THCS: 19t
+      // - Phó Hiệu trưởng: 3t
+      // - Tổng phụ trách Đội: 6 tiết/tuần
+      // - Phụ trách công tác Đội (Thầy Võ Ngọc Đình Văn): 12 tiết/tuần
+      // - GV THPT: 18t, GV THCS: 20t
+      const isPhuTrachDoi = teacher.id === 'tch-khtn-15' || teacher.name === 'Võ Ngọc Đình Văn';
       const baseStandard = isHT
         ? 2
         : isPHT
-        ? 4
+        ? 3
         : isTPT
-        ? (teacher.baseStandardPeriods && teacher.baseStandardPeriods > 0 ? teacher.baseStandardPeriods : 2)
-        : (teacher.campus === 'THPTDBK' ? 17 : 19);
+        ? (teacher.baseStandardPeriods && teacher.baseStandardPeriods > 0 ? teacher.baseStandardPeriods : 6)
+        : isPhuTrachDoi
+        ? 12
+        : (teacher.campus === 'THPTDBK' ? 18 : 20);
 
       const targetPeriods = Math.max(0, baseStandard - totalReduction);
 
@@ -278,7 +282,7 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
             BẢNG TỔNG HỢP GIÁO VIÊN KIÊM NHIỆM & GIẢM ĐỊNH MỨC TIẾT DẠY
           </h1>
           <div className="text-[10pt] italic mt-0.5">
-            Năm học {config.academicYear} • Căn cứ theo Thông tư 28/2009, TT 15/2020 và TT 05/2025 của Bộ GD&ĐT
+            Năm học {config.academicYear} • Căn cứ theo Thông tư 05/2025/TT-BGDĐT và Thông tư 99/2026/TT-BGDĐT của Bộ GD&ĐT
           </div>
         </div>
       </div>
@@ -568,7 +572,7 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
                           )}
                           {t.isTPT && (
                             <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-orange-100 text-orange-800 border border-orange-300">
-                              TPT Đội (ĐM 2t)
+                              TPT Đội (ĐM 6t)
                             </span>
                           )}
                         </div>
@@ -636,7 +640,7 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
                                   </span>
                                 ) : (
                                   <span className="font-semibold text-[9px] px-1 rounded bg-orange-100 text-orange-900 border border-orange-200">
-                                    ĐM 2t/tuần
+                                    ĐM 6t/tuần
                                   </span>
                                 )}
                               </span>
@@ -691,18 +695,20 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
                       {/* Legal Basis */}
                       <td className="p-2 border border-slate-300 text-left text-[10px] text-slate-500 print:hidden">
                         {t.isLeader ? (
-                          <span>TT 28/2009 & TT 15/2017</span>
+                          <span>TT 05/2025 & TT 99/2026</span>
                         ) : t.isTPT ? (
-                          <div>• TPT Đội: ĐM 2t/tuần (TT 28/2009 & TT 05/2025)</div>
+                          <div>• TPT Đội: ĐM 6t/tuần từ T13 (TT 99/2026)</div>
+                        ) : (t.id === 'tch-khtn-15' || t.name === 'Võ Ngọc Đình Văn') ? (
+                          <div>• Phụ trách công tác Đội: ĐM 12t/tuần từ T13 (TT 99/2026)</div>
                         ) : t.totalReduction > 0 ? (
                           <div className="space-y-0.5">
-                            {t.isHomeroom && <div>• GVCN: TT 28/2009</div>}
-                            {t.isToTruongOrPho && <div>• Tổ CM: TT 15/2020</div>}
-                            {t.isOrganization && <div>• Đoàn/Đội/PC: TT 05/2025</div>}
-                            {t.isConNho && <div>• Con nhỏ: TT 28/2009</div>}
+                            {t.isHomeroom && <div>• GVCN: TT 99/2026</div>}
+                            {t.isToTruongOrPho && <div>• Tổ CM: TT 05/2025 & TT 99/2026</div>}
+                            {t.isOrganization && <div>• Đoàn/Đội/PC: TT 05/2025 & TT 99/2026</div>}
+                            {t.isConNho && <div>• Con nhỏ: TT 05/2025 & TT 99/2026</div>}
                           </div>
                         ) : (
-                          <span>Định mức chuẩn GVBM</span>
+                          <span>Định mức chuẩn GVBM (TT 99/2026)</span>
                         )}
                       </td>
                     </tr>
@@ -718,7 +724,7 @@ export const ConcurrentDutiesView: React.FC<ConcurrentDutiesViewProps> = ({
           <div className="flex items-center gap-1.5">
             <Info className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
             <span>
-              Căn cứ pháp lý: <strong>Thông tư 28/2009/TT-BGDĐT</strong>, <strong>Thông tư 15/2020/TT-BGDĐT</strong> và <strong>Thông tư 05/2025/TT-BGDĐT</strong> quy định chế độ làm việc đối với giáo viên phổ thông.
+              Căn cứ pháp lý: <strong>Thông tư 05/2025/TT-BGDĐT</strong> và <strong>Thông tư 99/2026/TT-BGDĐT</strong> (áp dụng từ 30/11 - Tuần 13) quy định chế độ làm việc đối với giáo viên phổ thông.
             </span>
           </div>
           <div className="shrink-0 font-bold text-slate-700">

@@ -275,7 +275,7 @@ const CONSOLIDATION_19_CLASSES_MAP: Record<
 
 // =========================================================================
 // MÔN TRÍ TUỆ NHÂN TẠO (AI) - 12 TIẾT / NĂM / LỚP (THEO FILE EXCEL TUẦN 11)
-// - Thời lượng: 12 tiết/lớp, mỗi tuần dạy 1 tiết bắt đầu từ Tuần 13 đến Tuần 24 (12 tuần x 1t = 12t)
+// - Thời lượng: 12 tiết/lớp, mỗi tuần dạy 1 tiết bắt đầu từ Tuần 15 đến Tuần 26 (12 tuần x 1t = 12t)
 // - Phân công đủ 53/53 lớp theo đúng bảng Excel dự thảo của Ban Giám Hiệu
 // =========================================================================
 export const DEFAULT_AI_CLASS_ASSIGNMENTS: Record<
@@ -289,63 +289,63 @@ export const DEFAULT_AI_CLASS_ASSIGNMENTS: Record<
   }
 > = {
   // --- Điểm chính (THPT - 14 lớp) ---
-  '10CB1': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T13-T24' },
-  '10CB2': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T13-T24' },
-  '10CB3': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T13-T24' },
-  '10CB4': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T13-T24' },
-  '10CB5': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T13-T24' },
-  '11CB1': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T13-T24' },
-  '11CB2': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T13-T24' },
-  '11CB3': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T13-T24' },
-  '11CB4': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T13-T24' },
-  '12CB1': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T13-T24' },
-  '12CB2': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T13-T24' },
-  '12CB3': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T13-T24' },
+  '10CB1': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T15-T26' },
+  '10CB2': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T15-T26' },
+  '10CB3': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T15-T26' },
+  '10CB4': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T15-T26' },
+  '10CB5': { teacherId: 'tch-av-9', teacherName: 'Lê Thị Thu Diễm', teacherCode: 'Diễm.LTT (10CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Diễm (Tin 10): 5 lớp (60t) • T15-T26' },
+  '11CB1': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T15-T26' },
+  '11CB2': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T15-T26' },
+  '11CB3': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T15-T26' },
+  '11CB4': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin 11): 5 lớp (60t) • T15-T26' },
+  '12CB1': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T15-T26' },
+  '12CB2': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T15-T26' },
+  '12CB3': { teacherId: 'tch-av-2', teacherName: 'Nguyễn Trung Hiếu', teacherCode: 'Hiếu.NT (TP-Tin)', campus: 'Điểm chính (THPT)', note: 'Thầy Hiếu (Tổ phó Tin): 3 lớp (36t) • T15-T26' },
   '12CB4': { teacherId: 'tch-av-8', teacherName: 'Đào Thị Ngọc Liên', teacherCode: 'Liên.ĐTN (11CB4)', campus: 'Điểm chính (THPT)', note: 'Cô Liên (Tin học): Nhận thêm 12CB4 (tổng 60t)' },
   '12CB5': { teacherId: 'tch-ls-2', teacherName: 'Trịnh Văn Sơn', teacherCode: 'Sơn.TV (TP-12CB5)', campus: 'Điểm chính (THPT)', note: 'Thầy Trịnh Văn Sơn (GVCN 12CB5): 1 lớp (12t)' },
 
   // --- Điểm THCS Đốc Binh Kiều (24 lớp) ---
-  '6A1': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng: 3 lớp 6A1-6A3 (36t) • T13-T24' },
-  '6A2': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng: 3 lớp 6A1-6A3 (36t) • T13-T24' },
-  '6A3': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng (GVCN 6A3): 3 lớp (36t) • T13-T24' },
+  '6A1': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng: 3 lớp 6A1-6A3 (36t) • T15-T26' },
+  '6A2': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng: 3 lớp 6A1-6A3 (36t) • T15-T26' },
+  '6A3': { teacherId: 'tch-av-14', teacherName: 'Bùi Kim Phướng', teacherCode: 'Phướng.BK (6A3)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Phướng (GVCN 6A3): 3 lớp (36t) • T15-T26' },
   '6A4': { teacherId: 'tch-ls-5', teacherName: 'Trần Văn Rỡ', teacherCode: 'Rỡ.TV (11CB3)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trần Văn Rỡ: 3 lớp AI (36t) + 1 GDĐP (35t)' },
   '6A5': { teacherId: 'tch-ls-5', teacherName: 'Trần Văn Rỡ', teacherCode: 'Rỡ.TV (11CB3)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trần Văn Rỡ: 3 lớp AI (36t) + 1 GDĐP (35t)' },
   '6A6': { teacherId: 'tch-ls-5', teacherName: 'Trần Văn Rỡ', teacherCode: 'Rỡ.TV (11CB3)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trần Văn Rỡ: 3 lớp AI (36t) + 1 GDĐP (35t)' },
-  '7A1': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T13-T24' },
+  '7A1': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T15-T26' },
   '7A2': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc (GVCN 7A2): 6 lớp (72t)' },
-  '7A3': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T13-T24' },
-  '7A4': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T13-T24' },
-  '7A5': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T13-T24' },
-  '7A6': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T13-T24' },
+  '7A3': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T15-T26' },
+  '7A4': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T15-T26' },
+  '7A5': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T15-T26' },
+  '7A6': { teacherId: 'tch-av-13', teacherName: 'Mai Phước Lộc', teacherCode: 'Lộc.MP (7A2)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Mai Phước Lộc: 6 lớp K7 (72t) • T15-T26' },
   '8A1': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) + 11CB1 GDĐP (35t)' },
-  '8A2': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T13-T24' },
-  '8A3': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T13-T24' },
-  '8A4': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T13-T24' },
-  '8A5': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T13-T24' },
-  '8A6': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T13-T24' },
-  '9A1': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T13-T24' },
-  '9A2': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T13-T24' },
-  '9A3': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T13-T24' },
-  '9A4': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T13-T24' },
-  '9A5': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T13-T24' },
-  '9A6': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T13-T24' },
+  '8A2': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T15-T26' },
+  '8A3': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T15-T26' },
+  '8A4': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T15-T26' },
+  '8A5': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T15-T26' },
+  '8A6': { teacherId: 'tch-av-7', teacherName: 'Nguyễn Thị Vân Anh', teacherCode: 'Anh.NTV (Con nhỏ)', campus: 'THCS Đốc Binh Kiều', note: 'Cô Vân Anh: 6 lớp AI (72t) • T15-T26' },
+  '9A1': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T15-T26' },
+  '9A2': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T15-T26' },
+  '9A3': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T15-T26' },
+  '9A4': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T15-T26' },
+  '9A5': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T15-T26' },
+  '9A6': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Đốc Binh Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T15-T26' },
 
   // --- Điểm THCS Tân Kiều (15 lớp) ---
-  '6A7': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T13-T24' },
-  '6A8': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T13-T24' },
-  '6A9': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T13-T24' },
-  '6A10': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T13-T24' },
+  '6A7': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T15-T26' },
+  '6A8': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T15-T26' },
+  '6A9': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T15-T26' },
+  '6A10': { teacherId: 'tch-ls-4', teacherName: 'Nguyễn Thị Bé Trang', teacherCode: 'Trang.NTB (12CB4)', campus: 'THCS Tân Kiều', note: 'Cô Nguyễn Thị Bé Trang: 4 lớp K6 TK (48t) • T15-T26' },
   '7A7': { teacherId: 'tch-av-6', teacherName: 'Trương Sơn Bền', teacherCode: 'Bền.TS', campus: 'THCS Tân Kiều', note: 'Thầy Trương Sơn Bền: 3 lớp AI (36t) + 3 GDĐP (105t)' },
-  '7A8': { teacherId: 'tch-av-6', teacherName: 'Trương Sơn Bền', teacherCode: 'Bền.TS', campus: 'THCS Tân Kiều', note: 'Thầy Trương Sơn Bền: 3 lớp AI (36t) • T13-T24' },
-  '7A9': { teacherId: 'tch-av-6', teacherName: 'Trương Sơn Bền', teacherCode: 'Bền.TS', campus: 'THCS Tân Kiều', note: 'Thầy Trương Sơn Bền: 3 lớp AI (36t) • T13-T24' },
+  '7A8': { teacherId: 'tch-av-6', teacherName: 'Trương Sơn Bền', teacherCode: 'Bền.TS', campus: 'THCS Tân Kiều', note: 'Thầy Trương Sơn Bền: 3 lớp AI (36t) • T15-T26' },
+  '7A9': { teacherId: 'tch-av-6', teacherName: 'Trương Sơn Bền', teacherCode: 'Bền.TS', campus: 'THCS Tân Kiều', note: 'Thầy Trương Sơn Bền: 3 lớp AI (36t) • T15-T26' },
   '8A7': { teacherId: 'tch-t-13', teacherName: 'Nguyễn Thành Tín', teacherCode: 'Tín.NT (9A10)', campus: 'THCS Tân Kiều', note: 'Thầy Tín: 2 lớp AI (24t) + 2 GDĐP (70t)' },
   '8A8': { teacherId: 'tch-t-13', teacherName: 'Nguyễn Thành Tín', teacherCode: 'Tín.NT (9A10)', campus: 'THCS Tân Kiều', note: 'Thầy Tín: 2 lớp AI (24t) + 2 GDĐP (70t)' },
   '8A9': { teacherId: 'tch-t-1', teacherName: 'Nguyễn Văn Tới', teacherCode: 'Tới.NV (TT)', campus: 'THCS Tân Kiều', note: 'Thầy Tới: 2 lớp AI (24t) + 1 GDĐP (35t)' },
   '8A10': { teacherId: 'tch-t-1', teacherName: 'Nguyễn Văn Tới', teacherCode: 'Tới.NV (TT)', campus: 'THCS Tân Kiều', note: 'Thầy Tới: 2 lớp AI (24t) + 1 GDĐP (35t)' },
-  '9A7': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Tân Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T13-T24' },
-  '9A8': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Tân Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T13-T24' },
-  '9A9': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Tân Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T13-T24' },
-  '9A10': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Tân Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T13-T24' },
+  '9A7': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Tân Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T15-T26' },
+  '9A8': { teacherId: 'tch-bgh-2', teacherName: 'Nguyễn Minh Trí', teacherCode: 'Trí.NM (PHT)', campus: 'THCS Tân Kiều', note: 'Thầy Trí (PHT): 5 lớp (60t) • T15-T26' },
+  '9A9': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Tân Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T15-T26' },
+  '9A10': { teacherId: 'tch-bgh-1', teacherName: 'Lê Thanh Cường', teacherCode: 'Cường.LT (HT)', campus: 'THCS Tân Kiều', note: 'Thầy Cường (HT): 5 lớp (60t) • T15-T26' },
 };
 
 // =========================================================================
@@ -553,12 +553,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return out;
   };
 
-  // Helper to build AI slots for a week (12 tiết/năm/lớp, 1 tiết/tuần từ Tuần 13 đến Tuần 24)
+  // Helper to build AI slots for a week (12 tiết/năm/lớp, 1 tiết/tuần từ Tuần 15 đến Tuần 26)
   const buildAiSlotsForWeek = (
     w: number,
     activeAiMap: Record<string, string>
   ): TimetableSlot[] => {
-    if (w < 13 || w > 24) return [];
+    if (w < 15 || w > 26) return [];
 
     const tLookup = new Map(teachers.map((t) => [t.id, t]));
     const out: TimetableSlot[] = [];
@@ -665,7 +665,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
       // 2. Gắn GDĐP (W11-W27: 2t/tuần, W28: 1t/tuần = đủ 35t)
       const gddpSlots = buildGddpSlotsForWeek(w, defaultGddpMap, 'FROM_WEEK_11_2T');
-      // 3. Gắn AI (W13-W24: 1t/tuần = đủ 12t)
+      // 3. Gắn AI (W15-W26: 1t/tuần = đủ 12t)
       const aiSlots = buildAiSlotsForWeek(w, defaultAiMap);
 
       plan[w] = {
@@ -704,6 +704,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v14',
         'docbinhkieu_draft_sandbox_cloud_cache_v13',
         'docbinhkieu_draft_sandbox_v12_cloud_reconciled',
         'docbinhkieu_draft_sandbox_cloud_cache_v12',
@@ -961,7 +962,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       setActionBannerMessage({
         type: 'success',
         title: 'Đã áp dụng chính thức phân công GDĐP, Trí tuệ AI & Địa lí sang tab Số Tiết Thực Dạy!',
-        detail: `Môn Giáo dục địa phương (T11–27: 2t/tuần, T28: 1t = 35t/lớp), môn Trí tuệ nhân tạo AI (T13–24: 1t/tuần = 12t/lớp) và chuyển đổi môn Địa lí từ Tuần 13 (Thầy Tuấn +7A2–7A4, Cô Đỉnh -7A2–7A4 +9A2–9A4, Cô Lý -9A2–9A4) đã được cập nhật chính thức vào bảng Số Tiết Thực Dạy${res.cloudSynced ? ' và đồng bộ lên Đám Mây Firestore.' : '.'}`,
+        detail: `Môn Giáo dục địa phương (T11–27: 2t/tuần, T28: 1t = 35t/lớp), môn Trí tuệ nhân tạo AI (T15–26: 1t/tuần = 12t/lớp) và chuyển đổi môn Địa lí từ Tuần 13 (Thầy Tuấn +7A2–7A4, Cô Đỉnh -7A2–7A4 +9A2–9A4, Cô Lý -9A2–9A4) đã được cập nhật chính thức vào bảng Số Tiết Thực Dạy${res.cloudSynced ? ' và đồng bộ lên Đám Mây Firestore.' : '.'}`,
       });
       if (onShowToast) {
         onShowToast('✓ Đã chuyển phân công GDĐP, Trí tuệ AI & Địa lí từ Dự thảo sang tab Số Tiết Thực Dạy!');
@@ -1031,9 +1032,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Nạp Bản Dự Thảo Phân Công Chuyên Môn (GDĐP T11+, AI & Đổi Địa Lí T13+)',
+    title: 'Đã Nạp Bản Dự Thảo Phân Công Chuyên Môn (GDĐP T11+, Đổi Địa Lí T13+, AI T15+)',
     detail:
-      'Bao gồm: (1) Đổi Địa lí từ Tuần 13 (Tuần 11–12 giữ nguyên): Thầy Tuấn nhận 7A2-7A4 từ Cô Đỉnh, Cô Đỉnh nhận 9A2-9A4 từ Cô Lý; (2) GDĐP 2t/tuần từ Tuần 11–27 & 1t Tuần 28 = đủ 35t; (3) AI 1t/tuần từ Tuần 13–24 = đủ 12t (riêng lớp 9A9 môn GDĐP giao Thầy Phạm Biên Thùy theo TKB Tuần 11).',
+      'Bao gồm: (1) Đổi Địa lí từ Tuần 13 (Tuần 11–12 giữ nguyên): Thầy Tuấn nhận 7A2-7A4 từ Cô Đỉnh, Cô Đỉnh nhận 9A2-9A4 từ Cô Lý; (2) GDĐP 2t/tuần từ Tuần 11–27 & 1t Tuần 28 = đủ 35t; (3) AI 1t/tuần từ Tuần 15–26 = đủ 12t (áp dụng định mức TT 99/2026 từ Tuần 13).',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1053,12 +1054,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return initialMap;
   });
 
-  // Check if AI slots are currently active in the draft (weeks 13-24)
+  // Check if AI slots are currently active in the draft (weeks 15-26)
   const isAiCurrentlyInDraft = useMemo(() => {
-    const w13 = draftWeeklyTimetables[13]?.slots || [];
+    const w15 = draftWeeklyTimetables[15]?.slots || [];
     const w19 = draftWeeklyTimetables[19]?.slots || [];
     return (
-      w13.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ')) ||
+      w15.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ')) ||
       w19.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ'))
     );
   }, [draftWeeklyTimetables]);
@@ -1100,7 +1101,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   // =========================================================================
   const baseActualWorkloads = useMemo(() => {
     return calculateAllActualWorkloads(
-      11,
+      13,
       teachers,
       departments,
       classes,
@@ -1117,7 +1118,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
   const draftActualWorkloads = useMemo(() => {
     return calculateAllActualWorkloads(
-      11,
+      13,
       teachers,
       departments,
       classes,
@@ -1210,16 +1211,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       }
     });
 
-    // Compare Draft AI slots (Tuần 13..24: 1t/tuần = 12t/năm) against Official Week 13 slots
+    // Compare Draft AI slots (Tuần 15..26: 1t/tuần = 12t/năm) against Official Week 15 slots
+    const officialW15Slots = getSlotsForWeek(15, weeklyTimetables, timetable, { teachers });
     const baseAiByClass = new Map<string, TimetableSlot>();
-    officialW13Slots.forEach((slot) => {
+    officialW15Slots.forEach((slot) => {
       if (slot.subjectId === 'sub-ai' || slot.subjectName?.toLowerCase().includes('trí tuệ')) {
         if (slot.className) baseAiByClass.set(slot.className, slot);
       }
     });
 
     const aiSampleSlots =
-      draftWeeklyTimetables[13]?.slots || draftWeeklyTimetables[19]?.slots || [];
+      draftWeeklyTimetables[15]?.slots || draftWeeklyTimetables[19]?.slots || [];
     const seenAiClass = new Set<string>();
     aiSampleSlots.forEach((draftSlot) => {
       const isAi =
@@ -1238,13 +1240,13 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           period: draftSlot.period,
           session: draftSlot.session,
           subjectName: 'Trí tuệ nhân tạo (AI)',
-          oldTeacherName: baseAi?.teacherName || '— (Từ Tuần 13)',
+          oldTeacherName: baseAi?.teacherName || '— (Từ Tuần 15)',
           oldTeacherCode: baseAi?.teacherCode || '—',
           newTeacherName: draftSlot.teacherName || '',
           newTeacherCode: draftSlot.teacherCode || '',
           reason: baseAi
             ? `Điều chỉnh GV môn AI (${baseAi.teacherName} ➔ ${draftSlot.teacherName})`
-            : 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 13 đến Tuần 24)',
+            : 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 15 đến Tuần 26)',
         });
 
         const label = `${clsName} (AI - 12t)`;
@@ -1412,7 +1414,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             : 'bg-emerald-100 text-emerald-800 border-emerald-200',
         note:
           deltas.filter((d) => d.campus.includes('THPT')).length > 0
-            ? 'Bù tiết bằng môn GDĐP (35t/lớp từ T11) & môn AI (12t/lớp từ T13)'
+            ? 'Bù tiết bằng môn GDĐP (35t/lớp từ T11) & môn AI (12t/lớp từ T15)'
             : 'Bảo toàn tuyệt đối, không có bất kỳ xáo trộn nào ở cấp THPT',
       },
       {
@@ -1430,7 +1432,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             ? 'Đổi Địa lí + GDĐP + AI'
             : 'Ổn định 100%',
         badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-        note: 'Đổi Địa lí 7A2-7A4 & 9A2-9A4 (Tuấn/Đỉnh/Lý) + GDĐP & AI theo bảng Excel',
+        note: 'Đổi Địa lí 7A2-7A4 & 9A2-9A4 (Tuấn/Đỉnh/Lý) + GDĐP & AI (T15-T26) theo bảng Excel',
       },
       {
         campusKey: 'THCS_TK',
@@ -1447,7 +1449,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             ? 'Bổ sung GDĐP + AI'
             : 'Ổn định 100%',
         badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-        note: 'Bổ sung phân công GDĐP (35t từ T11) & AI (12t từ T13) cho 14 lớp K6–K9 Tân Kiều',
+        note: 'Bổ sung phân công GDĐP (35t từ T11) & AI (12t từ T15) cho 15 lớp K6–K9 Tân Kiều',
       },
     ];
 
@@ -1683,9 +1685,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã nạp lại toàn bộ Dự thảo (GDĐP T11+, AI & Đổi Địa lí T13+)!',
+      title: 'Đã nạp lại toàn bộ Dự thảo (GDĐP T11+, Đổi Địa lí T13+, AI T15+)!',
       detail:
-        'Tuần 1–12 giữ nguyên Địa lí gốc; từ Tuần 13+: Địa lí 7A2-7A4 sang Thầy Tuấn, 9A2-9A4 sang Cô Đỉnh (Cô Lý giảm 9A2-9A4); GDĐP 2t/tuần T11-T27 & 1t T28 (= 35t); AI 1t/tuần T13-T24 (= 12t).',
+        'Tuần 1–12 giữ nguyên Địa lí gốc; từ Tuần 13+: áp dụng định mức TT 99/2026 & đổi Địa lí 7A2-7A4 sang Thầy Tuấn, 9A2-9A4 sang Cô Đỉnh (Cô Lý giảm 9A2-9A4); GDĐP 2t/tuần T11-T27 & 1t T28 (= 35t); AI 1t/tuần T15-T26 (= 12t).',
     });
 
     if (onShowToast) {
@@ -1756,7 +1758,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     };
   }, [classes, aiCustomClassTeacherMap]);
 
-  // 2.5. ACTION: Apply / Update Pilot AI Subject Assignments (12 tiết/năm/lớp, 1t/tuần từ Tuần 13 đến Tuần 24)
+  // 2.5. ACTION: Apply / Update Pilot AI Subject Assignments (12 tiết/năm/lớp, 1t/tuần từ Tuần 15 đến Tuần 26)
   const handleApplyAiAssignment = (customAssignments?: Record<string, string>) => {
     const activeMap = customAssignments || aiCustomClassTeacherMap;
     const nextDraft: Record<number, SchoolTimetable> = {};
@@ -1772,8 +1774,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         (s) => s.subjectId !== 'sub-ai' && !s.subjectName?.toLowerCase().includes('trí tuệ')
       );
 
-      // Tuần 13 đến Tuần 24 (12 tuần): 1 tiết/tuần => Đủ 12 tiết/năm/lớp
-      if (w >= 13 && w <= 24) {
+      // Tuần 15 đến Tuần 26 (12 tuần): 1 tiết/tuần => Đủ 12 tiết/năm/lớp
+      if (w >= 15 && w <= 26) {
         const aiSlotsToAdd = buildAiSlotsForWeek(w, activeMap);
         nextDraft[w] = {
           id: `draft-tkb-week-${w}`,
@@ -1795,17 +1797,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       }
     }
 
-    persistDraft(nextDraft, gddpCustomClassTeacherMap, activeMap, 'Cập nhật phân công môn AI (Tuần 13-24)');
+    persistDraft(nextDraft, gddpCustomClassTeacherMap, activeMap, 'Cập nhật phân công môn AI (Tuần 15-26)');
     setIsDiffDrawerOpen(true);
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã cập nhật phân công môn Trí tuệ nhân tạo (AI) từ Tuần 13 đến Tuần 24!',
-      detail: `Áp dụng 12 tiết/năm/lớp (1 tiết/tuần trong 12 tuần: Tuần 13 ➔ Tuần 24) cho toàn bộ 53 lớp theo đúng bảng Excel dự thảo.`,
+      title: 'Đã cập nhật phân công môn Trí tuệ nhân tạo (AI) từ Tuần 15 đến Tuần 26!',
+      detail: `Áp dụng 12 tiết/năm/lớp (1 tiết/tuần trong 12 tuần: Tuần 15 ➔ Tuần 26) cho toàn bộ 53 lớp theo đúng bảng Excel dự thảo.`,
     });
 
     if (onShowToast) {
       onShowToast(
-        `✓ Đã cập nhật phân công môn AI (1t/tuần từ Tuần 13 - 24 = 12t/lớp)!`
+        `✓ Đã cập nhật phân công môn AI (1t/tuần từ Tuần 15 - 26 = 12t/lớp)!`
       );
     }
   };
@@ -2345,45 +2347,41 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           </div>
         </div>
 
-        {/* Audit Reconciled Chips: Thầy Bền -175t, Thầy Thảo -140t, etc. */}
+        {/* Audit Reconciled Chips (dynamically synced with TT 99/2026 & Số Tiết Thực Dạy) */}
         <div className="bg-slate-950/40 rounded-xl p-2.5 border border-white/10 flex flex-wrap items-center gap-2 text-xs">
           <span className="font-extrabold text-amber-300 flex items-center gap-1 shrink-0">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            Đối Soát Chuẩn 100% Số Tiết Thực Dạy:
+            Đối Soát Chuẩn 100% Số Tiết Thực Dạy (TT 99/2026):
           </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Trương Sơn Bền: <b className="text-white">-175t</b> (Dạy 12/17t)
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Phan Thanh Thảo (PHT): <b className="text-white">-140t</b> (Dạy 0/4t)
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Cao Văn Tùng: <b className="text-white">-210t</b>
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Cô Lê Hồng Thúy: <b className="text-white">-210t</b>
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Trần Phi Hải: <b className="text-white">-143t</b>
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Ngô Anh Tuấn: <b className="text-white">-111t</b>
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Thầy Nguyễn Thành Tín: <b className="text-white">-105t</b>
-          </span>
-          <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
-            Cô Châu Thị Kim Hà: <b className="text-white">-105t</b>
-          </span>
+          {[
+            { id: 'tch-av-6', label: 'Thầy Trương Sơn Bền', showWeekly: true },
+            { id: 'tch-bgh-3', label: 'Thầy Phan Thanh Thảo (PHT)', showWeekly: true },
+            { id: 'tch-khtn-5', label: 'Thầy Cao Văn Tùng', showWeekly: false },
+            { id: 'tch-ls-1', label: 'Cô Lê Hồng Thúy', showWeekly: false },
+            { id: 'tch-khtn-22', label: 'Thầy Trần Phi Hải', showWeekly: false },
+            { id: 'tch-ls-7', label: 'Thầy Ngô Anh Tuấn', showWeekly: false },
+            { id: 'tch-t-13', label: 'Thầy Nguyễn Thành Tín', showWeekly: false },
+            { id: 'tch-ls-14', label: 'Cô Châu Thị Kim Hà', showWeekly: false },
+          ].map((item) => {
+            const w = baseWorkloadMap.get(item.id);
+            const bal = w?.semesterBalance ?? 0;
+            const balStr = `${bal > 0 ? `+${bal}` : bal}t`;
+            return (
+              <span key={item.id} className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-200 border border-rose-500/40 font-bold shrink-0">
+                {item.label}: <b className="text-white">{balStr}</b>
+                {item.showWeekly && w ? ` (Dạy ${w.teachingPeriods}/${w.standardPeriods}t)` : ''}
+              </span>
+            );
+          })}
         </div>
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-1">
           <div className="space-y-1">
             <h2 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
-              Dự Thảo Phân Công Mới • Áp Dụng Từ Tuần 11 (Theo File Excel)
+              Dự Thảo Phân Công Mới • Định Mức TT 99/2026 (Từ Tuần 13)
             </h2>
             <p className="text-xs text-purple-200/90 max-w-3xl leading-relaxed">
-              Bao gồm đổi Địa lí từ <b>Tuần 13</b> (Tuần 11–12 giữ nguyên; Thầy Tuấn +7A2-7A4, Cô Đỉnh -7A2-7A4 +9A2-9A4, Cô Lý -9A2-9A4), môn <b>GDĐP</b> (2t/tuần T11–T27, 1t T28 = 35t) và môn <b>AI</b> (1t/tuần T13–T24 = 12t). Đồng bộ Đám Mây Firestore ổn định trên mọi thiết bị.
+              Áp dụng <b>Thông tư 99/2026</b> từ Tuần 13 (THCS 20t, THPT 18t, PHT 3t, Cô Lý 6t, Thầy Văn 12t, Thầy Hiếu CNTT 3t), đổi Địa lí từ <b>Tuần 13</b>, môn <b>GDĐP</b> (2t/tuần T11–T27, 1t T28 = 35t) và môn <b>AI</b> (1t/tuần T15–T26 = 12t). Đồng bộ Đám Mây Firestore ổn định trên mọi thiết bị.
             </p>
           </div>
 
@@ -2439,7 +2437,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               )}
             </button>
 
-            {/* Tool 3: Thêm môn Trí tuệ nhân tạo AI (12t từ Tuần 13) */}
+            {/* Tool 3: Thêm môn Trí tuệ nhân tạo AI (12t từ Tuần 15) */}
             <button
               onClick={() => {
                 setIsAiAssignmentDrawerOpen(!isAiAssignmentDrawerOpen);
@@ -2454,17 +2452,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   ? 'bg-purple-600/90 hover:bg-purple-700 text-white border border-purple-400/50'
                   : 'bg-white/10 hover:bg-white/20 text-purple-200 hover:text-white border border-purple-400/40'
               }`}
-              title="3/ Phân công môn Trí tuệ nhân tạo (AI) 1t/tuần từ Tuần 13 - 24 = 12t/lớp"
+              title="3/ Phân công môn Trí tuệ nhân tạo (AI) 1t/tuần từ Tuần 15 - 26 = 12t/lớp"
             >
               <Cpu className="w-4 h-4 text-purple-200" />
-              <span>3/ Môn Trí Tuệ AI (T13: 12t)</span>
+              <span>3/ Môn Trí Tuệ AI (T15: 12t)</span>
               {isAiCurrentlyInDraft ? (
                 <span className="px-1.5 py-0.2 bg-emerald-400 text-slate-950 rounded-full text-[10px] font-black">
                   Đang Bật
                 </span>
               ) : (
                 <span className="px-1.5 py-0.2 bg-white/20 text-white rounded-full text-[10px]">
-                  T13-T24
+                  T15-T26
                 </span>
               )}
             </button>
@@ -2508,7 +2506,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               onClick={handlePublishGddpAiToOfficial}
               disabled={isPublishingOfficial}
               className="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-60"
-              title="Áp dụng phân công mới môn Giáo dục địa phương (T11+), Trí tuệ AI (T13+) & Địa lí (T13+) từ Dự thảo sang tab Số Tiết Thực Dạy"
+              title="Áp dụng phân công mới môn Giáo dục địa phương (T11+), Địa lí (T13+) & Trí tuệ AI (T15+) từ Dự thảo sang tab Số Tiết Thực Dạy"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
@@ -3284,12 +3282,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-                    Phân Công Môn Trí Tuệ Nhân Tạo (AI) - 12 Tiết / Năm / Lớp (Từ Tuần 13)
+                    Phân Công Môn Trí Tuệ Nhân Tạo (AI) - 12 Tiết / Năm / Lớp (Từ Tuần 15)
                   </h3>
                   {isAiCurrentlyInDraft ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center gap-1 shadow-2xs">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Đang áp dụng (1t/tuần từ Tuần 13 đến Tuần 24 = 12t)
+                      Đang áp dụng (1t/tuần từ Tuần 15 đến Tuần 26 = 12t)
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-medium text-xs">
@@ -3298,8 +3296,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-purple-200/90 mt-1 max-w-3xl leading-relaxed">
-                  • <b>Thời lượng:</b> <b>12 tiết/năm/lớp</b>, dạy <b>1 tiết/tuần</b> bắt đầu từ <b>Tuần 13 đến Tuần 24</b> (đủ 12 tuần).<br />
-                  • <b>Phân công theo file Excel Tuần 11:</b> Đủ 53/53 lớp (14 giáo viên tham gia giảng dạy).
+                  • <b>Thời lượng:</b> <b>12 tiết/năm/lớp</b>, dạy <b>1 tiết/tuần</b> bắt đầu từ <b>Tuần 15 đến Tuần 26</b> (đủ 12 tuần).<br />
+                  • <b>Phân công theo file Excel:</b> Đủ 53/53 lớp (14 giáo viên tham gia giảng dạy).
                 </p>
               </div>
             </div>
@@ -3330,7 +3328,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <Zap className="w-4 h-4 fill-current" />
-                  Áp Dụng Môn AI (Từ Tuần 13)
+                  Áp Dụng Môn AI (Từ Tuần 15)
                 </button>
               )}
               <button
@@ -3718,7 +3716,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                               : 'THCS Tân Kiều'}
                           </td>
                           <td className="py-2 px-3 text-center font-mono text-slate-700">
-                            1t/w T13-24 (12t)
+                            1t/w T15-26 (12t)
                           </td>
                           <td className="py-2 px-3">
                             <select
@@ -3835,7 +3833,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   <span>1. Nghịch Lý Bị Kẹp Định Mức Do Làm GVCN</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Cả 3 giáo viên Tin học THCS (<b>Cô Phướng</b> - 6A3, <b>Thầy Hậu</b> - 8A9, <b>Thầy Lộc</b> - 7A2) đều bị phân làm GVCN, kéo định mức xuống <b>15 tiết/tuần</b>. Trong khi số lớp Tin học tại chỗ quá đông (24 lớp DBK, 15 lớp TK), khiến toàn bộ 4 tiết/tuần định mức bị biến thành <b>tiết thừa giờ phải trả tiền (+140t/năm/người)</b>!
+                  Cả 3 giáo viên Tin học THCS (<b>Cô Phướng</b> - 6A3, <b>Thầy Hậu</b> - 8A9, <b>Thầy Lộc</b> - 7A2) đều bị phân làm GVCN, kéo định mức xuống <b>16 tiết/tuần (TT 99/2026)</b>. Trong khi số lớp Tin học tại chỗ quá đông (24 lớp DBK, 15 lớp TK), khiến toàn bộ 4 tiết/tuần định mức bị biến thành <b>tiết thừa giờ phải trả tiền (+140t/năm/người)</b>!
                 </p>
               </div>
 
@@ -3844,7 +3842,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   <span>2. Mất Cân Đối Giữa THPT & THCS</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Điểm chính THPT có 3 GV Tin học (Hiếu, Liên, Diễm) cho 14 lớp (tải nhẹ 10-14t/tuần). <b>Thầy Hiếu</b> thậm chí đang <b>thiếu sâu -175 tiết/năm</b>. Ngược lại, <b>Thầy Hậu</b> một mình gánh trọn 15 lớp Tân Kiều (+280t) và <b>Cô Phướng</b> gánh 18 lớp DBK (+420t, vượt trần 200h luật định)!
+                  Điểm chính THPT có 3 GV Tin học (Hiếu, Liên, Diễm) cho 14 lớp (tải nhẹ 10-14t/tuần). <b>Thầy Hiếu</b> (ĐM 18t - 4t kiêm nhiệm = 14t/w) hiện vẫn đang <b>thiếu {Math.abs(baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0)} tiết/năm</b>. Ngược lại, <b>Thầy Hậu</b> một mình gánh trọn 15 lớp Tân Kiều và <b>Cô Phướng</b> gánh 18 lớp DBK (vượt trần 200h luật định)!
                 </p>
               </div>
 
@@ -3853,7 +3851,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   <span>3. Nguy Cơ "Vỡ Quỹ Thời Gian" Khi Thêm Môn AI</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Môn Trí Tuệ AI (12 tiết/HK2 x 53 lớp = <b>636 tiết toàn trường</b>). Nếu dồn tiếp cho GV Tin học cơ sở mà không tái cấu trúc, Điểm THCS Đốc Binh Kiều và Tân Kiều sẽ rơi vào tình trạng kiệt sức và vượt ngân sách chi trả phụ cấp thừa giờ!
+                  Môn Trí Tuệ AI (12 tiết từ Tuần 15–26 x 53 lớp = <b>636 tiết toàn trường</b>). Nếu dồn tiếp cho GV Tin học cơ sở mà không tái cấu trúc, Điểm THCS Đốc Binh Kiều và Tân Kiều sẽ rơi vào tình trạng kiệt sức và vượt ngân sách chi trả phụ cấp thừa giờ!
                 </p>
               </div>
             </div>
@@ -3880,10 +3878,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 </div>
                 <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
                   <p>
-                    • <b>Hành động:</b> Rút vai trò GVCN lớp 6A3 của Cô Bùi Kim Phướng và lớp 8A9 của Thầy Lê Phước Hậu. Chuyển giao chủ nhiệm cho các thầy cô bộ môn đang <b>thiếu tiết nặng (-70t đến -143t/năm)</b> như Thầy Trần Phi Hải (-143t), Thầy Nguyễn Thành Tín (-105t), Cô Châu Thị Kim Hà (-105t), Thầy Trương Văn Nghĩa (-70t).
+                    • <b>Hành động:</b> Rút vai trò GVCN lớp 6A3 của Cô Bùi Kim Phướng và lớp 8A9 của Thầy Lê Phước Hậu. Chuyển giao chủ nhiệm cho các thầy cô bộ môn đang <b>thiếu tiết nặng</b> như Thầy Trần Phi Hải, Thầy Nguyễn Thành Tín, Cô Châu Thị Kim Hà, Thầy Trương Văn Nghĩa.
                   </p>
                   <p className="text-amber-200">
-                    • <b>Hiệu quả kép:</b> Trả lại định mức chuẩn 19 tiết/tuần. Giảm ngay lập tức <b>140 tiết thừa giờ/người/năm</b> (tiết kiệm ngân sách tối thiểu 280-420 tiết). Đồng thời giáo viên nhận lớp chủ nhiệm cũng lập tức xóa sạch tình trạng thiếu giờ!
+                    • <b>Hiệu quả kép:</b> Trả lại định mức chuẩn 20 tiết/tuần (theo TT 99/2026). Giảm ngay lập tức <b>140 tiết thừa giờ/người/năm</b> (tiết kiệm ngân sách tối thiểu 280-420 tiết). Đồng thời giáo viên nhận lớp chủ nhiệm cũng lập tức bù thêm tiết thiếu!
                   </p>
                 </div>
               </div>
@@ -3896,15 +3894,15 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     "Dạy Chéo Cấp": Thầy Cô THPT Chi Viện Điểm THCS Tân Kiều
                   </span>
                   <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold text-[10px]">
-                    Căn cứ TT 20/2023
+                    Căn cứ TT 99/2026
                   </span>
                 </div>
                 <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
                   <p>
-                    • <b>Hành động:</b> Cử <b>Thầy Nguyễn Trung Hiếu</b> (Tổ phó Tin học THPT, đang thiếu -175t/năm) từ Điểm chính xuống hỗ trợ Điểm THCS Tân Kiều: nhận dạy chéo 8 lớp (Khối 8: 8A7-8A10 và Khối 9: 9A7-9A10).
+                    • <b>Hành động:</b> Cử <b>Thầy Nguyễn Trung Hiếu</b> (Tổ phó Tin học THPT + CNTT 3t, đang thiếu {Math.abs(baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0)}t/năm) từ Điểm chính xuống hỗ trợ Điểm THCS Tân Kiều: nhận dạy chéo 8 lớp (Khối 8: 8A7-8A10 và Khối 9: 9A7-9A10).
                   </p>
                   <p className="text-blue-200">
-                    • <b>Sắp xếp TKB:</b> Bố trí toàn bộ các tiết của Thầy Hiếu tại Tân Kiều tập trung trọn vẹn trong <b>1 ngày (ví dụ Thứ Năm)</b> hoặc 2 buổi sáng. Thầy Hiếu bù đủ định mức 16-17t/tuần, Thầy Hậu giảm tải từ 23t xuống 10.5t/tuần, chấm dứt kiệt sức!
+                    • <b>Sắp xếp TKB:</b> Bố trí toàn bộ các tiết của Thầy Hiếu tại Tân Kiều tập trung trọn vẹn trong <b>1 ngày (ví dụ Thứ Năm)</b> hoặc 2 buổi sáng. Thầy Hiếu bù đủ định mức 14t/tuần (18t - 4t), Thầy Hậu giảm tải từ 23t xuống 10.5t/tuần, chấm dứt kiệt sức!
                   </p>
                 </div>
               </div>
@@ -3927,7 +3925,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     <br />- <b>Cô Bùi Kim Phướng:</b> Phụ trách Khối 6 (6 lớp) + Khối 9 (6 lớp) = 12 lớp Tin học & AI.
                   </p>
                   <p className="text-purple-200">
-                    • <b>Hiệu quả:</b> Cả 2 thầy cô dạy đúng 18 tiết/tuần (chuẩn định mức 19t), không ai bị dồn việc, công bằng tuyệt đối.
+                    • <b>Hiệu quả:</b> Cả 2 thầy cô dạy đúng 18 tiết/tuần (dưới định mức 20t), không ai bị dồn việc, công bằng tuyệt đối.
                   </p>
                 </div>
               </div>
@@ -3940,15 +3938,15 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Ban Giám Hiệu Trực Tiếp Tham Gia Giảng Dạy Môn AI (Thầy Trí - PHT)
                   </span>
                   <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
-                    Chuẩn 4t/tuần
+                    Chuẩn 3t/tuần
                   </span>
                 </div>
                 <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
                   <p>
-                    • <b>Hành động:</b> <b>Thầy Nguyễn Minh Trí (PHT)</b> trực tiếp nhận từ 2 đến 3 lớp AI Khối 12 (12CB4, 12CB5) tại Điểm chính.
+                    • <b>Hành động:</b> <b>Thầy Nguyễn Minh Trí (PHT)</b> trực tiếp nhận các lớp AI tại Điểm chính / THCS (bắt đầu từ Tuần 15).
                   </p>
                   <p className="text-emerald-200">
-                    • <b>Hiệu quả:</b> Hoàn thành xuất sắc nhiệm vụ giảng dạy thực tế 4t/tuần của PHT theo quy định, vừa giải phóng 24-36 tiết cho GV Tin học THPT để thầy cô có quỹ thời gian chi viện cho 2 điểm THCS.
+                    • <b>Hiệu quả:</b> Hoàn thành xuất sắc nhiệm vụ giảng dạy thực tế 3t/tuần của PHT theo TT 99/2026, vừa giải phóng 24-36 tiết cho GV Tin học THPT để thầy cô có quỹ thời gian chi viện cho 2 điểm THCS.
                   </p>
                 </div>
               </div>
@@ -3965,7 +3963,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 </span>
               </div>
               <span className="text-[11px] text-slate-500 font-medium">
-                (Số liệu được tính toán chuẩn hóa trên chu kỳ 35 tuần cả năm & 6 tuần môn AI HK2)
+                (Số liệu đối chiếu chuẩn TT 99/2026 trên chu kỳ 35 tuần & 12 tuần môn AI từ T15–T26)
               </span>
             </div>
 
@@ -3976,7 +3974,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     <th className="py-2 px-3">Giáo Viên</th>
                     <th className="py-2 px-3">Điểm Trường</th>
                     <th className="py-2 px-3 text-center">Định Mức</th>
-                    <th className="py-2 px-3 text-center">Hiện Trạng (Tuần 9)</th>
+                    <th className="py-2 px-3 text-center">Hiện Trạng (Tuần 13)</th>
                     <th className="py-2 px-3 text-center text-rose-700 bg-rose-50">Trước Hiến Kế (Nguy cơ)</th>
                     <th className="py-2 px-3 text-center text-emerald-800 bg-emerald-50">Sau Khi Áp Dụng Hiến Kế</th>
                     <th className="py-2 px-3">Đánh Giá & Lợi Ích Mang Lại</th>
@@ -3993,10 +3991,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">THCS Đốc Binh Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">15t (CN) / 19t</td>
+                    <td className="py-2 px-3 text-center font-mono">16t (CN) / 20t</td>
                     <td className="py-2 px-3 text-center font-mono">9t/w (6 lớp)</td>
                     <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-semibold text-[11px]">
-                      0 lớp AI • Bị bỏ sót
+                      Thiếu giờ nghiêm trọng
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Nhận K7 + K8 (12 lớp AI = 144t)
@@ -4017,10 +4015,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">THCS Đốc Binh Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">15t (CN) -&gt; 19t</td>
+                    <td className="py-2 px-3 text-center font-mono">16t (CN) -&gt; 20t</td>
                     <td className="py-2 px-3 text-center font-mono text-rose-600 font-bold">27t/w (18 lớp)</td>
                     <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-black text-[11px]">
-                      Thừa +420t (Vượt trần 200h)
+                      Thừa rất cao (Vượt trần 200h)
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Rút CN + Còn 12 lớp (18t/w)
@@ -4041,10 +4039,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">THCS Tân Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">15t (CN) -&gt; 19t</td>
+                    <td className="py-2 px-3 text-center font-mono">16t (CN) -&gt; 20t</td>
                     <td className="py-2 px-3 text-center font-mono text-rose-600 font-bold">23t/w (15 lớp)</td>
                     <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-black text-[11px]">
-                      Thừa +280t (Gánh 1 mình)
+                      Thừa giờ cao (Gánh 1 mình)
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Rút CN + Còn 7 lớp K6-7 (10.5t)
@@ -4061,14 +4059,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
                       <div>
                         <span>Thầy Nguyễn Trung Hiếu</span>
-                        <div className="text-[10px] text-slate-500 font-normal">Tổ phó Tin học THPT</div>
+                        <div className="text-[10px] text-slate-500 font-normal">Tổ phó + CNTT 3t THPT</div>
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">THPT -&gt; Chi viện TK</td>
-                    <td className="py-2 px-3 text-center font-mono">16t/tuần</td>
+                    <td className="py-2 px-3 text-center font-mono">14t/tuần (18-4)</td>
                     <td className="py-2 px-3 text-center font-mono text-amber-600">~10t/w</td>
                     <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-semibold text-[11px]">
-                      Thiếu -175t/năm (Sâu nhất)
+                      Thiếu {baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0}t/năm (Sâu)
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Chi viện 8 lớp TK (Dồn 1 ngày)
@@ -4089,17 +4087,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">Điểm chính THPT</td>
-                    <td className="py-2 px-3 text-center font-mono">4t/tuần</td>
+                    <td className="py-2 px-3 text-center font-mono">3t/tuần</td>
                     <td className="py-2 px-3 text-center font-mono">2t/w (HĐTN)</td>
                     <td className="py-2 px-3 text-center text-amber-700 bg-amber-50/60 font-medium text-[11px]">
-                      Thiếu -70t/năm
+                      {baseWorkloadMap.get('tch-bgh-2')?.semesterBalance ?? 0}t/năm
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Dạy 2 lớp AI (12CB4, 12CB5)
                     </td>
                     <td className="py-2 px-3 text-[11px] text-purple-950 font-semibold">
                       <span className="px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 font-bold mr-1">Gương mẫu</span>
-                      Đạt đủ chuẩn 4t/w, giảm tải GV Tin THPT để thầy cô có thời gian chi viện THCS.
+                      Đạt đủ chuẩn 3t/w theo TT 99/2026, giảm tải GV Tin THPT để thầy cô có thời gian chi viện THCS.
                     </td>
                   </tr>
 
@@ -4113,10 +4111,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                     </td>
                     <td className="py-2 px-3 text-slate-700">Điểm chính THPT</td>
-                    <td className="py-2 px-3 text-center font-mono">13t (CN)</td>
+                    <td className="py-2 px-3 text-center font-mono">15t (CN)</td>
                     <td className="py-2 px-3 text-center font-mono">12t/w</td>
                     <td className="py-2 px-3 text-center text-slate-600 font-medium text-[11px]">
-                      Cân đối (+35t/năm)
+                      Cân đối (TT 99/2026)
                     </td>
                     <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
                       Dạy AI Khối 11 & Khối 10
@@ -4252,7 +4250,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                           Tổng Thừa Thiếu Cả Năm Học Sau Khi Điều Chỉnh Dự Thảo (Tuần 11 ➔ Tuần 35)
                         </h4>
                         <p className="text-[11px] text-purple-200">
-                          Tuần 1–10 giữ nguyên 100% theo TKB chính thức. Từ Tuần 11 áp dụng GDĐP (35t/lớp), và từ Tuần 13 áp dụng AI (12t/lớp) + đổi Địa lí (Thầy Tuấn / Cô Đỉnh / Cô Lý).
+                          Tuần 1–10 giữ nguyên 100% theo TKB chính thức. Từ Tuần 11 áp dụng GDĐP (35t/lớp), từ Tuần 13 áp dụng TT 99/2026 & đổi Địa lí, và từ Tuần 15 áp dụng AI (12t/lớp).
                         </p>
                       </div>
                     </div>
@@ -4280,7 +4278,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         +{annualImpact.gainedTotalYear} tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        Bao gồm phần bù tiết từ GDĐP (1.855t), AI (636t) và phần nhận thêm môn Địa lí từ Tuần 13 (Thầy Tuấn, Cô Đỉnh).
+                        Bao gồm phần bù tiết từ GDĐP (1.855t), AI từ T15 (636t) và phần nhận thêm môn Địa lí từ Tuần 13 (Thầy Tuấn, Cô Đỉnh).
                       </p>
                     </div>
 
@@ -4303,7 +4301,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     {/* Card 3: Quy mô phân công GDĐP & AI */}
                     <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10 space-y-1">
                       <div className="flex items-center justify-between text-xs text-purple-200">
-                        <span className="font-semibold">GDĐP (T11) &amp; AI (T13)</span>
+                        <span className="font-semibold">GDĐP (T11) &amp; AI (T15)</span>
                         <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 font-bold rounded-full text-[10px]">
                           53/53 lớp
                         </span>
@@ -4312,7 +4310,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         +2.491 tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        GDĐP: 53 lớp × 35t = 1.855t (T11–T28). AI: 53 lớp × 12t = 636t (T13–T24).
+                        GDĐP: 53 lớp × 35t = 1.855t (T11–T28). AI: 53 lớp × 12t = 636t (T15–T26).
                       </p>
                     </div>
 
@@ -4792,8 +4790,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         timetable={draftMasterTimetable}
         isAdmin={isAdmin}
         storageKeyPrefix={DRAFT_SANDBOX_ADJUSTMENT_PREFIX}
-        customTitle="Dự Thảo Phân Công Mới (GDĐP T11+, AI & Đổi Địa Lí T13+)"
-        customDescription="Bảng tính thừa thiếu tiết cả năm (35 tuần) và từng tuần theo phân công mới: GDĐP (2t/w T11-27 & 1t T28 = 35t), AI (1t/w T13-24 = 12t), và Đổi Địa lí Tuấn-Đỉnh-Lý áp dụng từ Tuần 13 (Tuần 1 đến 12 giữ nguyên Địa lí gốc)."
+        customTitle="Dự Thảo Phân Công Mới (Định Mức TT 99/2026 Từ T13, GDĐP T11+, AI T15+)"
+        customDescription="Bảng tính thừa thiếu tiết cả năm (35 tuần: T1–12 theo TT 05/2025, từ T13 theo TT 99/2026) và từng tuần theo phân công mới: GDĐP (2t/w T11-27 & 1t T28 = 35t), AI (1t/w T15-26 = 12t), và Đổi Địa lí Tuấn-Đỉnh-Lý áp dụng từ Tuần 13."
         defaultLevelScope="ALL"
         changedTeachersMap={changedTeachersMap}
       />

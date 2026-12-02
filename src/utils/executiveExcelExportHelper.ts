@@ -182,7 +182,7 @@ export async function exportExecutiveMultiWeekExcel(
   // Row 6: KPI Executive Strip
   const totalTeachers = workloads.length;
   const totalActualTeaching = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterTotalTeaching, 0));
-  const totalReductionAll = roundPeriods(workloads.reduce((sum, w) => sum + w.reductionPeriods * weekCount, 0));
+  const totalReductionAll = roundPeriods(workloads.reduce((sum, w) => sum + (w.semesterReductionPeriods ?? w.reductionPeriods * weekCount), 0));
   const totalExamAll = roundPeriods(workloads.reduce((sum, w) => sum + (w.examProctoring?.inRange || 0), 0));
   const totalConverted = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterTotalPeriods, 0));
   const totalRequired = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterRequiredPeriods, 0));
@@ -434,7 +434,7 @@ export async function exportExecutiveMultiWeekExcel(
 
     // Tổng KN Quy Đổi
     const c2 = row.getCell(summaryStartCol + 1);
-    c2.value = w.reductionPeriods * weekCount;
+    c2.value = roundPeriods(w.semesterReductionPeriods ?? w.reductionPeriods * weekCount);
     c2.alignment = { horizontal: 'right', vertical: 'middle' };
     c2.font = { name: 'Times New Roman', size: 10 };
     c2.border = thinBorder;

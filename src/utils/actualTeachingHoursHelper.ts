@@ -112,6 +112,7 @@ export interface TeacherActualWorkload {
   weeklyTeaching: Record<number, number>;
   weeklyBalances: Record<number, number>;
   semesterTotalTeaching: number;
+  semesterReductionPeriods?: number;
   semesterTotalPeriods: number;
   semesterRequiredPeriods: number;
   semesterBalance: number;
@@ -876,8 +877,8 @@ export function adjustOfficialAiSlotsForWeek(
   };
 
   const nonAiSlots = baseSlots.filter((s) => !isAiSlot(s));
-  // Môn Trí tuệ nhân tạo (AI): 12 tiết/năm/lớp, dạy 1 tiết/tuần từ Tuần 13 đến Tuần 24
-  if (weekNumber < 13 || weekNumber > 24) {
+  // Môn Trí tuệ nhân tạo (AI): 12 tiết/năm/lớp, dạy 1 tiết/tuần từ Tuần 15 đến Tuần 26 (Tuần 13-14 chưa dạy)
+  if (weekNumber < 15 || weekNumber > 26) {
     return nonAiSlots;
   }
 
@@ -1182,11 +1183,13 @@ export function calculateTeacherSingleWeek(
   level: 'THPT' | 'THCS';
 } {
   // Determine if teacher belongs to THCS or THPT:
-  // Thầy Lê Ngọc Ẩn: giáo viên THCS Điểm Đốc Binh Kiều (định mức 19t/tuần), dù có phân công dạy tăng cường một số lớp 10
+  // Thầy Lê Ngọc Ẩn: giáo viên THCS Điểm Đốc Binh Kiều (định mức 19t T1-12 / 20t T13+), dù có dạy tăng cường một số lớp 10
   const isTHCS =
     teacher.campus === 'THCSDBK' ||
     teacher.campus === 'THCSTK' ||
     teacher.baseStandardPeriods === 19 ||
+    teacher.baseStandardPeriods === 20 ||
+    teacher.baseStandardPeriods === 12 ||
     teacher.id === 'tch-td-6' ||
     teacher.name === 'Lê Ngọc Ẩn';
 
@@ -1194,6 +1197,7 @@ export function calculateTeacherSingleWeek(
     !isTHCS &&
     (teacher.campus === 'THPTDBK' ||
       teacher.baseStandardPeriods === 17 ||
+      teacher.baseStandardPeriods === 18 ||
       slots.some(
         (s) =>
           s.teacherId === teacher.id &&
@@ -1204,11 +1208,11 @@ export function calculateTeacherSingleWeek(
       ));
   const level: 'THPT' | 'THCS' = isTHCS ? 'THCS' : isTHPT ? 'THPT' : 'THCS';
 
-  // Specific leadership and role teaching quotas per government regulations & school rules:
-  // 4 Người lãnh đạo (Ban Giám Hiệu):
-  // - Hiệu trưởng: Thầy Lê Thanh Cường (Định mức 2 tiết/tuần)
-  // - 3 Phó Hiệu trưởng: Nguyễn Minh Trí, Phan Thanh Thảo, Nguyễn Thanh Tòng (Định mức 4 tiết/tuần)
-  // Lãnh đạo không tính tiết kiêm nhiệm vì định mức đã rất thấp (2t và 4t), không có kiêm nhiệm + tiết.
+  // Thông tư 99/2026/TT-BGDĐT chính thức áp dụng từ 30/11 (Tuần 13 trở đi):
+  // - Tuần 1..12 (TT 05/2025): THPT 17t, THCS 19t, PHT 4t, Cô Lý (TPT) 2t, Thầy Đình Văn 19t (+8t Hỗ trợ TPT Đội)
+  // - Từ Tuần 13..35 (TT 99/2026): THPT 18t, THCS 20t, PHT 3t, Cô Lý (TPT) 6t, Thầy Đình Văn 12t (Phụ trách công tác Đội, bỏ +8t)
+  const isTT99 = weekNumber >= 13;
+
   const isHT =
     teacher.id === 'tch-bgh-1' ||
     teacher.name === 'Lê Thanh Cường' ||
@@ -1241,24 +1245,22 @@ export function calculateTeacherSingleWeek(
     teacher.id !== 'tch-td-5' &&
     teacher.name !== 'Lê Minh Đạt';
 
-  let standardPeriods = isTHPT
-    ? config.standardThptPeriods || 17
-    : config.standardThcsPeriods || 19;
+  let standardPeriods = isTT99
+    ? (isTHPT ? 18 : 20)
+    : (isTHPT ? 17 : 19);
 
   if (isHT) {
     standardPeriods = 2;
   } else if (isPHT) {
-    standardPeriods = 4;
+    standardPeriods = isTT99 ? 3 : 4;
   } else if (teacher.id === 'tch-ls-12' || teacher.name === 'Nguyễn Thị Lý') {
-    // Trường THCS Đốc Binh Kiều trên 28 lớp: Định mức TPT Đội cô Lý là 2 tiết/tuần
-    standardPeriods = 2;
+    standardPeriods = isTT99 ? 6 : 2;
+  } else if (teacher.id === 'tch-khtn-15' || teacher.name === 'Võ Ngọc Đình Văn') {
+    standardPeriods = isTT99 ? 12 : 19;
   } else if (teacher.id === 'tch-td-6' || teacher.name === 'Lê Ngọc Ẩn') {
-    // Thầy Lê Ngọc Ẩn: Giáo viên THCS Điểm Đốc Binh Kiều, định mức 19 tiết/tuần
-    standardPeriods = 19;
+    standardPeriods = isTT99 ? 20 : 19;
   } else if (isTPT) {
-    standardPeriods = teacher.baseStandardPeriods && teacher.baseStandardPeriods > 0 ? teacher.baseStandardPeriods : 2;
-  } else if (teacher.baseStandardPeriods && teacher.baseStandardPeriods < standardPeriods) {
-    standardPeriods = teacher.baseStandardPeriods;
+    standardPeriods = isTT99 ? 6 : 2;
   }
 
   const isHomeroom = homeroomMap.has(teacher.id);
@@ -1418,8 +1420,10 @@ export function calculateTeacherSingleWeek(
         if (d.type === 'PhoCap') return;
         if ((teacher.id === 'tch-khtn-9' || teacher.name === 'Trần Thị Kiều') && d.type === 'ConNho') return;
         if ((teacher.id === 'tch-td-5' || teacher.name === 'Lê Minh Đạt') && (d.type === 'TongPhuTrachDoi' || d.name?.includes('Tổng phụ trách'))) return;
-        // TPT Đội đã được add nhãn TPT Đội ở trên và định mức đã được hạ về 6 tiết/tuần
+        // TPT Đội đã được add nhãn TPT Đội ở trên và định mức tính riêng (2t T1-12 / 6t T13+)
         if (d.type === 'TongPhuTrachDoi' || d.name?.includes('Tổng phụ trách')) return;
+        // Chế độ Đội của Thầy Võ Ngọc Đình Văn được tính tự động theo tuần (T1-12: +8t Hỗ trợ TPT Đội; T13+: 12t/tuần Phụ trách công tác Đội, không +8t)
+        if (d.id === 'duty-van-ht-tpt' || d.name?.includes('Hỗ trợ TPT Đội') || d.name?.includes('Phụ trách công tác Đội')) return;
 
         // Cô Phan Thị Ngọc Thơ: Phó Bí thư đoàn trường chỉ bắt đầu tính từ Tuần 10
         if (
@@ -1429,7 +1433,7 @@ export function calculateTeacherSingleWeek(
           if (weekNumber < 10) return;
         }
 
-        // Thầy Nguyễn Trung Hiếu: Phụ trách CNTT (5 tiết/tuần) chỉ bắt đầu tính từ Tuần 10
+        // Thầy Nguyễn Trung Hiếu: Phụ trách CNTT (3 tiết/tuần) chỉ bắt đầu tính từ Tuần 10
         if (
           (teacher.id === 'tch-av-2' || teacher.name === 'Nguyễn Trung Hiếu') &&
           (d.type === 'PhuTrachCNTT' || (d.type as string) === 'CNTT' || d.name?.includes('CNTT') || d.name?.includes('Công nghệ thông tin'))
@@ -1455,7 +1459,9 @@ export function calculateTeacherSingleWeek(
 
         let red = d.reductionPeriods;
         const dType = d.type as string;
-        if (red === undefined || red === null) {
+        if (dType === 'PhuTrachCNTT' || dType === 'CNTT' || d.name?.includes('CNTT') || d.name?.includes('Công nghệ thông tin')) {
+          red = 3;
+        } else if (red === undefined || red === null) {
           if (dType === 'ToTruong') red = 3;
           else if (dType === 'ToPho') red = 1;
           else if (dType === 'PhoCap') red = 0;
@@ -1463,7 +1469,6 @@ export function calculateTeacherSingleWeek(
           else if (dType === 'ConNho') red = 3;
           else if (dType === 'PhoBiThuDoan') red = 6;
           else if (dType === 'BiThuDoan') red = 12;
-          else if (dType === 'PhuTrachCNTT' || dType === 'CNTT' || d.name?.includes('CNTT') || d.name?.includes('Công nghệ thông tin')) red = 5;
           else red = 0;
         }
         reductionPeriods += red;
@@ -1574,11 +1579,19 @@ export function calculateTeacherSingleWeek(
       }
     }
 
-    // 2/ Thầy Võ Ngọc Đình Văn (tch-khtn-15): Cộng 08 tiết kiêm nhiệm/tuần tính từ Tuần 01 do kiêm nhiệm vai trò Hỗ trợ tổng phụ trách đội
+    // 2/ Thầy Võ Ngọc Đình Văn (tch-khtn-15):
+    //    - Tuần 1..12 (TT 05): Cộng 08 tiết kiêm nhiệm/tuần (Hỗ trợ TPT Đội, ĐM 19t)
+    //    - Từ Tuần 13 (TT 99): Chuyển sang chức danh "Phụ trách công tác Đội" với định mức 12 tiết/tuần, bỏ kiêm nhiệm (+0t)
     if (teacher.id === 'tch-khtn-15' || teacher.name === 'Võ Ngọc Đình Văn') {
-      if (!dutyList.includes('Hỗ trợ TPT Đội')) {
-        dutyList.push('Hỗ trợ TPT Đội');
-        reductionPeriods += 8;
+      if (!isTT99) {
+        if (!dutyList.includes('Hỗ trợ TPT Đội')) {
+          dutyList.push('Hỗ trợ TPT Đội');
+          reductionPeriods += 8;
+        }
+      } else {
+        if (!dutyList.includes('Phụ trách công tác Đội')) {
+          dutyList.push('Phụ trách công tác Đội');
+        }
       }
     }
 
@@ -1599,18 +1612,18 @@ export function calculateTeacherSingleWeek(
       }
     }
 
-    // 4/ Thầy Nguyễn Trung Hiếu (tch-av-2): Nhận nhiệm vụ phụ trách CNTT được tính 5 tiết/tuần từ Tuần 10 đến hết năm học
+    // 4/ Thầy Nguyễn Trung Hiếu (tch-av-2): Nhận nhiệm vụ phụ trách CNTT được tính 3 tiết/tuần từ Tuần 10 đến hết năm học
     if (teacher.id === 'tch-av-2' || teacher.name === 'Nguyễn Trung Hiếu') {
       if (weekNumber >= 10) {
         if (!dutyList.includes('Phụ trách CNTT')) {
           dutyList.push('Phụ trách CNTT');
-          reductionPeriods += 5;
+          reductionPeriods += 3;
         }
       } else {
         const idx = dutyList.indexOf('Phụ trách CNTT');
         if (idx !== -1) {
           dutyList.splice(idx, 1);
-          reductionPeriods -= 5;
+          reductionPeriods -= 3;
         }
       }
     }
@@ -1693,12 +1706,13 @@ export function calculateTeacherSingleWeek(
   let totalPeriods = teachingPeriods + reductionPeriods;
   let weeklyBalance = totalPeriods - standardPeriods;
 
-  // Trường hợp đặc biệt: Thầy Thái Văn Tiến học Trung cấp chính trị theo Thông tư 05
-  // Trong các tuần đi học, Thầy Tiến được tính đủ 19 tiết định mức dù thực tế không đi dạy.
+  // Trường hợp đặc biệt: Thầy Thái Văn Tiến học Trung cấp chính trị (TT 05: 19t T1-12; TT 99: 20t T13+)
+  // Trong các tuần đi học, Thầy Tiến được tính đủ tiết định mức tuần dù thực tế không đi dạy.
   const isTien = teacher.id === 'tch-khtn-2' || teacher.name === 'Thái Văn Tiến';
   if (isTien && !THAY_TIEN_AT_HOME_WEEKS.has(weekNumber)) {
-    if (!dutyList.includes('Đi học TC Chính trị (tính đủ 19t định mức theo TT 05)')) {
-      dutyList.push('Đi học TC Chính trị (tính đủ 19t định mức theo TT 05)');
+    const tienLabel = `Đi học TC Chính trị (tính đủ ${standardPeriods}t định mức theo ${isTT99 ? 'TT 99' : 'TT 05'})`;
+    if (!dutyList.includes(tienLabel)) {
+      dutyList.push(tienLabel);
     }
     totalPeriods = standardPeriods;
     weeklyBalance = 0;
@@ -1826,7 +1840,9 @@ export function calculateAllActualWorkloads(
     const weeklyTeaching: Record<number, number> = {};
     const weeklyBalances: Record<number, number> = {};
     let semesterTotalTeaching = 0;
+    let semesterReductionPeriodsSum = 0;
     let semesterTotalPeriods = 0;
+    let semesterRequiredPeriodsSum = 0;
     let cumulativeBalanceToSelectedWeek = 0;
 
     for (let w = startWeek; w <= effectiveEndWeek; w++) {
@@ -1847,7 +1863,9 @@ export function calculateAllActualWorkloads(
       weeklyTeaching[w] = wData.teachingPeriods;
       weeklyBalances[w] = wData.weeklyBalance;
       semesterTotalTeaching += wData.teachingPeriods;
+      semesterReductionPeriodsSum += wData.reductionPeriods;
       semesterTotalPeriods += wData.totalPeriods;
+      semesterRequiredPeriodsSum += wData.standardPeriods;
 
       if (w <= selectedWeek) {
         cumulativeBalanceToSelectedWeek += wData.weeklyBalance;
@@ -1876,11 +1894,10 @@ export function calculateAllActualWorkloads(
     }
 
     semesterTotalTeaching = roundPeriods(semesterTotalTeaching);
+    const semesterReductionPeriods = roundPeriods(semesterReductionPeriodsSum);
     semesterTotalPeriods = roundPeriods(semesterTotalPeriods + examInRange);
 
-    const semesterRequiredPeriods = roundPeriods(
-      weekData.standardPeriods * totalWeeksInThisSemester
-    );
+    const semesterRequiredPeriods = roundPeriods(semesterRequiredPeriodsSum);
     const semesterBalance = roundPeriods(
       semesterTotalPeriods - semesterRequiredPeriods + extraAdjustment
     );
@@ -1908,6 +1925,7 @@ export function calculateAllActualWorkloads(
       weeklyTeaching,
       weeklyBalances,
       semesterTotalTeaching,
+      semesterReductionPeriods,
       semesterTotalPeriods,
       semesterRequiredPeriods,
       semesterBalance,

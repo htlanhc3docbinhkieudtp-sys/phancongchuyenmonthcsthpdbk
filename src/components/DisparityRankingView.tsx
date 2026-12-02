@@ -308,9 +308,9 @@ export const DisparityRankingView: React.FC<DisparityRankingViewProps> = ({
                           <span>
                             Dạy: <strong>{t.semesterTotalTeaching}t</strong>
                           </span>
-                          {t.reductionPeriods > 0 && (
+                          {(t.semesterReductionPeriods ?? t.reductionPeriods) > 0 && (
                             <span>
-                              Giảm: <strong>{t.reductionPeriods * totalWeeks}t</strong>
+                              Giảm: <strong>{t.semesterReductionPeriods ?? t.reductionPeriods * totalWeeks}t</strong>
                             </span>
                           )}
                           <span>
@@ -407,9 +407,9 @@ export const DisparityRankingView: React.FC<DisparityRankingViewProps> = ({
                           <span>
                             Dạy: <strong>{t.semesterTotalTeaching}t</strong>
                           </span>
-                          {t.reductionPeriods > 0 && (
+                          {(t.semesterReductionPeriods ?? t.reductionPeriods) > 0 && (
                             <span>
-                              Giảm: <strong>{t.reductionPeriods * totalWeeks}t</strong>
+                              Giảm: <strong>{t.semesterReductionPeriods ?? t.reductionPeriods * totalWeeks}t</strong>
                             </span>
                           )}
                           <span>

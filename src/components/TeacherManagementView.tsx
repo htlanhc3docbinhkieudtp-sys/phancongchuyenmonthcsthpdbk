@@ -75,7 +75,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
     role: 'GVBM',
     duties: [],
     customReductionPeriods: 0,
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     phone: '',
     email: '',
     notes: '',
@@ -128,7 +128,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
       role: 'GVBM',
       duties: [],
       customReductionPeriods: 0,
-      baseStandardPeriods: 17,
+      baseStandardPeriods: 18,
       phone: '',
       email: '',
       notes: '',
@@ -271,7 +271,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
         role: primaryRole,
         duties: currentDuties,
         customReductionPeriods: formData.customReductionPeriods || 0,
-        baseStandardPeriods: formData.baseStandardPeriods || (formData.campus === 'THPTDBK' ? 17 : 19),
+        baseStandardPeriods: formData.baseStandardPeriods || (formData.campus === 'THPTDBK' ? 18 : 20),
         phone: formData.phone,
         email: formData.email,
         notes: formData.notes,
@@ -383,7 +383,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                 <th className="p-2 text-center">Hệ / Trường</th>
                 <th className="p-2">Tổ Chuyên Môn</th>
                 <th className="p-2">Môn Chính</th>
-                <th className="p-2 min-w-[200px]">Chức Vụ & Kiêm Nhiệm (Thông tư 05/2025 BGDĐT)</th>
+                <th className="p-2 min-w-[200px]">Chức Vụ & Kiêm Nhiệm (TT 05/2025 & TT 99/2026)</th>
                 <th className="p-2 text-center">Chuẩn</th>
                 <th className="p-2 text-center">Tổng Giảm</th>
                 <th className="p-2 text-center">Giao Dạy</th>
@@ -510,7 +510,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                         {workload?.reductionPeriods ? `-${workload.reductionPeriods}t` : '0t'}
                       </td>
                       <td className="p-2 text-center font-bold text-slate-900 bg-slate-50/50">
-                        {workload?.targetPeriods ?? 17}t
+                        {workload?.targetPeriods ?? 18}t
                       </td>
                       <td className="p-2 text-center font-extrabold text-indigo-700">
                         {workload?.assignedPeriods || 0}t
@@ -601,7 +601,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5 text-[11px] text-blue-900 flex items-start gap-2">
                 <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold">Quy định giảm tiết kiêm nhiệm (Thông tư 05/2025/TT-BGDĐT):</p>
+                  <p className="font-semibold">Quy định giảm tiết kiêm nhiệm (TT 05/2025 & TT 99/2026/TT-BGDĐT):</p>
                   <p className="text-blue-800 text-[10px] mt-0.5 leading-relaxed">
                     Giáo viên có thể kiêm nhiệm nhiều nhiệm vụ. Bấm chọn nhiệm vụ và điều chỉnh số tiết giảm nếu nhà trường có quy chế riêng.
                   </p>
@@ -803,14 +803,14 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                       setFormData({ 
                         ...formData, 
                         campus,
-                        baseStandardPeriods: campus === 'THPTDBK' ? 17 : 19 
+                        baseStandardPeriods: campus === 'THPTDBK' ? 18 : 20 
                       });
                     }}
                     className="w-full p-1.5 text-xs border border-slate-200 rounded focus:ring-1 focus:ring-indigo-500 focus:outline-hidden cursor-pointer font-bold text-indigo-900"
                   >
-                    <option value="THPTDBK">Điểm chính (Khối 10-12 • Chuẩn 17t)</option>
-                    <option value="THCSDBK">Điểm Đốc Binh Kiều (Khối 6-9 • Chuẩn 19t)</option>
-                    <option value="THCSTK">Điểm Tân Kiều (Khối 6-9 • Chuẩn 19t)</option>
+                    <option value="THPTDBK">Điểm chính (Khối 10-12 • Chuẩn 18t)</option>
+                    <option value="THCSDBK">Điểm Đốc Binh Kiều (Khối 6-9 • Chuẩn 20t)</option>
+                    <option value="THCSTK">Điểm Tân Kiều (Khối 6-9 • Chuẩn 20t)</option>
                   </select>
                 </div>
 
@@ -886,7 +886,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
                   <div className="flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-indigo-700" />
                     <span className="font-bold text-indigo-950 text-xs">
-                      Phân Công Kiêm Nhiệm & Giảm Trừ Tiết (Thông tư 05/2025 BGDĐT)
+                      Phân Công Kiêm Nhiệm & Giảm Trừ Tiết (TT 05/2025 & TT 99/2026)
                     </span>
                   </div>
                   <span className="text-[10px] text-indigo-700 font-medium">
@@ -973,7 +973,7 @@ export const TeacherManagementView: React.FC<TeacherManagementViewProps> = ({
 
                 {/* Live calculation banner */}
                 {(() => {
-                  const base = formData.baseStandardPeriods || (formData.campus === 'THPTDBK' ? 17 : 19);
+                  const base = formData.baseStandardPeriods || (formData.campus === 'THPTDBK' ? 18 : 20);
                   const dutyRed = (formData.duties || []).reduce((s, d) => s + (d.reductionPeriods || 0), 0);
                   const customRed = formData.customReductionPeriods || 0;
                   const totalRed = dutyRed + customRed;

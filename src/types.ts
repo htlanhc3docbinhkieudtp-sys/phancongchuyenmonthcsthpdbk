@@ -79,6 +79,7 @@ export type TeacherRole =
   | 'ThuKyHoiDong' // Thư ký hội đồng (-2 tiết)
   | 'TongPhuTrachDoi' // Tổng phụ trách Đội (-13 tiết)
   | 'ConNho' // Nuôi con nhỏ (-3 tiết)
+  | 'PhuTrachCNTT' // Phụ trách CNTT (-3 tiết)
   | 'Khac'; // Kiêm nhiệm khác
 
 export type SchoolCampus = 'THPTDBK' | 'THCSDBK' | 'THCSTK';

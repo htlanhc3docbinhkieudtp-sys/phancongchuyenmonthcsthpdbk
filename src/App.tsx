@@ -184,10 +184,14 @@ export default function App() {
     const saved = localStorage.getItem(`${STORAGE_KEY}_config`);
     if (saved) {
       const parsed: SchoolConfig = JSON.parse(saved);
+      const stdThpt = !parsed.standardThptPeriods || parsed.standardThptPeriods === 17 ? 18 : parsed.standardThptPeriods;
+      const stdThcs = !parsed.standardThcsPeriods || parsed.standardThcsPeriods === 19 ? 20 : parsed.standardThcsPeriods;
       return {
         ...parsed,
         academicYear: (!parsed.academicYear || parsed.academicYear.includes('2024')) ? '2026 - 2027' : parsed.academicYear,
         vicePrincipalName: (parsed.vicePrincipalName && parsed.vicePrincipalName.includes('-')) ? 'Nguyễn Minh Trí' : (parsed.vicePrincipalName || 'Nguyễn Minh Trí'),
+        standardThptPeriods: stdThpt,
+        standardThcsPeriods: stdThcs,
         logoUrl: '/logo.png',
         homeroomReduction: 4
       };
@@ -297,7 +301,7 @@ export default function App() {
             role: 'GVBM',
             campus: 'THCSDBK',
             duties: [],
-            baseStandardPeriods: 19,
+            baseStandardPeriods: 20,
             notes: 'THCSDBK - Mỹ thuật (Khối 6-9)'
           };
         }
@@ -310,8 +314,18 @@ export default function App() {
         if (t.id === 'tch-td-1' || t.name === 'Lê Văn Nguyện') {
           return { ...updated, name: 'Lê Văn Nguyên', code: 'Nguyên.LV (TT)', role: 'ToTruong', campus: 'THCSDBK' };
         }
-        if (t.id === 'tch-khtn-15' || t.name === 'Võ Ngọc Đỉnh Văn') {
-          return { ...updated, name: 'Võ Ngọc Đình Văn', code: 'Văn.VNĐ' };
+        if (t.id === 'tch-khtn-15' || t.name === 'Võ Ngọc Đỉnh Văn' || t.name === 'Võ Ngọc Đình Văn') {
+          return {
+            ...updated,
+            name: 'Võ Ngọc Đình Văn',
+            code: 'Văn.VNĐ',
+            role: 'GVBM',
+            campus: 'THCSTK',
+            duties: [],
+            customReductionPeriods: 0,
+            baseStandardPeriods: 12,
+            notes: 'THCSTK - KHTN (Khối 6-9) - Phụ trách công tác Đội (Từ T13: ĐM 12t/tuần theo TT 99/2026, bỏ kiêm nhiệm; T1-12: ĐM 19t +8t Hỗ trợ TPT Đội)',
+          };
         }
         if (t.id === 'tch-av-2' || t.name === 'Nguyễn Trung Hiếu') {
           return {
@@ -332,12 +346,12 @@ export default function App() {
                 id: 'duty-av2-cntt',
                 type: 'PhuTrachCNTT',
                 name: 'Phụ trách CNTT',
-                reductionPeriods: 5,
-                notes: 'Phụ trách công nghệ thông tin (5 tiết/tuần từ Tuần 10 đến hết năm học)'
+                reductionPeriods: 3,
+                notes: 'Phụ trách công nghệ thông tin (3 tiết/tuần từ Tuần 10 đến hết năm học)'
               }
             ],
-            baseStandardPeriods: 17,
-            notes: 'THPTDBK - Tổ phó Tổ Tiếng Anh - Tin học (Khối 10-12) • Phụ trách CNTT (+5t/tuần từ T10)',
+            baseStandardPeriods: 18,
+            notes: 'THPTDBK - Tổ phó Tổ Tiếng Anh - Tin học (Khối 10-12) • Phụ trách CNTT (+3t/tuần từ T10)',
           };
         }
         if (t.id === 'tch-td-6' || t.name === 'Lê Ngọc Ẩn') {
@@ -347,7 +361,7 @@ export default function App() {
             code: 'Ẩn.LN (7A4)',
             role: 'GVBM',
             campus: 'THCSDBK',
-            baseStandardPeriods: 19,
+            baseStandardPeriods: 20,
             duties: [],
             customReductionPeriods: 0,
             notes: 'THCSDBK - GDTC (Khối 6-9) - GVCN 7A4'
@@ -360,7 +374,7 @@ export default function App() {
             code: 'Tuấn.NA',
             role: 'GVBM',
             campus: 'THPTDBK',
-            baseStandardPeriods: 17,
+            baseStandardPeriods: 18,
             duties: [],
             customReductionPeriods: 0,
             notes: 'THPTDBK - Địa lý (Khối 10-12)'
@@ -373,15 +387,15 @@ export default function App() {
             code: 'Lý.NT (TPT)',
             role: 'TongPhuTrachDoi',
             campus: 'THCSDBK',
-            baseStandardPeriods: 2,
-            notes: 'THCSDBK - Địa lý (Khối 6-9) - Tổng phụ trách Đội (Trường trên 28 lớp - Định mức 2 tiết/tuần)',
+            baseStandardPeriods: 6,
+            notes: 'THCSDBK - Địa lý (Khối 6-9) - Tổng phụ trách Đội (Từ T13: ĐM 6t/tuần theo TT 99/2026; T1-12: ĐM 2t/tuần)',
             duties: [
               {
                 id: 'duty-tch-ls-12-tpt',
                 type: 'TongPhuTrachDoi',
                 name: 'Tổng phụ trách Đội',
                 reductionPeriods: 0,
-                notes: 'Trường trên 28 lớp - Định mức 2 tiết/tuần theo Thông tư 28/2009 & TT 05/2025'
+                notes: 'Từ Tuần 13 định mức 6 tiết/tuần theo Thông tư 99/2026 (Tuần 1-12: 2 tiết/tuần theo TT 05/2025)'
               }
             ]
           };
@@ -400,14 +414,14 @@ export default function App() {
             duties: []
           };
         }
-        // Phó Hiệu trưởng: 4 tiết/tuần
+        // Phó Hiệu trưởng: 3 tiết/tuần (từ Tuần 13 theo TT 99/2026; T1-12: 4t/tuần)
         if (t.id === 'tch-bgh-2' || t.name === 'Nguyễn Minh Trí') {
           return {
             ...updated,
             name: 'Nguyễn Minh Trí',
             code: 'Trí.NM (PHT)',
             role: 'PhoHieuTruong',
-            baseStandardPeriods: 4,
+            baseStandardPeriods: 3,
             customReductionPeriods: 0,
             duties: []
           };
@@ -418,7 +432,7 @@ export default function App() {
             name: 'Phan Thanh Thảo',
             code: 'Thảo.PT (PHT)',
             role: 'PhoHieuTruong',
-            baseStandardPeriods: 4,
+            baseStandardPeriods: 3,
             customReductionPeriods: 0,
             duties: []
           };
@@ -429,7 +443,7 @@ export default function App() {
             name: 'Nguyễn Thanh Tòng',
             code: 'Tòng.NT (PHT)',
             role: 'PhoHieuTruong',
-            baseStandardPeriods: 4,
+            baseStandardPeriods: 3,
             customReductionPeriods: 0,
             duties: []
           };

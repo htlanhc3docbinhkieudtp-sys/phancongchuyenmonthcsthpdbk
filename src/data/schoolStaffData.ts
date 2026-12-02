@@ -7,8 +7,8 @@ export const officialSchoolConfig: SchoolConfig = {
   semester: 'HK1',
   principalName: 'Lê Thanh Cường',
   vicePrincipalName: 'Nguyễn Minh Trí',
-  standardThptPeriods: 17,
-  standardThcsPeriods: 19,
+  standardThptPeriods: 18,
+  standardThcsPeriods: 20,
   homeroomReduction: 4,
 };
 
@@ -42,9 +42,9 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-li',
     role: 'PhoHieuTruong',
     customReductionPeriods: 0,
-    baseStandardPeriods: 4,
+    baseStandardPeriods: 3,
     duties: [],
-    notes: 'Phó Hiệu trưởng (THPTDBK) - Môn dạy: Vật Lý (Định mức 4t/tuần, không tính tiết kiêm nhiệm)',
+    notes: 'Phó Hiệu trưởng (THPTDBK) - Môn dạy: Vật Lý (Từ T13: 3t/tuần theo TT 99/2026; T1-12: 4t/tuần)',
   },
   {
     id: 'tch-bgh-3',
@@ -57,9 +57,9 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-su',
     role: 'PhoHieuTruong',
     customReductionPeriods: 0,
-    baseStandardPeriods: 4,
+    baseStandardPeriods: 3,
     duties: [],
-    notes: 'Phó Hiệu trưởng (THCSDBK) - Môn dạy: Lịch sử (Định mức 4t/tuần, không tính tiết kiêm nhiệm)',
+    notes: 'Phó Hiệu trưởng (THCSDBK) - Môn dạy: Lịch sử (Từ T13: 3t/tuần theo TT 99/2026; T1-12: 4t/tuần)',
   },
   {
     id: 'tch-bgh-4',
@@ -72,9 +72,9 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-khtn-cs',
     role: 'PhoHieuTruong',
     customReductionPeriods: 0,
-    baseStandardPeriods: 4,
+    baseStandardPeriods: 3,
     duties: [],
-    notes: 'Phó Hiệu trưởng (THCSTK) - Môn dạy: KHTN (Định mức 4t/tuần, không tính tiết kiêm nhiệm)',
+    notes: 'Phó Hiệu trưởng (THCSTK) - Môn dạy: KHTN (Từ T13: 3t/tuần theo TT 99/2026; T1-12: 4t/tuần)',
   },
 
   // ==========================================
@@ -99,7 +99,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ Toán'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'Tổ trưởng Tổ Toán (THPTDBK) - Môn Toán (Khối 10-12)',
   },
   {
@@ -121,7 +121,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Toán (THCSTK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ phó Tổ Toán (Khối 6-9) - GVCN 9A7',
   },
   {
@@ -143,7 +143,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Toán (THCSDBK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ phó Tổ Toán (Khối 6-9) - GVCN 9A3',
   },
   {
@@ -157,7 +157,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Môn Toán (Khối 10-12)',
   },
   {
@@ -170,7 +170,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Môn Toán (Khối 10-12)',
   },
   {
@@ -183,7 +183,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Môn Toán (Khối 10-12)',
   },
   {
@@ -196,7 +196,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Môn Toán (Khối 10-12) - GVCN 12CB3',
   },
   {
@@ -209,7 +209,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Môn Toán (Khối 6-9) - GVCN 6A6',
   },
   {
@@ -222,7 +222,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Môn Toán (Khối 6-9) - GVCN 8A1',
   },
   {
@@ -235,7 +235,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Môn Toán (Khối 6-9) - GVCN 7A1',
   },
   {
@@ -248,7 +248,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Môn Toán (Khối 6-9) - GVCN 7A3',
   },
   {
@@ -261,7 +261,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Môn Toán (Khối 6-9) - GVCN 9A4',
   },
   {
@@ -274,7 +274,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Môn Toán (Khối 6-9) - GVCN 9A10',
   },
   {
@@ -287,7 +287,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Môn Toán (Khối 6-9)',
   },
   {
@@ -300,7 +300,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-toan',
     primarySubjectId: 'sub-toan',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Môn Toán (Khối 6-9) - GVCN 8A10',
   },
 
@@ -326,7 +326,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ Ngữ Văn'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tổ trưởng Tổ Ngữ văn (Khối 10-12)',
   },
   {
@@ -348,7 +348,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Ngữ văn (THCSDBK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ phó Tổ Ngữ văn (Khối 6-9)',
   },
   {
@@ -370,7 +370,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Ngữ văn (THCSTK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ phó Tổ Ngữ văn (Khối 6-9)',
   },
   {
@@ -384,7 +384,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-van',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Ngữ văn (Khối 10-12) - GVCN 10CB5',
   },
   {
@@ -397,7 +397,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Ngữ văn (Khối 10-12) - GVCN 10CB3',
   },
   {
@@ -410,7 +410,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Ngữ văn (Khối 10-12) - GVCN 12CB2',
   },
   {
@@ -423,7 +423,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Ngữ văn (Khối 6-9)',
   },
   {
@@ -436,7 +436,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Ngữ văn (Khối 6-9)',
   },
   {
@@ -449,7 +449,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Ngữ văn (Khối 6-9)',
   },
   {
@@ -462,7 +462,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Ngữ văn (Khối 6-9)',
   },
   {
@@ -475,7 +475,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Ngữ văn (Khối 6-9)',
   },
   {
@@ -488,7 +488,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-ngu-van',
     primarySubjectId: 'sub-van',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Ngữ văn (Khối 6-9)',
   },
 
@@ -514,7 +514,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ Lịch sử - Địa lý - GDCD - GDKTPL'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ trưởng Tổ Lịch sử - Địa lý - GDCD - GDKTPL (Khối 6-9)',
   },
   {
@@ -536,7 +536,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Lịch sử - Địa lý - GDCD - GDKTPL'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tổ phó Tổ KHXH (Khối 10-12) - GVCN 12CB5',
   },
   {
@@ -558,7 +558,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Lịch sử - Địa lý - GDCD - GDKTPL'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ phó Tổ KHXH (Khối 6-9) - GVCN 7A8',
   },
   {
@@ -571,7 +571,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-su',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Sử (Khối 10-12) - GVCN 12CB4',
   },
   {
@@ -584,7 +584,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-su',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Sử (Khối 10-12) - GVCN 11CB3',
   },
   {
@@ -606,7 +606,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Kiêm nhiệm Thư ký Hội đồng sư phạm (+2t/tuần)'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Địa lý (Khối 10-12) - Thư ký HĐSP (+2t/tuần)',
   },
   {
@@ -620,7 +620,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-dia',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Địa lý (Khối 10-12)',
   },
   {
@@ -633,7 +633,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-gdktpl',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - GDKT&PL (Khối 10-12)',
   },
   {
@@ -646,7 +646,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-su',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Lịch sử (Khối 6-9)',
   },
   {
@@ -659,7 +659,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-su',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Lịch sử (Khối 6-9)',
   },
   {
@@ -672,7 +672,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-dia',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Địa lý (Khối 6-9)',
   },
   {
@@ -691,11 +691,11 @@ export const officialStaffList: Teacher[] = [
         type: 'TongPhuTrachDoi',
         name: 'Tổng phụ trách Đội',
         reductionPeriods: 0,
-        notes: 'Trường trên 28 lớp - Định mức 2 tiết/tuần theo Thông tư 28/2009 & TT 05/2025'
+        notes: 'Từ Tuần 13 định mức 6 tiết/tuần theo Thông tư 99/2026 (Tuần 1-12: 2 tiết/tuần theo TT 05/2025)'
       }
     ],
-    baseStandardPeriods: 2,
-    notes: 'THCSDBK - Địa lý (Khối 6-9) - Tổng phụ trách Đội (Trường trên 28 lớp - Định mức 2 tiết/tuần)',
+    baseStandardPeriods: 6,
+    notes: 'THCSDBK - Địa lý (Khối 6-9) - Tổng phụ trách Đội (Từ T13: ĐM 6t/tuần theo TT 99/2026; T1-12: ĐM 2t/tuần)',
   },
   {
     id: 'tch-ls-13',
@@ -707,7 +707,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-gdcd',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - GDCD (Khối 6-9)',
   },
   {
@@ -720,7 +720,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-lsdl-cs',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - LS-ĐL (Khối 6-9)',
   },
   {
@@ -733,7 +733,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-lsdl-cs',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - LS-ĐL (Khối 6-9) - GVCN 6A7',
   },
   {
@@ -746,7 +746,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khxh',
     primarySubjectId: 'sub-gdcd',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - GDCD (Khối 6-9) - GVCN 9A9',
   },
 
@@ -772,7 +772,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ KHTN-CN (THPTDBK)'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tổ trưởng Tổ KHTN-CN - Sinh học (Khối 10-12) - GVCN 11CB1',
   },
   {
@@ -794,7 +794,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ KHTN-CN (THCSTK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ phó Tổ KHTN-CN (Khối 6-9) - GVCN 8A7',
   },
   {
@@ -816,7 +816,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ KHTN-CN (THPTDBK)'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tổ phó Tổ KHTN-CN - Vật Lý (Khối 10-12)',
   },
   {
@@ -838,7 +838,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ KHTN-CN (THCSDBK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ phó Tổ KHTN-CN - Sinh (Khối 6-9) - GVCN 7A5',
   },
   {
@@ -852,7 +852,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Sinh học (Khối 10-12) - GVCN 10CB1 (Đã bỏ kiêm nhiệm phổ cập do Sở không cho phép quy đổi)',
   },
   {
@@ -865,7 +865,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-li',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Vật Lý (Khối 10-12)',
   },
   {
@@ -887,7 +887,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Phó Bí thư đoàn trường (+6 tiết/tuần bắt đầu từ Tuần 10)',
       },
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Hóa học (Khối 10-12) - GVCN 12CB1 - Phó Bí thư đoàn trường (từ Tuần 10: +6t)',
   },
   {
@@ -900,7 +900,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-hoa',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Hóa (Khối 10-12) - GVCN 11CB2',
   },
   {
@@ -914,7 +914,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-hoa',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Hóa (Khối 10-12) - GVCN 10CB2',
   },
   {
@@ -927,7 +927,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-li',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Lý (Khối 6-9) - GVCN 9A2',
   },
   {
@@ -940,7 +940,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-hoa',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Hóa (Khối 6-9) - GVCN 9A6',
   },
   {
@@ -953,7 +953,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-hoa',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Hóa (Khối 6-9) - GVCN 8A5',
   },
   {
@@ -966,7 +966,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-li',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Lý (Khối 6-9) - GVCN 6A2',
   },
   {
@@ -979,7 +979,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-khtn-cs',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - KHTN (Khối 6-9) - GVCN 8A8',
   },
   {
@@ -992,17 +992,9 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-khtn-cs',
     role: 'GVBM',
-    duties: [
-      {
-        id: 'duty-van-ht-tpt',
-        type: 'Khac',
-        name: 'Hỗ trợ TPT Đội',
-        reductionPeriods: 8,
-        notes: 'Kiêm nhiệm vai trò Hỗ trợ tổng phụ trách đội (+8 tiết/tuần từ Tuần 01)',
-      },
-    ],
-    baseStandardPeriods: 19,
-    notes: 'THCSTK - KHTN (Khối 6-9) - Hỗ trợ TPT Đội (+8t/tuần từ Tuần 01)',
+    duties: [],
+    baseStandardPeriods: 12,
+    notes: 'THCSTK - KHTN (Khối 6-9) - Phụ trách công tác Đội (Từ T13: ĐM 12t/tuần theo TT 99/2026, bỏ kiêm nhiệm; T1-12: ĐM 19t +8t Hỗ trợ TPT Đội)',
   },
   {
     id: 'tch-khtn-16',
@@ -1014,7 +1006,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Sinh (Khối 6-9) - GVCN 9A1',
   },
   {
@@ -1027,7 +1019,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Sinh (Khối 6-9) - GVCN 8A4',
   },
   {
@@ -1040,7 +1032,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Sinh (Khối 6-9) - GVCN 6A1',
   },
   {
@@ -1053,7 +1045,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Sinh học (Khối 6-9) - GVCN 7A7',
   },
   {
@@ -1066,7 +1058,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Sinh học (Khối 6-9) - GVCN 9A8',
   },
   {
@@ -1079,7 +1071,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-sinh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Sinh học (Khối 6-9) - GVCN 6A10',
   },
   {
@@ -1092,7 +1084,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-cn',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 8A2',
   },
   {
@@ -1105,7 +1097,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-cn',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 7A6',
   },
   {
@@ -1127,7 +1119,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Giảm định mức 3 tiết/tuần do nuôi con nhỏ dưới 12 tháng tuổi',
       },
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 6A5 - Nuôi con nhỏ dưới 12 tháng (áp dụng đến 14/03/2027 hết T26, từ T27 hết chế độ)',
   },
   {
@@ -1140,7 +1132,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-cn',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Công nghệ (Khối 6-9) - GVCN 6A9',
   },
   {
@@ -1153,7 +1145,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-cn',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Công nghệ (Khối 6-9)',
   },
 
@@ -1179,7 +1171,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ Ngoại ngữ - Tin học (THCSTK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ trưởng Tổ Ngoại ngữ - Tin học (Khối 6-9)',
   },
   {
@@ -1204,12 +1196,12 @@ export const officialStaffList: Teacher[] = [
         id: 'duty-av2-cntt',
         type: 'PhuTrachCNTT',
         name: 'Phụ trách CNTT',
-        reductionPeriods: 5,
-        notes: 'Phụ trách công nghệ thông tin (5 tiết/tuần từ Tuần 10 đến hết năm học)'
+        reductionPeriods: 3,
+        notes: 'Phụ trách công nghệ thông tin (3 tiết/tuần từ Tuần 10 đến hết năm học)'
       }
     ],
-    baseStandardPeriods: 17,
-    notes: 'THPTDBK - Tổ phó Tổ Tiếng Anh - Tin học (Khối 10-12) • Phụ trách CNTT (+5t/tuần từ T10)',
+    baseStandardPeriods: 18,
+    notes: 'THPTDBK - Tổ phó Tổ Tiếng Anh - Tin học (Khối 10-12) • Phụ trách CNTT (+3t/tuần từ T10)',
   },
   {
     id: 'tch-av-3',
@@ -1230,7 +1222,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ Ngoại ngữ - Tin học (THCSDBK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ phó Tổ Ngoại ngữ - Tin học (Khối 6-9)',
   },
   {
@@ -1244,7 +1236,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tiếng Anh (Khối 10-12)',
   },
   {
@@ -1257,7 +1249,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tiếng Anh (Khối 10-12)',
   },
   {
@@ -1270,7 +1262,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tiếng Anh (Khối 10-12)',
   },
   {
@@ -1292,7 +1284,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Nữ giáo viên nuôi con nhỏ dưới 12 tháng tuổi (-3t)'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tiếng Anh (Khối 10-12) - Nuôi con nhỏ dưới 12 tháng (áp dụng đến tháng 12/2026, từ T18 hết chế độ)',
   },
   {
@@ -1305,7 +1297,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-tin',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tin học (Khối 10-12) - GVCN 11CB4',
   },
   {
@@ -1318,7 +1310,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-tin',
     role: 'GVBM',
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tin học (Khối 10-12) - GVCN 10CB4',
   },
   {
@@ -1331,7 +1323,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tiếng Anh (Khối 6-9)',
   },
   {
@@ -1344,7 +1336,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tiếng Anh (Khối 6-9) - GVCN 9A5',
   },
   {
@@ -1357,7 +1349,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tiếng Anh (Khối 6-9) - GVCN 8A3',
   },
   {
@@ -1370,7 +1362,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tiếng Anh (Khối 6-9) - GVCN 7A2',
   },
   {
@@ -1383,7 +1375,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-tin',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tin học (Khối 6-9) - GVCN 6A3',
   },
   {
@@ -1396,7 +1388,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-anh',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tiếng Anh (Khối 6-9)',
   },
   {
@@ -1409,7 +1401,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-tieng-anh-tin',
     primarySubjectId: 'sub-tin',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tin học (Khối 6-9) - GVCN 8A9',
   },
 
@@ -1435,7 +1427,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ trưởng Tổ GDTC - QPAN - Nghệ thuật (THCSDBK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Tổ trưởng Tổ GDTC - QPAN - Nghệ thuật (Khối 6-9)',
   },
   {
@@ -1457,7 +1449,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ GDTC - QPAN - Nghệ thuật (THPTDBK)'
       }
     ],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - Tổ phó Tổ GDTC-QPAN (Khối 10-12)',
   },
   {
@@ -1479,7 +1471,7 @@ export const officialStaffList: Teacher[] = [
         notes: 'Tổ phó Tổ GDTC - QPAN - Nghệ thuật (THCSTK)'
       }
     ],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Tổ phó Tổ GDTC - QPAN - Nghệ thuật (Khối 6-9) - GVCN 6A8',
   },
   {
@@ -1493,7 +1485,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-gdtc',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 17,
+    baseStandardPeriods: 18,
     notes: 'THPTDBK - GDTC (Khối 10-12)',
   },
   {
@@ -1507,7 +1499,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-my-thuat',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Mỹ thuật (Khối 6-9)',
   },
   {
@@ -1521,7 +1513,7 @@ export const officialStaffList: Teacher[] = [
     primarySubjectId: 'sub-gdtc',
     role: 'GVBM',
     duties: [],
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - GDTC (Khối 6-9) - GVCN 7A4',
   },
   {
@@ -1534,7 +1526,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-gdtc',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - GDTC (Khối 6-9) - GVCN 8A6',
   },
   {
@@ -1547,7 +1539,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-gdtc',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - GDTC (Khối 6-9) - GVCN 6A4',
   },
   {
@@ -1560,7 +1552,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-am-nhac',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSDBK - Âm nhạc (Khối 6-9)',
   },
   {
@@ -1573,7 +1565,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-my-thuat',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Mỹ thuật (Khối 6-9)',
   },
   {
@@ -1586,7 +1578,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-gdtc',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - GDTC (Khối 6-9) - GVCN 7A9',
   },
   {
@@ -1599,7 +1591,7 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-gdtc-qpan-nt',
     primarySubjectId: 'sub-am-nhac',
     role: 'GVBM',
-    baseStandardPeriods: 19,
+    baseStandardPeriods: 20,
     notes: 'THCSTK - Âm nhạc (Khối 6-9)',
   },
 ];

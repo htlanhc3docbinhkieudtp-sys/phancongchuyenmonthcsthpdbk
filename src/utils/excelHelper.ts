@@ -1138,7 +1138,7 @@ export async function exportConcurrentDutiesExcel(
     `BẢNG TỔNG HỢP GIÁO VIÊN KIÊM NHIỆM & GIẢM ĐỊNH MỨC TIẾT DẠY - NĂM HỌC ${config.academicYear}`
   ]);
   excelRows.push([
-    `(Căn cứ Thông tư 28/2009/TT-BGDĐT, TT 15/2020/TT-BGDĐT và Thông tư 05/2025/TT-BGDĐT của Bộ GD&ĐT)`
+    `(Căn cứ Thông tư 05/2025/TT-BGDĐT và Thông tư 99/2026/TT-BGDĐT của Bộ GD&ĐT)`
   ]);
   excelRows.push([]);
 
@@ -1199,7 +1199,7 @@ export async function exportConcurrentDutiesExcel(
         if (d.reductionPeriods > 0) {
           dutyNames.push(`${d.name} (-${d.reductionPeriods}t)`);
         } else if (d.type === 'TongPhuTrachDoi' || d.name.includes('Tổng phụ trách')) {
-          dutyNames.push(`${d.name} (ĐM 2t/tuần)`);
+          dutyNames.push(`${d.name} (ĐM 6t/tuần từ T13)`);
         } else {
           dutyNames.push(d.name);
         }
@@ -1211,7 +1211,7 @@ export async function exportConcurrentDutiesExcel(
         if (pd.reduction > 0) {
           dutyNames.push(`${pd.name} (-${pd.reduction}t)`);
         } else if (pd.shortLabel === 'TPT Đội' || pd.name.includes('Tổng phụ trách')) {
-          dutyNames.push(`${pd.name} (ĐM 2t/tuần)`);
+          dutyNames.push(`${pd.name} (ĐM 6t/tuần từ T13)`);
         } else {
           dutyNames.push(pd.name);
         }
@@ -1221,25 +1221,30 @@ export async function exportConcurrentDutiesExcel(
 
     const customReduction = isLeader ? 0 : (t.customReductionPeriods || 0);
     const totalReduction = hrReduction + dutyReduction + customReduction;
+    const isPhuTrachDoi = t.id === 'tch-khtn-15' || t.name === 'Võ Ngọc Đình Văn';
 
     const baseStandard = isHT
       ? 2
       : isPHT
-      ? 4
+      ? 3
       : isTPT
-      ? (t.baseStandardPeriods && t.baseStandardPeriods > 0 ? t.baseStandardPeriods : 2)
-      : (t.campus === 'THPTDBK' ? 17 : 19);
+      ? (t.baseStandardPeriods && t.baseStandardPeriods > 0 ? t.baseStandardPeriods : 6)
+      : isPhuTrachDoi
+      ? 12
+      : (t.campus === 'THPTDBK' ? 18 : 20);
     const targetPeriods = Math.max(0, baseStandard - totalReduction);
 
     const workload = workloadMap.get(t.id);
     const assignedPeriods = workload ? workload.assignedPeriods : 0;
     const balance = assignedPeriods - targetPeriods;
 
-    let legalBasis = 'Chuẩn GVBM';
+    let legalBasis = 'Chuẩn GVBM (TT 99/2026)';
     if (isLeader) {
-      legalBasis = 'Định mức BGH (TT 28/2009 & TT 15/2017)';
+      legalBasis = 'Định mức BGH (TT 05/2025 & TT 99/2026)';
     } else if (isTPT) {
-      legalBasis = 'TPT Đội: ĐM 2t/tuần (TT 28/2009 & TT 05/2025)';
+      legalBasis = 'TPT Đội: ĐM 6t/tuần từ T13 (TT 99/2026)';
+    } else if (isPhuTrachDoi) {
+      legalBasis = 'Phụ trách công tác Đội: ĐM 12t/tuần từ T13 (TT 99/2026)';
     } else {
       const basisArr: string[] = [];
       if (hrClass) basisArr.push('GVCN: -3t/-4t (TT 28/2009)');

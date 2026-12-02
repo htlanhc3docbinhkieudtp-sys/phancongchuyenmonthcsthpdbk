@@ -39,7 +39,7 @@ export const STANDARD_DUTIES_PRESETS: DutyPreset[] = [
     shortLabel: 'Phó Hiệu trưởng',
     badgeBg: 'bg-amber-50 border-amber-200',
     badgeColor: 'text-amber-900',
-    description: 'Định mức 4 tiết/tuần theo TT 28/2009 & TT 15/2017'
+    description: 'Định mức 3 tiết/tuần từ Tuần 13 theo TT 99/2026 (TT 05/2025 là 4t)'
   },
   {
     type: 'ToTruong',
@@ -111,7 +111,7 @@ export const STANDARD_DUTIES_PRESETS: DutyPreset[] = [
     shortLabel: 'TPT Đội',
     badgeBg: 'bg-orange-50 border-orange-200',
     badgeColor: 'text-orange-800',
-    description: 'Tổng phụ trách Đội TNTP Hồ Chí Minh (Định mức 2 tiết/tuần theo Thông tư 28/2009)'
+    description: 'Tổng phụ trách Đội TNTP Hồ Chí Minh (Định mức 6 tiết/tuần từ Tuần 13 theo TT 99/2026)'
   },
   {
     type: 'ConNho',
@@ -141,13 +141,22 @@ export const STANDARD_DUTIES_PRESETS: DutyPreset[] = [
     description: 'Thành viên Ban thanh tra nhân dân (giảm 1 tiết/tuần)'
   },
   {
+    type: 'PhuTrachCNTT',
+    name: 'Phụ trách CNTT',
+    defaultReduction: 3,
+    shortLabel: 'Phụ trách CNTT',
+    badgeBg: 'bg-sky-50 border-sky-200',
+    badgeColor: 'text-sky-800',
+    description: 'Phụ trách công nghệ thông tin toàn trường (giảm 3 tiết/tuần)'
+  },
+  {
     type: 'Khac',
-    name: 'Hỗ trợ TPT Đội',
-    defaultReduction: 8,
-    shortLabel: 'Hỗ trợ TPT Đội',
+    name: 'Kiêm nhiệm khác',
+    defaultReduction: 0,
+    shortLabel: 'Kiêm nhiệm khác',
     badgeBg: 'bg-indigo-50 border-indigo-200',
     badgeColor: 'text-indigo-800',
-    description: 'Hỗ trợ Tổng phụ trách Đội (+8 tiết/tuần)'
+    description: 'Nhiệm vụ kiêm nhiệm khác (Phụ trách công tác Đội: ĐM 12t/tuần từ T13 theo TT 99/2026)'
   }
 ];
 
@@ -168,13 +177,15 @@ export function getRoleReductionPeriods(role: Teacher['role']): number {
     case 'ThuKyHoiDong':
       return 2;
     case 'TongPhuTrachDoi':
-      return 0; // Quy định định mức trực tiếp 2 tiết/tuần, không phải giảm trừ tiết
+      return 0; // Quy định định mức trực tiếp 6 tiết/tuần từ T13 theo TT 99/2026, không phải giảm trừ tiết
     case 'ConNho':
       return 3;
     case 'ChuTichCongDoan':
       return 3;
     case 'BanThanhTra':
       return 1;
+    case 'PhuTrachCNTT':
+      return 3;
     default:
       return 0;
   }
@@ -276,11 +287,13 @@ export function calculateTeacherWorkloads(
     if (isHT) {
       baseStandard = 2;
     } else if (isPHT) {
-      baseStandard = 4;
+      baseStandard = 3;
     } else if (teacher.id === 'tch-ls-12' || teacher.name === 'Nguyễn Thị Lý') {
-      baseStandard = 2;
+      baseStandard = 6;
+    } else if (teacher.id === 'tch-khtn-15' || teacher.name === 'Võ Ngọc Đình Văn') {
+      baseStandard = 12;
     } else if (!baseStandard) {
-      baseStandard = teacher.campus === 'THCSDBK' || teacher.campus === 'THCSTK' ? 19 : 17;
+      baseStandard = teacher.campus === 'THCSDBK' || teacher.campus === 'THCSTK' ? 20 : 18;
     }
 
     const targetPeriods = Math.max(0, baseStandard - totalReduction);

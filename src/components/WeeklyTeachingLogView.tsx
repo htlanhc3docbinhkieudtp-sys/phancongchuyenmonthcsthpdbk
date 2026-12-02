@@ -507,7 +507,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
     );
     const totalReductionPeriods = roundPeriods(
       list.reduce(
-        (sum, w) => sum + (isSem ? w.reductionPeriods * totalWeeks : w.reductionPeriods),
+        (sum, w) => sum + (isSem ? (w.semesterReductionPeriods ?? w.reductionPeriods * totalWeeks) : w.reductionPeriods),
         0
       )
     );
@@ -1046,7 +1046,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
           {/* Info pill */}
           <div className="flex items-center justify-start md:justify-end text-[11px] text-slate-500 font-medium pr-1 sm:col-span-2 md:col-span-1">
             <span>
-              Định mức: THPT <strong>{config.standardThptPeriods || 17}t</strong>, THCS <strong>{config.standardThcsPeriods || 19}t</strong> (GVCN -4t, Tổ trưởng -3t, Tổ phó -1t, Phổ cập -4t, Con nhỏ -3t)
+              Định mức từ T13 (TT 99): THPT <strong>{config.standardThptPeriods || 18}t</strong>, THCS <strong>{config.standardThcsPeriods || 20}t</strong> (T1–12 TT 05: 17t/19t • GVCN -4t, Tổ trưởng -3t, Tổ phó -1t, Con nhỏ -3t)
             </span>
           </div>
 
@@ -1313,7 +1313,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                   <br />
                   - <em>15 tuần Ở NHÀ</em> (HK1: Tuần 3, 4, 7, 8, 11, 12, 15, 16; HK2: Tuần 20, 22, 26, 27, 30, 31, 34): Thầy Tiến dạy đủ 4 lớp Sinh 8 (8A7–8A10) và 4 lớp HĐTNHN (8A7–8A10, 8 tiết/tuần).
                   <br />
-                  - <em>20 tuần ĐI HỌC</em> (HK1: Tuần 1, 2, 5, 6, 9, 10, 13, 14, 17, 18; HK2: Tuần 19, 21, 23, 24, 25, 28, 29, 32, 33, 35): Cô <strong>Đinh Thị Giàu</strong> dạy thay 4 lớp Sinh 8; Thầy <strong>Phan Văn Tặt</strong> dạy thay 4 lớp HĐTNHN (8 tiết/tuần); Thầy <strong>Thái Văn Tiến</strong> được tính đủ 19 tiết định mức theo quy định Thông tư 05.
+                  - <em>20 tuần ĐI HỌC</em> (HK1: Tuần 1, 2, 5, 6, 9, 10, 13, 14, 17, 18; HK2: Tuần 19, 21, 23, 24, 25, 28, 29, 32, 33, 35): Cô <strong>Đinh Thị Giàu</strong> dạy thay 4 lớp Sinh 8; Thầy <strong>Phan Văn Tặt</strong> dạy thay 4 lớp HĐTNHN (8 tiết/tuần); Thầy <strong>Thái Văn Tiến</strong> được tính đủ tiết định mức tuần (19t T1–12 theo TT 05; 20t T13+ theo TT 99).
                 </p>
                 <p>
                   • <strong>Phân công môn GDTC (Thể dục) tại điểm Đốc Binh Kiều (tính từ Tuần 3 đến hết năm học)</strong>:
@@ -2267,7 +2267,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                         {formatPeriodNumber(w.semesterTotalTeaching)}
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-medium text-indigo-900 bg-indigo-50/40">
-                        {formatPeriodNumber(w.reductionPeriods * totalWeeks)}
+                        {formatPeriodNumber(w.semesterReductionPeriods ?? w.reductionPeriods * totalWeeks)}
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-emerald-900 bg-emerald-50/40">
                         <div>{formatPeriodNumber(w.semesterTotalPeriods)}</div>
@@ -2280,7 +2280,9 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                       <td className="border border-slate-300 px-2 py-1.5 text-center text-slate-600 bg-slate-50/40">
                         <span className="font-semibold">{formatPeriodNumber(w.semesterRequiredPeriods)}</span>
                         <div className="text-[10px] text-slate-400">
-                          ({w.standardPeriods}t × {totalWeeks}T)
+                          {w.semesterRequiredPeriods === w.standardPeriods * totalWeeks
+                            ? `(${w.standardPeriods}t × ${totalWeeks}T)`
+                            : '(ĐM TT05 + TT99)'}
                         </div>
                       </td>
                       <td
@@ -2403,7 +2405,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                   </td>
                   <td className="border border-slate-300 px-2 py-2 text-center font-bold text-indigo-900 bg-indigo-100/50">
                     {formatPeriodNumber(
-                      filteredWorkloads.reduce((sum, w) => sum + w.reductionPeriods * totalWeeks, 0)
+                      filteredWorkloads.reduce((sum, w) => sum + (w.semesterReductionPeriods ?? w.reductionPeriods * totalWeeks), 0)
                     )}
                   </td>
                   <td className="border border-slate-300 px-2 py-2 text-center font-bold text-emerald-900 bg-emerald-100/50">
