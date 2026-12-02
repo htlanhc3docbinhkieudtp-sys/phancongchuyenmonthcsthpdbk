@@ -3,7 +3,7 @@ import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { SchoolConfig, Teacher, Department } from '../types';
 
-export type ExamRoundKey = 'gk1' | 'ck1' | 'gk2' | 'ck2' | 'bdhsg';
+export type ExamRoundKey = 'gk1' | 'ck1' | 'gk2' | 'ck2' | 'bdhsg' | 'tn';
 
 export interface ExamProctoringPeriodsRecord {
   gk1?: number; // Coi kiểm tra giữa kỳ 1
@@ -11,6 +11,7 @@ export interface ExamProctoringPeriodsRecord {
   gk2?: number; // Coi kiểm tra giữa kỳ 2
   ck2?: number; // Coi kiểm tra cuối kỳ 2
   bdhsg?: number; // Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)
+  tn?: number; // Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)
   updatedAt?: number;
 }
 
@@ -28,6 +29,7 @@ export const EXAM_ROUND_META: Array<{
   { key: 'gk2', shortLabel: 'Coi KTGK2', compactTag: 'KTGK2', fullLabel: 'Coi kiểm tra giữa kỳ 2', semester: 'HK2' },
   { key: 'ck2', shortLabel: 'Coi KTCK2', compactTag: 'KTCK2', fullLabel: 'Coi kiểm tra cuối kỳ 2', semester: 'HK2' },
   { key: 'bdhsg', shortLabel: 'BDHSG', compactTag: 'BDHSG', fullLabel: 'Bồi dưỡng học sinh giỏi văn hóa (cả năm)', semester: 'HK2' },
+  { key: 'tn', shortLabel: 'TN', compactTag: 'TN', fullLabel: 'Ôn thi tốt nghiệp (cả năm)', semester: 'HK2' },
 ];
 
 export function roundPeriods(value: number): number {
@@ -145,6 +147,25 @@ export const OFFICIAL_BDHSG_PERIODS: Record<string, number> = {
   'tch-av-14': 30,   // Bùi Kim Phướng (Cô Phướng)
 };
 
+/**
+ * Dữ liệu chính thức Ôn thi tốt nghiệp (TN - cộng 1 lần cho cả năm, 11 giáo viên = 360 tiết):
+ * 1/ Phạm Biên Thùy, Phan Thị Ngọc Thơ, Bùi Kim Huỳnh, Trịnh Văn Sơn, Cao Văn Tùng, Nguyễn Trung Hiếu, Phạm Nguyễn Văn Trường: +24 tiết/người
+ * 2/ Trần Văn Rỡ, Trần Phước Hòa, Nguyễn Thị Bé Trang, Ngô Anh Tuấn: +48 tiết/người
+ */
+export const OFFICIAL_TN_PERIODS: Record<string, number> = {
+  'tch-khtn-3': 24,  // Phạm Biên Thùy (Thầy Thùy)
+  'tch-khtn-7': 24,  // Phan Thị Ngọc Thơ (Cô Thơ)
+  'tch-khtn-1': 24,  // Bùi Kim Huỳnh (Cô Huỳnh)
+  'tch-ls-2': 24,    // Trịnh Văn Sơn (Thầy Sơn)
+  'tch-khtn-5': 24,  // Cao Văn Tùng (Thầy Tùng)
+  'tch-av-2': 24,    // Nguyễn Trung Hiếu (Thầy Hiếu)
+  'tch-ls-8': 24,    // Phạm Nguyễn Văn Trường (Thầy Trường)
+  'tch-ls-5': 48,    // Trần Văn Rỡ (Thầy Rỡ)
+  'tch-ls-6': 48,    // Trần Phước Hòa (Thầy Hòa)
+  'tch-ls-4': 48,    // Nguyễn Thị Bé Trang (Cô Trang)
+  'tch-ls-7': 48,    // Ngô Anh Tuấn (Thầy Tuấn)
+};
+
 export function getDefaultExamProctoringPeriods(): ExamProctoringPeriodsMap {
   const map: ExamProctoringPeriodsMap = {};
   Object.entries(OFFICIAL_GK1_PROCTORING_PERIODS).forEach(([teacherId, gk1]) => {
@@ -152,6 +173,9 @@ export function getDefaultExamProctoringPeriods(): ExamProctoringPeriodsMap {
   });
   Object.entries(OFFICIAL_BDHSG_PERIODS).forEach(([teacherId, bdhsg]) => {
     map[teacherId] = { ...(map[teacherId] || {}), bdhsg };
+  });
+  Object.entries(OFFICIAL_TN_PERIODS).forEach(([teacherId, tn]) => {
+    map[teacherId] = { ...(map[teacherId] || {}), tn };
   });
   return map;
 }
@@ -172,6 +196,7 @@ export function mergeWithOfficialGk1Defaults(
       gk2: rec.gk2 !== undefined ? roundPeriods(Number(rec.gk2) || 0) : base.gk2,
       ck2: rec.ck2 !== undefined ? roundPeriods(Number(rec.ck2) || 0) : base.ck2,
       bdhsg: rec.bdhsg !== undefined ? roundPeriods(Number(rec.bdhsg) || 0) : base.bdhsg,
+      tn: rec.tn !== undefined ? roundPeriods(Number(rec.tn) || 0) : base.tn,
       updatedAt: rec.updatedAt || base.updatedAt,
     };
   });
@@ -273,6 +298,7 @@ export async function saveExamProctoringPeriodsToCloud(
       if (rec.gk2 !== undefined) entry.gk2 = roundPeriods(rec.gk2);
       if (rec.ck2 !== undefined) entry.ck2 = roundPeriods(rec.ck2);
       if (rec.bdhsg !== undefined) entry.bdhsg = roundPeriods(rec.bdhsg);
+      if (rec.tn !== undefined) entry.tn = roundPeriods(rec.tn);
       if (rec.updatedAt !== undefined) entry.updatedAt = rec.updatedAt;
       if (Object.keys(entry).length > 0) {
         cleaned[tId] = entry;
@@ -447,7 +473,7 @@ export async function exportProctoring4RoundsExcel(
   });
 
   const deptMap = new Map(departments.map((d) => [d.id, d.name]));
-  const totalCols = 11;
+  const totalCols = 12;
 
   // Decree 30 Header
   ws.mergeCells('A1:D1');
@@ -460,19 +486,19 @@ export async function exportProctoring4RoundsExcel(
   ws.getCell('A2').font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
   ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('E1:K1');
+  ws.mergeCells('E1:L1');
   ws.getCell('E1').value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
   ws.getCell('E1').font = { name: 'Times New Roman', size: 10.5, bold: true };
   ws.getCell('E1').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('E2:K2');
+  ws.mergeCells('E2:L2');
   ws.getCell('E2').value = 'Độc lập - Tự do - Hạnh phúc';
   ws.getCell('E2').font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
   ws.getCell('E2').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('A4:K4');
+  ws.mergeCells('A4:L4');
   const titleCell = ws.getCell('A4');
-  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA 4 ĐỢT & BDHSG - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA, BDHSG & ÔN THI TN - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
   titleCell.font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -489,6 +515,7 @@ export async function exportProctoring4RoundsExcel(
     'Coi KTGK2',
     'Coi KTCK2',
     'BDHSG',
+    'TN',
     'Tổng Quy Đổi',
     'Thừa/Thiếu Cả Năm',
   ];
@@ -502,7 +529,18 @@ export async function exportProctoring4RoundsExcel(
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: idx >= 4 && idx <= 7 ? 'FF4338CA' : idx === 8 ? 'FF0F766E' : idx >= 9 ? 'FF0F766E' : 'FF1E3A8A' },
+      fgColor: {
+        argb:
+          idx >= 4 && idx <= 7
+            ? 'FF4338CA'
+            : idx === 8
+            ? 'FF0F766E'
+            : idx === 9
+            ? 'FFD97706'
+            : idx >= 10
+            ? 'FF0F766E'
+            : 'FF1E3A8A',
+      },
     };
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
     cell.border = {
@@ -519,6 +557,7 @@ export async function exportProctoring4RoundsExcel(
   let sumGk2 = 0;
   let sumCk2 = 0;
   let sumBdhsg = 0;
+  let sumTn = 0;
 
   teachers.forEach((t, idx) => {
     const rec = proctoringMap[t.id] || {};
@@ -527,7 +566,8 @@ export async function exportProctoring4RoundsExcel(
     const gk2 = roundPeriods(rec.gk2 || 0);
     const ck2 = roundPeriods(rec.ck2 || 0);
     const bdhsg = roundPeriods(rec.bdhsg || 0);
-    const totalExam = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg);
+    const tn = roundPeriods(rec.tn || 0);
+    const totalExam = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg + tn);
     const yearBal = yearBalanceByTeacherId?.get(t.id);
 
     sumGk1 = roundPeriods(sumGk1 + gk1);
@@ -535,6 +575,7 @@ export async function exportProctoring4RoundsExcel(
     sumGk2 = roundPeriods(sumGk2 + gk2);
     sumCk2 = roundPeriods(sumCk2 + ck2);
     sumBdhsg = roundPeriods(sumBdhsg + bdhsg);
+    sumTn = roundPeriods(sumTn + tn);
 
     const r = ws.getRow(rowIdx++);
     r.height = 21;
@@ -553,6 +594,7 @@ export async function exportProctoring4RoundsExcel(
       gk2 || '',
       ck2 || '',
       bdhsg || '',
+      tn || '',
       totalExam || '',
       yearBal !== undefined ? roundPeriods(yearBal) : '',
     ];
@@ -563,10 +605,10 @@ export async function exportProctoring4RoundsExcel(
       c.font = {
         name: 'Times New Roman',
         size: 10,
-        bold: cIdx === 1 || cIdx === 8 || cIdx === 9 || cIdx === 10,
+        bold: cIdx === 1 || cIdx === 8 || cIdx === 9 || cIdx === 10 || cIdx === 11,
         color: {
           argb:
-            cIdx === 10 && typeof v === 'number'
+            cIdx === 11 && typeof v === 'number'
               ? v < 0
                 ? 'FFB91C1C'
                 : v > 0
@@ -574,6 +616,8 @@ export async function exportProctoring4RoundsExcel(
                 : 'FF334155'
               : cIdx === 8 && bdhsg > 0
               ? 'FF0F766E'
+              : cIdx === 9 && tn > 0
+              ? 'FFB45309'
               : 'FF0F172A',
         },
       };
@@ -585,7 +629,14 @@ export async function exportProctoring4RoundsExcel(
         type: 'pattern',
         pattern: 'solid',
         fgColor: {
-          argb: cIdx === 4 && gk1 > 0 ? 'FFEDE9FE' : cIdx === 8 && bdhsg > 0 ? 'FFCCFBF1' : rowBg,
+          argb:
+            cIdx === 4 && gk1 > 0
+              ? 'FFEDE9FE'
+              : cIdx === 8 && bdhsg > 0
+              ? 'FFCCFBF1'
+              : cIdx === 9 && tn > 0
+              ? 'FFFEF3C7'
+              : rowBg,
         },
       };
       c.border = {
@@ -598,7 +649,7 @@ export async function exportProctoring4RoundsExcel(
   });
 
   // Total row
-  const sumAll = roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg);
+  const sumAll = roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg + sumTn);
   const tRow = ws.getRow(rowIdx++);
   tRow.height = 24;
   ws.mergeCells(`A${tRow.number}:D${tRow.number}`);
@@ -608,8 +659,9 @@ export async function exportProctoring4RoundsExcel(
   tRow.getCell(7).value = sumGk2;
   tRow.getCell(8).value = sumCk2;
   tRow.getCell(9).value = sumBdhsg;
-  tRow.getCell(10).value = sumAll;
-  tRow.getCell(11).value = '';
+  tRow.getCell(10).value = sumTn;
+  tRow.getCell(11).value = sumAll;
+  tRow.getCell(12).value = '';
 
   for (let c = 1; c <= totalCols; c++) {
     const cell = tRow.getCell(c);
@@ -627,7 +679,7 @@ export async function exportProctoring4RoundsExcel(
   // Signature block
   const now = new Date();
   rowIdx += 1;
-  ws.mergeCells(`F${rowIdx}:K${rowIdx}`);
+  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
   ws.getCell(`F${rowIdx}`).value = `Đốc Binh Kiều, ngày ${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`;
   ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10, italic: true };
   ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center' };
@@ -636,13 +688,13 @@ export async function exportProctoring4RoundsExcel(
   ws.getCell(`A${rowIdx}`).value = 'NGƯỜI LẬP BẢNG';
   ws.getCell(`A${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
   ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
-  ws.mergeCells(`F${rowIdx}:K${rowIdx}`);
+  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
   ws.getCell(`F${rowIdx}`).value = 'KT. HIỆU TRƯỞNG\nPHÓ HIỆU TRƯỞNG';
   ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
   ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   ws.getRow(rowIdx).height = 28;
   rowIdx += 4;
-  ws.mergeCells(`F${rowIdx}:K${rowIdx}`);
+  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
   ws.getCell(`F${rowIdx}`).value = config.vicePrincipalName || 'Nguyễn Minh Trí';
   ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
   ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center' };
@@ -652,6 +704,7 @@ export async function exportProctoring4RoundsExcel(
     { width: 25 },
     { width: 15 },
     { width: 25 },
+    { width: 12 },
     { width: 12 },
     { width: 12 },
     { width: 12 },

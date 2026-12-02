@@ -23,6 +23,7 @@ import {
   saveExamProctoringPeriodsToCloud,
   OFFICIAL_GK1_PROCTORING_PERIODS,
   OFFICIAL_BDHSG_PERIODS,
+  OFFICIAL_TN_PERIODS,
 } from '../utils/examProctoringPeriodsHelper';
 import {
   Search,
@@ -205,7 +206,8 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
     const prevRec = activeProctoringPeriods[teacherId] || {};
     const hasOfficialDefault =
       (round === 'gk1' && OFFICIAL_GK1_PROCTORING_PERIODS[teacherId] !== undefined) ||
-      (round === 'bdhsg' && OFFICIAL_BDHSG_PERIODS[teacherId] !== undefined);
+      (round === 'bdhsg' && OFFICIAL_BDHSG_PERIODS[teacherId] !== undefined) ||
+      (round === 'tn' && OFFICIAL_TN_PERIODS[teacherId] !== undefined);
     const nextMap: ExamProctoringPeriodsMap = {
       ...activeProctoringPeriods,
       [teacherId]: {
@@ -329,11 +331,11 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
     setAdjustModalTeacher(null);
   };
 
-  // Visible exam proctoring & BDHSG columns based on period range
+  // Visible exam proctoring, BDHSG & TN columns based on period range
   const visibleExamRounds: ExamRoundKey[] = useMemo(() => {
-    if (isFullYearView) return ['gk1', 'ck1', 'gk2', 'ck2', 'bdhsg'];
+    if (isFullYearView) return ['gk1', 'ck1', 'gk2', 'ck2', 'bdhsg', 'tn'];
     if (activeSemester === 'HK1') return ['gk1', 'ck1'];
-    return ['gk2', 'ck2', 'bdhsg'];
+    return ['gk2', 'ck2', 'bdhsg', 'tn'];
   }, [isFullYearView, activeSemester]);
 
   // Calculate actual workloads from timetable slots
@@ -1171,7 +1173,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
           </div>
           {stats.totalExamProctoringPeriods > 0 && (
             <div className="text-[10px] font-bold text-indigo-600 mt-0.5">
-              +{formatPeriodNumber(stats.totalExamProctoringPeriods)} tiết coi KT & BDHSG
+              +{formatPeriodNumber(stats.totalExamProctoringPeriods)} tiết coi KT, BDHSG & TN
             </div>
           )}
         </div>
@@ -2042,15 +2044,20 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                     </th>
                   ))}
 
-                  {/* Compact Exam Proctoring & BDHSG Columns after Week 35 */}
+                  {/* Compact Exam Proctoring, BDHSG & TN Columns after Week 35 */}
                   {visibleExamRounds.map((roundKey, rIdx) => {
                     const meta = EXAM_ROUND_META.find((m) => m.key === roundKey)!;
                     const isBdhsg = roundKey === 'bdhsg';
+                    const isTn = roundKey === 'tn';
                     return (
                       <th
                         key={roundKey}
                         className={`border border-slate-300 px-0.5 py-1.5 text-center ${
-                          isBdhsg ? 'w-14 bg-teal-700' : 'w-12 bg-indigo-700'
+                          isBdhsg
+                            ? 'w-14 bg-teal-700'
+                            : isTn
+                            ? 'w-12 bg-amber-600'
+                            : 'w-12 bg-indigo-700'
                         } text-[10px] leading-tight font-extrabold text-white ${
                           rIdx === 0 ? 'border-l-2 border-l-indigo-950' : ''
                         }`}
@@ -2058,6 +2065,8 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                       >
                         {isBdhsg ? (
                           <div className="leading-tight">BDHSG</div>
+                        ) : isTn ? (
+                          <div className="leading-tight">TN</div>
                         ) : (
                           <div className="leading-tight">
                             Coi
@@ -2240,11 +2249,12 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                         );
                       })}
 
-                      {/* Exam Proctoring & BDHSG Cells after Week 35 */}
+                      {/* Exam Proctoring, BDHSG & TN Cells after Week 35 */}
                       {visibleExamRounds.map((roundKey, rIdx) => {
                         const examVal = roundPeriods(w.examProctoring?.[roundKey] ?? 0);
                         const meta = EXAM_ROUND_META.find((m) => m.key === roundKey)!;
                         const isBdhsg = roundKey === 'bdhsg';
+                        const isTn = roundKey === 'tn';
                         return (
                           <td
                             key={roundKey}
@@ -2254,9 +2264,13 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                               examVal > 0
                                 ? isBdhsg
                                   ? 'bg-teal-50/80'
+                                  : isTn
+                                  ? 'bg-amber-50/80'
                                   : 'bg-indigo-50/70'
                                 : isBdhsg
                                 ? 'bg-teal-50/15'
+                                : isTn
+                                ? 'bg-amber-50/15'
                                 : 'bg-indigo-50/15'
                             }`}
                             title={`${meta.fullLabel} - ${w.teacherName}: ${formatPeriodNumber(examVal)} tiết`}
@@ -2275,6 +2289,8 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                                   examVal > 0
                                     ? isBdhsg
                                       ? 'font-bold text-teal-800'
+                                      : isTn
+                                      ? 'font-bold text-amber-800'
                                       : 'font-bold text-indigo-800'
                                     : 'text-slate-400'
                                 }
@@ -2298,14 +2314,17 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                           const bdhsgInRange = visibleExamRounds.includes('bdhsg')
                             ? roundPeriods(w.examProctoring?.bdhsg || 0)
                             : 0;
-                          const examOnlyInRange = roundPeriods(examInRange - bdhsgInRange);
+                          const tnInRange = visibleExamRounds.includes('tn')
+                            ? roundPeriods(w.examProctoring?.tn || 0)
+                            : 0;
+                          const examOnlyInRange = roundPeriods(examInRange - bdhsgInRange - tnInRange);
+                          const parts: string[] = [];
+                          if (examOnlyInRange > 0) parts.push(`+${formatPeriodNumber(examOnlyInRange)}t coi KT`);
+                          if (bdhsgInRange > 0) parts.push(`+${formatPeriodNumber(bdhsgInRange)}t BDHSG`);
+                          if (tnInRange > 0) parts.push(`+${formatPeriodNumber(tnInRange)}t TN`);
                           return (
                             <div className="text-[9px] font-bold text-indigo-700 leading-tight">
-                              {examOnlyInRange > 0 && bdhsgInRange > 0
-                                ? `(+${formatPeriodNumber(examOnlyInRange)}t coi KT, +${formatPeriodNumber(bdhsgInRange)}t BDHSG)`
-                                : bdhsgInRange > 0
-                                ? `(+${formatPeriodNumber(bdhsgInRange)}t BDHSG)`
-                                : `(+${formatPeriodNumber(examOnlyInRange)}t coi KT)`}
+                              ({parts.join(', ')})
                             </div>
                           );
                         })()}
@@ -2411,7 +2430,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                     );
                   })}
 
-                  {/* Exam Proctoring & BDHSG column sums */}
+                  {/* Exam Proctoring, BDHSG & TN column sums */}
                   {visibleExamRounds.map((roundKey, rIdx) => {
                     const totalExamRound = roundPeriods(
                       filteredWorkloads.reduce(
@@ -2420,12 +2439,15 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                       )
                     );
                     const isBdhsg = roundKey === 'bdhsg';
+                    const isTn = roundKey === 'tn';
                     return (
                       <td
                         key={roundKey}
                         className={`border border-slate-300 px-0.5 py-1.5 text-center text-[11px] font-black ${
                           isBdhsg
                             ? 'text-teal-900 bg-teal-100/70'
+                            : isTn
+                            ? 'text-amber-900 bg-amber-100/70'
                             : 'text-indigo-900 bg-indigo-100/70'
                         } ${
                           rIdx === 0 ? 'border-l-2 border-l-indigo-300' : ''

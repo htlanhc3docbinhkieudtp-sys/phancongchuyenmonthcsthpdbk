@@ -117,13 +117,14 @@ export interface TeacherActualWorkload {
   semesterRequiredPeriods: number;
   semesterBalance: number;
 
-  // Exam proctoring & BDHSG periods breakdown (GK1, CK1, GK2, CK2, BDHSG)
+  // Exam proctoring, BDHSG & TN periods breakdown (GK1, CK1, GK2, CK2, BDHSG, TN)
   examProctoring: {
     gk1: number;
     ck1: number;
     gk2: number;
     ck2: number;
     bdhsg: number;
+    tn: number;
     total: number;
     inRange: number;
   };
@@ -1877,14 +1878,15 @@ export function calculateAllActualWorkloads(
     const extraAdjustment = manualAdjustments[teacher.id] || 0;
     cumulativeBalanceToSelectedWeek = roundPeriods(cumulativeBalanceToSelectedWeek + extraAdjustment);
 
-    // Apply exam proctoring & BDHSG periods (GK1, CK1, GK2, CK2, BDHSG)
+    // Apply exam proctoring, BDHSG & TN periods (GK1, CK1, GK2, CK2, BDHSG, TN)
     const procRec = activeProctoringMap[teacher.id] || {};
     const procGk1 = roundPeriods(Number(procRec.gk1) || 0);
     const procCk1 = roundPeriods(Number(procRec.ck1) || 0);
     const procGk2 = roundPeriods(Number(procRec.gk2) || 0);
     const procCk2 = roundPeriods(Number(procRec.ck2) || 0);
     const procBdhsg = roundPeriods(Number(procRec.bdhsg) || 0);
-    const procTotal = roundPeriods(procGk1 + procCk1 + procGk2 + procCk2 + procBdhsg);
+    const procTn = roundPeriods(Number(procRec.tn) || 0);
+    const procTotal = roundPeriods(procGk1 + procCk1 + procGk2 + procCk2 + procBdhsg + procTn);
 
     let examInRange = 0;
     if (startWeek === 1 && effectiveEndWeek >= 35) {
@@ -1892,7 +1894,7 @@ export function calculateAllActualWorkloads(
     } else if (startWeek === 1 && effectiveEndWeek === 18) {
       examInRange = roundPeriods(procGk1 + procCk1);
     } else if (startWeek === 19 && effectiveEndWeek >= 35) {
-      examInRange = roundPeriods(procGk2 + procCk2 + procBdhsg);
+      examInRange = roundPeriods(procGk2 + procCk2 + procBdhsg + procTn);
     }
 
     semesterTotalTeaching = roundPeriods(semesterTotalTeaching);
@@ -1937,6 +1939,7 @@ export function calculateAllActualWorkloads(
         gk2: procGk2,
         ck2: procCk2,
         bdhsg: procBdhsg,
+        tn: procTn,
         total: procTotal,
         inRange: examInRange,
       },
