@@ -14,6 +14,7 @@ import {
   loadExamProctoringPeriods,
   saveExamProctoringPeriodsToCloud,
   OFFICIAL_GK1_PROCTORING_PERIODS,
+  OFFICIAL_BDHSG_PERIODS,
   parseProctoringExcelFile,
   exportProctoring4RoundsExcel,
 } from '../utils/examProctoringPeriodsHelper';
@@ -144,9 +145,12 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
 
   const handleUpdateTeacherRound = (teacherId: string, round: ExamRoundKey, val: number) => {
     const prevRec = effectiveProctoring[teacherId] || {};
+    const hasOfficialDefault =
+      (round === 'gk1' && OFFICIAL_GK1_PROCTORING_PERIODS[teacherId] !== undefined) ||
+      (round === 'bdhsg' && OFFICIAL_BDHSG_PERIODS[teacherId] !== undefined);
     const nextRec = {
       ...prevRec,
-      [round]: val === 0 ? undefined : roundPeriods(val),
+      [round]: val === 0 ? (hasOfficialDefault ? 0 : undefined) : roundPeriods(val),
       updatedAt: Date.now(),
     };
     const nextMap: ExamProctoringPeriodsMap = {
@@ -157,7 +161,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
   };
 
   const handleResetOfficialGk1 = () => {
-    if (!window.confirm('Khôi phục cột Coi KTGK1 về đúng số liệu chính thức 71 giáo viên (432.65t THCS + 287.3t THPT = 719.95 tiết)? Các cột KTCK1, KTGK2, KTCK2 sẽ được giữ nguyên.')) {
+    if (!window.confirm('Khôi phục cột Coi KTGK1 về đúng số liệu chính thức 71 giáo viên (432.65t THCS + 287.3t THPT = 719.95 tiết)? Các cột KTCK1, KTGK2, KTCK2 và BDHSG sẽ được giữ nguyên.')) {
       return;
     }
     const nextMap: ExamProctoringPeriodsMap = { ...effectiveProctoring };
@@ -190,13 +194,16 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       }
       const nextMap: ExamProctoringPeriodsMap = { ...effectiveProctoring };
       Object.entries(valuesByTeacherId).forEach(([tId, val]) => {
+        const hasOfficialDefault =
+          (importRound === 'gk1' && OFFICIAL_GK1_PROCTORING_PERIODS[tId] !== undefined) ||
+          (importRound === 'bdhsg' && OFFICIAL_BDHSG_PERIODS[tId] !== undefined);
         nextMap[tId] = {
           ...(nextMap[tId] || {}),
-          [importRound]: val === 0 ? undefined : val,
+          [importRound]: val === 0 ? (hasOfficialDefault ? 0 : undefined) : val,
           updatedAt: Date.now(),
         };
       });
-      const roundLabel = `KT${importRound.toUpperCase()}`;
+      const roundLabel = importRound === 'bdhsg' ? 'BDHSG' : `KT${importRound.toUpperCase()}`;
       const extraMsg = unmatchedNames.length > 0 ? ` (${unmatchedNames.length} tên chưa khớp)` : '';
       await commitProctoringUpdate(
         nextMap,
@@ -236,7 +243,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
         const ck1 = roundPeriods(rec.ck1 || 0);
         const gk2 = roundPeriods(rec.gk2 || 0);
         const ck2 = roundPeriods(rec.ck2 || 0);
-        const total = roundPeriods(gk1 + ck1 + gk2 + ck2);
+        const bdhsg = roundPeriods(rec.bdhsg || 0);
+        const total = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg);
         return {
           teacher: t,
           deptName: deptNameMap.get(t.departmentId) || 'Chuyên môn',
@@ -244,6 +252,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
           ck1,
           gk2,
           ck2,
+          bdhsg,
           total,
           yearBalance: fullYearBalanceMap.get(t.id) ?? 0,
         };
@@ -272,6 +281,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
     let sumCk1 = 0;
     let sumGk2 = 0;
     let sumCk2 = 0;
+    let sumBdhsg = 0;
     teachers.forEach((t) => {
       const rec = effectiveProctoring[t.id];
       if (!rec) return;
@@ -279,12 +289,14 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       const c1 = rec.ck1 || 0;
       const g2 = rec.gk2 || 0;
       const c2 = rec.ck2 || 0;
+      const bd = rec.bdhsg || 0;
       if (g1 > 0) gk1Count++;
-      if (g1 + c1 + g2 + c2 > 0) enteredAnyCount++;
+      if (g1 + c1 + g2 + c2 + bd > 0) enteredAnyCount++;
       sumGk1 = roundPeriods(sumGk1 + g1);
       sumCk1 = roundPeriods(sumCk1 + c1);
       sumGk2 = roundPeriods(sumGk2 + g2);
       sumCk2 = roundPeriods(sumCk2 + c2);
+      sumBdhsg = roundPeriods(sumBdhsg + bd);
     });
     return {
       gk1Count,
@@ -293,7 +305,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       sumCk1,
       sumGk2,
       sumCk2,
-      sumAll: roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2),
+      sumBdhsg,
+      sumAll: roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg),
     };
   }, [teachers, effectiveProctoring]);
 
@@ -312,17 +325,18 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">KTCK1 • KTGK2 • KTCK2 (Bổ Sung)</span>
-          <div className="flex flex-wrap items-center gap-3 mt-1.5 text-sm font-black text-slate-800">
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">KTCK1 • KTGK2 • KTCK2 • BDHSG</span>
+          <div className="flex flex-wrap items-center gap-2.5 mt-1.5 text-sm font-black text-slate-800">
             <span>CK1: <b className="text-blue-700">{formatPeriodNumber(proctoringTotals.sumCk1)}t</b></span>
             <span>GK2: <b className="text-emerald-700">{formatPeriodNumber(proctoringTotals.sumGk2)}t</b></span>
             <span>CK2: <b className="text-purple-700">{formatPeriodNumber(proctoringTotals.sumCk2)}t</b></span>
+            <span>BDHSG: <b className="text-teal-700">{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b></span>
           </div>
-          <p className="text-[11px] text-slate-600 mt-1">Nhập hoặc nạp file Excel sau mỗi đợt coi kiểm tra</p>
+          <p className="text-[11px] text-slate-600 mt-1">BDHSG văn hóa cộng 1 lần cho cả năm học</p>
         </div>
 
         <div className="bg-gradient-to-br from-emerald-50 to-white p-4 rounded-2xl border border-emerald-200 shadow-2xs">
-          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Tổng Tiết Coi KT Cả Năm</span>
+          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Tổng Tiết Coi KT & BDHSG</span>
           <p className="text-2xl font-black text-emerald-700 mt-1">
             +{formatPeriodNumber(proctoringTotals.sumAll)} tiết
           </p>
@@ -332,17 +346,17 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
         </div>
       </div>
 
-      {/* Main 4-Round Exam Proctoring Entry & Audit Table */}
+      {/* Main Exam Proctoring & BDHSG Entry & Audit Table */}
       <div className="bg-white rounded-2xl border border-indigo-200 overflow-hidden shadow-2xs">
         <div className="p-4 bg-gradient-to-r from-indigo-50/80 via-white to-slate-50 border-b border-indigo-100 space-y-3">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             <div>
               <h4 className="font-black text-sm text-indigo-950 uppercase tracking-tight flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                Bảng Kê Tiết Coi Kiểm Tra 4 Đợt (KTGK1 • KTCK1 • KTGK2 • KTCK2)
+                Bảng Kê Tiết Coi Kiểm Tra 4 Đợt & BDHSG (KTGK1 • KTCK1 • KTGK2 • KTCK2 • BDHSG)
               </h4>
               <p className="text-xs text-slate-600 mt-0.5">
-                Đã nhập chính thức <b>71 giáo viên</b> toàn trường (<b>43 GV THCS: 432.65t</b> + <b>28 GV THPT điểm chính: 287.3t</b> = <b>719.95 tiết</b>) • Có thể nhập trực tiếp số thập phân (vd: 8.66, 9.33) để tự động tính lại tổng tiết thừa/thiếu sang tab <b>Số tiết thực dạy</b>.
+                Đã nhập chính thức <b>71 giáo viên</b> coi KTGK1 (<b>719.95 tiết</b>) và <b>10 giáo viên BDHSG</b> (<b>{formatPeriodNumber(proctoringTotals.sumBdhsg)} tiết</b> cả năm) • Có thể nhập trực tiếp số tiết để tự động đồng bộ sang tab <b>Số tiết thực dạy</b>.
               </p>
             </div>
 
@@ -358,6 +372,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                   <option value="ck1">Coi KTCK1</option>
                   <option value="gk2">Coi KTGK2</option>
                   <option value="ck2">Coi KTCK2</option>
+                  <option value="bdhsg">BDHSG</option>
                 </select>
                 <input
                   ref={fileInputRef}
@@ -454,14 +469,15 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                 <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTCK1</th>
                 <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTGK2</th>
                 <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTCK2</th>
-                <th className="py-2.5 px-3 bg-emerald-50 text-emerald-950 border-r border-slate-200 w-24">Tổng Coi KT</th>
+                <th className="py-2.5 px-2 bg-teal-700 text-white border-r border-teal-600 w-24" title="Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)">BDHSG</th>
+                <th className="py-2.5 px-3 bg-emerald-50 text-emerald-950 border-r border-slate-200 w-24">Tổng QĐ</th>
                 <th className="py-2.5 px-3 bg-amber-50 text-amber-950 w-32">Thừa/Thiếu Cả Năm</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {proctoringAuditRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-8 text-center text-slate-400 italic">
+                  <td colSpan={11} className="py-8 text-center text-slate-400 italic">
                     Không có giáo viên phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -544,6 +560,19 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                         />
                       </td>
 
+                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.bdhsg > 0 ? 'bg-teal-50/70' : ''}`}>
+                        <ProctoringCellInput
+                          value={row.bdhsg}
+                          onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'bdhsg', val)}
+                          title={`Bồi dưỡng học sinh giỏi văn hóa (cả năm) - ${row.teacher.name}`}
+                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-teal-500 ${
+                            row.bdhsg > 0
+                              ? 'font-black text-teal-900 bg-white border-teal-300'
+                              : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
+                          }`}
+                        />
+                      </td>
+
                       <td className="py-1.5 px-3 text-center font-black text-emerald-800 bg-emerald-50/40 border-r border-slate-100">
                         {row.total > 0 ? `+${formatPeriodNumber(row.total)}` : '0'}
                       </td>
@@ -564,7 +593,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                 const filteredCk1 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.ck1, 0));
                 const filteredGk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.gk2, 0));
                 const filteredCk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.ck2, 0));
-                const filteredAll = roundPeriods(filteredGk1 + filteredCk1 + filteredGk2 + filteredCk2);
+                const filteredBdhsg = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.bdhsg, 0));
+                const filteredAll = roundPeriods(filteredGk1 + filteredCk1 + filteredGk2 + filteredCk2 + filteredBdhsg);
                 return (
                   <tr className="bg-amber-50 border-t-2 border-slate-300 font-black text-slate-900 text-center">
                     <td className="py-2.5 px-2.5 border-r border-slate-200">∑</td>
@@ -582,6 +612,9 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                     </td>
                     <td className="py-2.5 px-2 text-purple-900 border-r border-slate-200">
                       {formatPeriodNumber(filteredCk2)}
+                    </td>
+                    <td className="py-2.5 px-2 text-teal-900 bg-teal-100/60 border-r border-slate-200">
+                      {formatPeriodNumber(filteredBdhsg)}
                     </td>
                     <td className="py-2.5 px-3 text-emerald-800 bg-emerald-100/60 border-r border-slate-200">
                       +{formatPeriodNumber(filteredAll)}

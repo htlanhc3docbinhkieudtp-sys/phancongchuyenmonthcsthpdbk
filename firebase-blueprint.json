@@ -98,11 +98,11 @@
     },
     "ExamProctoringDoc": {
       "title": "Exam Proctoring Periods Document",
-      "description": "Cloud-synchronized exam proctoring periods across 4 exam rounds (GK1, CK1, GK2, CK2) per teacher",
+      "description": "Cloud-synchronized exam proctoring and BDHSG periods across 4 exam rounds (GK1, CK1, GK2, CK2) and BDHSG per teacher",
       "type": "object",
       "properties": {
         "academicYear": { "type": "string", "description": "Academic school year, e.g. 2026 - 2027" },
-        "periods": { "type": "object", "description": "Map of teacherId to gk1, ck1, gk2, ck2 numeric proctoring periods" },
+        "periods": { "type": "object", "description": "Map of teacherId to gk1, ck1, gk2, ck2, and bdhsg numeric periods" },
         "updatedAt": { "type": "number", "description": "Last modified timestamp" },
         "lastUpdatedBy": { "type": "string", "description": "Administrator who updated exam proctoring periods" }
       }
@@ -131,7 +131,7 @@
     },
     "/exam_proctoring/{academicYearDocId}": {
       "schema": "ExamProctoringDoc",
-      "description": "Persistent cloud storage for exam proctoring periods across 4 rounds (GK1, CK1, GK2, CK2)"
+      "description": "Persistent cloud storage for exam proctoring periods (GK1, CK1, GK2, CK2) and BDHSG"
     },
     "/draft_assignments/{planId}": {
       "schema": "DraftAssignmentPlan",

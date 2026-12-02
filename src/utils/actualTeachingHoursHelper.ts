@@ -117,12 +117,13 @@ export interface TeacherActualWorkload {
   semesterRequiredPeriods: number;
   semesterBalance: number;
 
-  // Exam proctoring periods breakdown (GK1, CK1, GK2, CK2)
+  // Exam proctoring & BDHSG periods breakdown (GK1, CK1, GK2, CK2, BDHSG)
   examProctoring: {
     gk1: number;
     ck1: number;
     gk2: number;
     ck2: number;
+    bdhsg: number;
     total: number;
     inRange: number;
   };
@@ -1876,13 +1877,14 @@ export function calculateAllActualWorkloads(
     const extraAdjustment = manualAdjustments[teacher.id] || 0;
     cumulativeBalanceToSelectedWeek = roundPeriods(cumulativeBalanceToSelectedWeek + extraAdjustment);
 
-    // Apply exam proctoring periods (GK1, CK1, GK2, CK2)
+    // Apply exam proctoring & BDHSG periods (GK1, CK1, GK2, CK2, BDHSG)
     const procRec = activeProctoringMap[teacher.id] || {};
     const procGk1 = roundPeriods(Number(procRec.gk1) || 0);
     const procCk1 = roundPeriods(Number(procRec.ck1) || 0);
     const procGk2 = roundPeriods(Number(procRec.gk2) || 0);
     const procCk2 = roundPeriods(Number(procRec.ck2) || 0);
-    const procTotal = roundPeriods(procGk1 + procCk1 + procGk2 + procCk2);
+    const procBdhsg = roundPeriods(Number(procRec.bdhsg) || 0);
+    const procTotal = roundPeriods(procGk1 + procCk1 + procGk2 + procCk2 + procBdhsg);
 
     let examInRange = 0;
     if (startWeek === 1 && effectiveEndWeek >= 35) {
@@ -1890,7 +1892,7 @@ export function calculateAllActualWorkloads(
     } else if (startWeek === 1 && effectiveEndWeek === 18) {
       examInRange = roundPeriods(procGk1 + procCk1);
     } else if (startWeek === 19 && effectiveEndWeek >= 35) {
-      examInRange = roundPeriods(procGk2 + procCk2);
+      examInRange = roundPeriods(procGk2 + procCk2 + procBdhsg);
     }
 
     semesterTotalTeaching = roundPeriods(semesterTotalTeaching);
@@ -1934,6 +1936,7 @@ export function calculateAllActualWorkloads(
         ck1: procCk1,
         gk2: procGk2,
         ck2: procCk2,
+        bdhsg: procBdhsg,
         total: procTotal,
         inRange: examInRange,
       },

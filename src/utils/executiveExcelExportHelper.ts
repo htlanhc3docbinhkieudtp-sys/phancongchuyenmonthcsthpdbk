@@ -88,11 +88,11 @@ export async function exportExecutiveMultiWeekExcel(
   const isHk2 = startWeek === 19 && effectiveEndWeek >= 35;
 
   const visibleExamRounds: ExamRoundKey[] = isFullYear
-    ? ['gk1', 'ck1', 'gk2', 'ck2']
+    ? ['gk1', 'ck1', 'gk2', 'ck2', 'bdhsg']
     : isHk1
     ? ['gk1', 'ck1']
     : isHk2
-    ? ['gk2', 'ck2']
+    ? ['gk2', 'ck2', 'bdhsg']
     : [];
   const examColCount = visibleExamRounds.length;
 
@@ -194,7 +194,7 @@ export async function exportExecutiveMultiWeekExcel(
   const kpiRowIndex = 6;
   ws.mergeCells(`A${kpiRowIndex}:${lastColLetter}${kpiRowIndex}`);
   const kpiCell = ws.getCell(`A${kpiRowIndex}`);
-  kpiCell.value = `THỐNG KÊ TOÀN TRƯỜNG: ${totalTeachers} GV • Dạy: ${totalActualTeaching.toLocaleString()}t • KN: ${totalReductionAll.toLocaleString()}t • Coi KT: ${totalExamAll.toLocaleString()}t • Tổng QĐ: ${totalConverted.toLocaleString()}t • Định mức: ${totalRequired.toLocaleString()}t • Cân đối: ${totalBalance > 0 ? `+${totalBalance}` : totalBalance}t (${surplusCount} thừa, ${exactCount} đủ, ${deficitCount} thiếu)`;
+  kpiCell.value = `THỐNG KÊ TOÀN TRƯỜNG: ${totalTeachers} GV • Dạy: ${totalActualTeaching.toLocaleString()}t • KN: ${totalReductionAll.toLocaleString()}t • Coi KT & BDHSG: ${totalExamAll.toLocaleString()}t • Tổng QĐ: ${totalConverted.toLocaleString()}t • Định mức: ${totalRequired.toLocaleString()}t • Cân đối: ${totalBalance > 0 ? `+${totalBalance}` : totalBalance}t (${surplusCount} thừa, ${exactCount} đủ, ${deficitCount} thiếu)`;
   kpiCell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF1E3A8A' } };
   kpiCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
   kpiCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -249,20 +249,23 @@ export async function exportExecutiveMultiWeekExcel(
     cell.value = `T${wk}`;
   }
 
-  // Exam Proctoring Rounds right after Week 35 (or last week)
+  // Exam Proctoring & BDHSG Columns right after Week 35 (or last week)
   if (examColCount > 0) {
     const firstExamColLetter = getColumnLetter(7 + weekCount);
     const lastExamColLetter = getColumnLetter(6 + weekCount + examColCount);
     if (examColCount > 1) {
       ws.mergeCells(`${firstExamColLetter}7:${lastExamColLetter}7`);
     }
-    ws.getCell(`${firstExamColLetter}7`).value = 'COI KIỂM TRA (TIẾT QUY ĐỔI)';
+    ws.getCell(`${firstExamColLetter}7`).value = visibleExamRounds.includes('bdhsg')
+      ? 'COI KIỂM TRA & BDHSG (TIẾT QĐ)'
+      : 'COI KIỂM TRA (TIẾT QUY ĐỔI)';
 
     const roundLabelMap: Record<ExamRoundKey, string> = {
       gk1: 'Coi\nKTGK1',
       ck1: 'Coi\nKTCK1',
       gk2: 'Coi\nKTGK2',
       ck2: 'Coi\nKTCK2',
+      bdhsg: 'BDHSG',
     };
     visibleExamRounds.forEach((rk, rIdx) => {
       const colLetter = getColumnLetter(7 + weekCount + rIdx);
@@ -318,9 +321,11 @@ export async function exportExecutiveMultiWeekExcel(
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
       cell8.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fg } };
     } else if (c < summaryStartCol) {
-      // Exam Proctoring Columns
+      // Exam Proctoring & BDHSG Columns
+      const examIdx = c - (7 + weekCount);
+      const isBdhsgCol = visibleExamRounds[examIdx] === 'bdhsg';
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4338CA' } };
-      cell8.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4F46E5' } };
+      cell8.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isBdhsgCol ? 'FF0F766E' : 'FF4F46E5' } };
     } else if (c === summaryStartCol + 4) {
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB45309' } };
       cell8.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB45309' } };
@@ -406,7 +411,7 @@ export async function exportExecutiveMultiWeekExcel(
       }
     }
 
-    // Exam Proctoring Cells
+    // Exam Proctoring & BDHSG Cells
     visibleExamRounds.forEach((rk, rIdx) => {
       const colIdx = 7 + weekCount + rIdx;
       const cell = row.getCell(colIdx);
@@ -415,8 +420,9 @@ export async function exportExecutiveMultiWeekExcel(
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
       cell.border = thinBorder;
       if (examVal > 0) {
-        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF4338CA' } };
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEDE9FE' } };
+        const isBdhsg = rk === 'bdhsg';
+        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: isBdhsg ? 'FF0F766E' : 'FF4338CA' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: isBdhsg ? 'FFCCFBF1' : 'FFEDE9FE' } };
       } else {
         cell.font = { name: 'Times New Roman', size: 10, color: { argb: 'FF94A3B8' } };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
@@ -678,7 +684,7 @@ export async function exportExecutiveMultiWeekExcel(
     { width: 26 },  // 5: Kiêm nhiệm
     { width: 12 },  // 6: Định mức / tuần
     ...Array(weekCount).fill({ width: 5.5 }), // T1..T35
-    ...Array(examColCount).fill({ width: 7.5 }), // Coi KTGK1..KTCK2
+    ...Array(examColCount).fill({ width: 8 }), // Coi KTGK1..KTCK2 & BDHSG
     { width: 12 },  // Tổng Dạy
     { width: 12 },  // Tổng KN
     { width: 13 },  // Tổng Quy Đổi
