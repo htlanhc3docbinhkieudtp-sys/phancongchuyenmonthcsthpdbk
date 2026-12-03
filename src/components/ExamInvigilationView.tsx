@@ -282,6 +282,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
 
   const proctoringTotals = useMemo(() => {
     let gk1Count = 0;
+    let bdhsgCount = 0;
+    let tnCount = 0;
     let enteredAnyCount = 0;
     let sumGk1 = 0;
     let sumCk1 = 0;
@@ -299,6 +301,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       const bd = rec.bdhsg || 0;
       const tn = rec.tn || 0;
       if (g1 > 0) gk1Count++;
+      if (bd > 0) bdhsgCount++;
+      if (tn > 0) tnCount++;
       if (g1 + c1 + g2 + c2 + bd + tn > 0) enteredAnyCount++;
       sumGk1 = roundPeriods(sumGk1 + g1);
       sumCk1 = roundPeriods(sumCk1 + c1);
@@ -309,6 +313,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
     });
     return {
       gk1Count,
+      bdhsgCount,
+      tnCount,
       enteredAnyCount,
       sumGk1,
       sumCk1,
@@ -367,7 +373,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                 Bảng Kê Tiết Coi Kiểm Tra, BDHSG & Ôn Thi TN (KTGK1 • KTCK1 • KTGK2 • KTCK2 • BDHSG • TN)
               </h4>
               <p className="text-xs text-slate-600 mt-0.5">
-                Đã nhập chính thức <b>71 GV</b> coi KTGK1 (<b>719.95t</b>), <b>10 GV BDHSG</b> (<b>{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b>) và <b>11 GV Ôn thi TN</b> (<b>{formatPeriodNumber(proctoringTotals.sumTn)}t</b>) • Có thể nhập trực tiếp để tự động đồng bộ sang tab <b>Số tiết thực dạy</b>.
+                Đã nhập chính thức <b>{proctoringTotals.gk1Count} GV</b> coi KTGK1 (<b>{formatPeriodNumber(proctoringTotals.sumGk1)}t</b>), <b>{proctoringTotals.bdhsgCount} GV BDHSG</b> (<b>{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b>) và <b>{proctoringTotals.tnCount} GV Ôn thi TN</b> (<b>{formatPeriodNumber(proctoringTotals.sumTn)}t</b>) • Có thể nhập trực tiếp để tự động đồng bộ sang tab <b>Số tiết thực dạy</b>.
               </p>
             </div>
 

@@ -148,9 +148,12 @@ export const OFFICIAL_BDHSG_PERIODS: Record<string, number> = {
 };
 
 /**
- * Dữ liệu chính thức Ôn thi tốt nghiệp (TN - cộng 1 lần cho cả năm, 11 giáo viên = 360 tiết):
+ * Dữ liệu chính thức Ôn thi tốt nghiệp (TN - cộng 1 lần cho cả năm, 17 giáo viên = 600 tiết):
  * 1/ Phạm Biên Thùy, Phan Thị Ngọc Thơ, Bùi Kim Huỳnh, Trịnh Văn Sơn, Cao Văn Tùng, Nguyễn Trung Hiếu, Phạm Nguyễn Văn Trường: +24 tiết/người
  * 2/ Trần Văn Rỡ, Trần Phước Hòa, Nguyễn Thị Bé Trang, Ngô Anh Tuấn: +48 tiết/người
+ * 3/ Ngữ văn & Toán Khối 12 (+24 tiết/lớp):
+ *    - Lê Thị Mỹ Ny (12CB1, 12CB4): +48t | Tô Thị Lắm (12CB3, 12CB5): +48t | Trương Thị Mỹ Duyên (12CB2): +24t
+ *    - Nguyễn Văn Tới (12CB1, 12CB4): +48t | Lê Văn Toàn (12CB2, 12CB5): +48t | Võ Thị Ngọc Hương (12CB3): +24t
  */
 export const OFFICIAL_TN_PERIODS: Record<string, number> = {
   'tch-khtn-3': 24,  // Phạm Biên Thùy (Thầy Thùy)
@@ -164,6 +167,12 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
   'tch-ls-6': 48,    // Trần Phước Hòa (Thầy Hòa)
   'tch-ls-4': 48,    // Nguyễn Thị Bé Trang (Cô Trang)
   'tch-ls-7': 48,    // Ngô Anh Tuấn (Thầy Tuấn)
+  'tch-v-5': 48,     // Lê Thị Mỹ Ny (Ngữ văn 12CB1, 12CB4 - 2 lớp × 24t)
+  'tch-v-1': 48,     // Tô Thị Lắm (Ngữ văn 12CB3, 12CB5 - 2 lớp × 24t)
+  'tch-v-6': 24,     // Trương Thị Mỹ Duyên (Ngữ văn 12CB2 - 1 lớp × 24t)
+  'tch-t-1': 48,     // Nguyễn Văn Tới (Toán 12CB1, 12CB4 - 2 lớp × 24t)
+  'tch-t-6': 48,     // Lê Văn Toàn (Toán 12CB2, 12CB5 - 2 lớp × 24t)
+  'tch-t-7': 24,     // Võ Thị Ngọc Hương (Toán 12CB3 - 1 lớp × 24t)
 };
 
 export function getDefaultExamProctoringPeriods(): ExamProctoringPeriodsMap {
