@@ -58,6 +58,8 @@ import {
   loadOfficialGddpAiLocalOverride,
 } from '../data/officialGddpAiAssignments';
 import {
+  DEDUCTION_FIELD_BY_ROUND,
+  ExamDeductionRoundKey,
   ExamProctoringPeriodsMap,
   loadExamProctoringPeriods,
   roundPeriods,
@@ -127,6 +129,19 @@ export interface TeacherActualWorkload {
     tn: number;
     total: number;
     inRange: number;
+  };
+
+  // Periodic exam class deductions (Trừ tiết kiểm tra định kỳ: GK1, CK1, GK2, CK2)
+  examDeductions: {
+    gk1: number;
+    ck1: number;
+    gk2: number;
+    ck2: number;
+    total: number;
+    inRange: number;
+    auto: Record<ExamDeductionRoundKey, number>;
+    details: Record<ExamDeductionRoundKey, string>;
+    isManual: Record<ExamDeductionRoundKey, boolean>;
   };
 }
 
@@ -1746,6 +1761,186 @@ export function calculateTeacherSingleWeek(
   };
 }
 
+const EXAM_DEDUCTION_ROUND_WEEK: Record<ExamDeductionRoundKey, number> = {
+  gk1: 9,  // Giữa kỳ 1 (trước điều chỉnh Địa lí tuần 13)
+  ck1: 18, // Cuối kỳ 1 (sau điều chỉnh Địa lí tuần 13)
+  gk2: 27, // Giữa kỳ 2
+  ck2: 35, // Cuối kỳ 2 (dùng tuần 35 để có đủ lớp Địa lí khối 9 vì T34 DIA_9_WEEKS=0)
+};
+
+function resolveDeductionSlotTeacherId(
+  slot: TimetableSlot,
+  teacherIdsByName: Map<string, string[]>
+): string | null {
+  if (slot.teacherId) return slot.teacherId;
+  const normalizedName = (slot.teacherName || '').toLowerCase().trim();
+  const normalizedCode = (slot.teacherCode || '').toLowerCase().trim();
+  if (
+    normalizedName === 'nguyễn hiền vi' ||
+    normalizedName === 'hiền vi' ||
+    normalizedCode === 'vi.nh' ||
+    normalizedCode === 'hiền vi'
+  ) {
+    return 'tch-v-tk-vi';
+  }
+  const matched = teacherIdsByName.get(normalizedName);
+  return matched && matched.length > 0 ? matched[0] : null;
+}
+
+function getExamDeductionRuleForSlot(
+  slot: TimetableSlot,
+  classMap: Map<string, ClassGroup>
+): { subjectKey: string; subjectLabel: string; deductionPerClass: number } | null {
+  const className = (slot.className || classMap.get(slot.classId)?.name || '').trim();
+  if (!className) return null;
+
+  const cls = classMap.get(slot.classId);
+  const isThpt =
+    cls?.level === 'THPT' ||
+    cls?.grade === '10' ||
+    cls?.grade === '11' ||
+    cls?.grade === '12' ||
+    /^(10|11|12)/.test(className);
+
+  const sid = (slot.subjectId || '').toLowerCase().trim();
+  const sname = (slot.subjectName || '').toLowerCase().trim();
+
+  if (
+    (!sid && !sname) ||
+    sname.includes('chuyên đề') ||
+    sid === 'sub-hdtn-cd' ||
+    sid.includes('hdtn') ||
+    sname.includes('hđtnhn') ||
+    sname.includes('hoạt động trải nghiệm') ||
+    sid === 'sub-chao-co' ||
+    sid === 'sub-shl' ||
+    sname.includes('chào cờ') ||
+    sname.includes('sinh hoạt')
+  ) {
+    return null;
+  }
+
+  if (!isThpt) {
+    // THCS: Ngữ văn (-2), Toán (-2), GDCD (-1), LS&ĐL chỉ trừ GV Địa lí (-1), Tiếng Anh (-1). KHTN tạm tính 0t.
+    if (sid === 'sub-van' || sname === 'ngữ văn' || sname === 'văn') {
+      return { subjectKey: 'van', subjectLabel: 'Ngữ văn', deductionPerClass: 2 };
+    }
+    if (sid === 'sub-toan' || sname === 'toán' || sname === 'toán học') {
+      return { subjectKey: 'toan', subjectLabel: 'Toán', deductionPerClass: 2 };
+    }
+    if (sid === 'sub-gdcd' || sname.includes('giáo dục công dân') || sname === 'gdcd') {
+      return { subjectKey: 'gdcd', subjectLabel: 'GDCD', deductionPerClass: 1 };
+    }
+    if (
+      sid !== 'sub-su' &&
+      (sid === 'sub-dia' ||
+        sid === 'sub-lsdl-cs' ||
+        sname === 'địa lí' ||
+        sname === 'địa lý' ||
+        sname === 'lịch sử và địa lí')
+    ) {
+      return { subjectKey: 'lsdl_dia', subjectLabel: 'LS&ĐL (Địa)', deductionPerClass: 1 };
+    }
+    if (sid === 'sub-anh' || sid === 'sub-av' || sname.includes('tiếng anh') || sname === 'anh văn') {
+      return { subjectKey: 'anh', subjectLabel: 'Tiếng Anh', deductionPerClass: 1 };
+    }
+    return null;
+  }
+
+  // THPT: Ngữ văn (-2), Toán (-2); Tiếng Anh, Lịch sử, Tin học, Vật lí, Địa lí, GDKT&PL, Hóa học, Sinh học, Công nghệ (-1)
+  if (sid === 'sub-van' || sname === 'ngữ văn' || sname === 'văn') {
+    return { subjectKey: 'van', subjectLabel: 'Ngữ văn', deductionPerClass: 2 };
+  }
+  if (sid === 'sub-toan' || sname === 'toán' || sname === 'toán học') {
+    return { subjectKey: 'toan', subjectLabel: 'Toán', deductionPerClass: 2 };
+  }
+  if (sid === 'sub-anh' || sid === 'sub-av' || sname.includes('tiếng anh') || sname === 'anh văn') {
+    return { subjectKey: 'anh', subjectLabel: 'Tiếng Anh', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-su' || sname === 'lịch sử') {
+    return { subjectKey: 'su', subjectLabel: 'Lịch sử', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-tin' || sname === 'tin học' || sname === 'tin') {
+    return { subjectKey: 'tin', subjectLabel: 'Tin học', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-li' || sid === 'sub-ly' || sname.includes('vật lí') || sname.includes('vật lý')) {
+    return { subjectKey: 'li', subjectLabel: 'Vật lí', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-dia' || sname === 'địa lí' || sname === 'địa lý') {
+    return { subjectKey: 'dia', subjectLabel: 'Địa lí', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-ktpl' || sid === 'sub-gdktpl' || sname.includes('kinh tế') || sname.includes('gdkt')) {
+    return { subjectKey: 'ktpl', subjectLabel: 'GDKT&PL', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-hoa' || sname.includes('hóa học')) {
+    return { subjectKey: 'hoa', subjectLabel: 'Hóa học', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-sinh' || sname.includes('sinh học')) {
+    return { subjectKey: 'sinh', subjectLabel: 'Sinh học', deductionPerClass: 1 };
+  }
+  if (sid === 'sub-cn' || sname.includes('công nghệ') || sname.includes('c.nghệ')) {
+    return { subjectKey: 'cn', subjectLabel: 'Công nghệ', deductionPerClass: 1 };
+  }
+
+  return null;
+}
+
+function calculateAutoExamDeductionsForRoundWeek(
+  slots: TimetableSlot[],
+  classMap: Map<string, ClassGroup>,
+  teacherIdsByName: Map<string, string[]>
+): Map<string, { amount: number; detail: string }> {
+  const seenClassSubject = new Set<string>();
+  const byTeacher = new Map<
+    string,
+    { amount: number; subjects: Map<string, { classes: string[]; perClass: number }> }
+  >();
+
+  for (const slot of slots) {
+    const rule = getExamDeductionRuleForSlot(slot, classMap);
+    if (!rule) continue;
+    const teacherId = resolveDeductionSlotTeacherId(slot, teacherIdsByName);
+    if (!teacherId) continue;
+
+    const className = (slot.className || classMap.get(slot.classId)?.name || '').trim();
+    const cls = classMap.get(slot.classId);
+    const level =
+      cls?.level === 'THPT' || /^(10|11|12)/.test(className) ? 'THPT' : 'THCS';
+
+    const dedupKey = `${level}|${className}|${rule.subjectKey}`;
+    if (seenClassSubject.has(dedupKey)) continue;
+    seenClassSubject.add(dedupKey);
+
+    let entry = byTeacher.get(teacherId);
+    if (!entry) {
+      entry = { amount: 0, subjects: new Map() };
+      byTeacher.set(teacherId, entry);
+    }
+    entry.amount += rule.deductionPerClass;
+    let subEntry = entry.subjects.get(rule.subjectLabel);
+    if (!subEntry) {
+      subEntry = { classes: [], perClass: rule.deductionPerClass };
+      entry.subjects.set(rule.subjectLabel, subEntry);
+    }
+    subEntry.classes.push(className);
+  }
+
+  const out = new Map<string, { amount: number; detail: string }>();
+  byTeacher.forEach((entry, teacherId) => {
+    const parts: string[] = [];
+    entry.subjects.forEach((sub, label) => {
+      const sortedCls = [...sub.classes].sort((a, b) => a.localeCompare(b, 'vi'));
+      const subTotal = sortedCls.length * sub.perClass;
+      parts.push(`${label}: ${sortedCls.join(', ')} (-${subTotal}t)`);
+    });
+    out.set(teacherId, {
+      amount: roundPeriods(entry.amount),
+      detail: parts.join('; '),
+    });
+  });
+  return out;
+}
+
 /**
  * Calculate all actual teaching workloads for all teachers across weeks
  */
@@ -1786,12 +1981,21 @@ export function calculateAllActualWorkloads(
       getSlotsForWeek(w, weeklyTimetables, fallbackTimetable, { teachers })
     );
   }
-  // Also ensure selectedWeek is cached if outside the range
-  if (!weekSlotsCache.has(selectedWeek)) {
-    weekSlotsCache.set(
-      selectedWeek,
-      getSlotsForWeek(selectedWeek, weeklyTimetables, fallbackTimetable, { teachers })
-    );
+  // Also ensure selectedWeek and the 4 periodic exam deduction representative weeks are cached
+  const extraWeeks = [
+    selectedWeek,
+    EXAM_DEDUCTION_ROUND_WEEK.gk1,
+    EXAM_DEDUCTION_ROUND_WEEK.ck1,
+    EXAM_DEDUCTION_ROUND_WEEK.gk2,
+    EXAM_DEDUCTION_ROUND_WEEK.ck2,
+  ];
+  for (const w of extraWeeks) {
+    if (!weekSlotsCache.has(w)) {
+      weekSlotsCache.set(
+        w,
+        getSlotsForWeek(w, weeklyTimetables, fallbackTimetable, { teachers })
+      );
+    }
   }
 
   const teacherIdsByName = new Map<string, string[]>();
@@ -1801,6 +2005,32 @@ export function calculateAllActualWorkloads(
     matchingIds.push(teacher.id);
     teacherIdsByName.set(normalizedName, matchingIds);
   });
+
+  const autoDeductionsByRound: Record<
+    ExamDeductionRoundKey,
+    Map<string, { amount: number; detail: string }>
+  > = {
+    gk1: calculateAutoExamDeductionsForRoundWeek(
+      weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.gk1) || [],
+      classMap,
+      teacherIdsByName
+    ),
+    ck1: calculateAutoExamDeductionsForRoundWeek(
+      weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.ck1) || [],
+      classMap,
+      teacherIdsByName
+    ),
+    gk2: calculateAutoExamDeductionsForRoundWeek(
+      weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.gk2) || [],
+      classMap,
+      teacherIdsByName
+    ),
+    ck2: calculateAutoExamDeductionsForRoundWeek(
+      weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.ck2) || [],
+      classMap,
+      teacherIdsByName
+    ),
+  };
 
   const teacherSlotsByWeek = new Map<number, Map<string, TimetableSlot[]>>();
   weekSlotsCache.forEach((slots, weekNumber) => {
@@ -1910,9 +2140,42 @@ export function calculateAllActualWorkloads(
       examInRange = roundPeriods(procGk2 + procCk2 + procBdhsg + procTn);
     }
 
+    // Apply periodic exam class deductions (Trừ tiết kiểm tra định kỳ: GK1, CK1, GK2, CK2)
+    const deductionRounds: ExamDeductionRoundKey[] = ['gk1', 'ck1', 'gk2', 'ck2'];
+    const autoDeductValues = {} as Record<ExamDeductionRoundKey, number>;
+    const deductDetails = {} as Record<ExamDeductionRoundKey, string>;
+    const deductIsManual = {} as Record<ExamDeductionRoundKey, boolean>;
+    const finalDeductValues = {} as Record<ExamDeductionRoundKey, number>;
+
+    for (const rk of deductionRounds) {
+      const autoInfo = autoDeductionsByRound[rk].get(teacher.id);
+      const autoAmt = roundPeriods(autoInfo?.amount || 0);
+      const fieldKey = DEDUCTION_FIELD_BY_ROUND[rk];
+      const manualVal = procRec[fieldKey];
+      const hasManual = manualVal !== undefined && manualVal !== null && Number.isFinite(Number(manualVal));
+
+      autoDeductValues[rk] = autoAmt;
+      deductIsManual[rk] = hasManual;
+      finalDeductValues[rk] = hasManual ? roundPeriods(Math.max(0, Number(manualVal))) : autoAmt;
+      deductDetails[rk] = autoInfo?.detail || '';
+    }
+
+    const deductTotal = roundPeriods(
+      finalDeductValues.gk1 + finalDeductValues.ck1 + finalDeductValues.gk2 + finalDeductValues.ck2
+    );
+
+    let deductInRange = 0;
+    if (startWeek === 1 && effectiveEndWeek >= 35) {
+      deductInRange = deductTotal;
+    } else if (startWeek === 1 && effectiveEndWeek === 18) {
+      deductInRange = roundPeriods(finalDeductValues.gk1 + finalDeductValues.ck1);
+    } else if (startWeek === 19 && effectiveEndWeek >= 35) {
+      deductInRange = roundPeriods(finalDeductValues.gk2 + finalDeductValues.ck2);
+    }
+
     semesterTotalTeaching = roundPeriods(semesterTotalTeaching);
     const semesterReductionPeriods = roundPeriods(semesterReductionPeriodsSum);
-    semesterTotalPeriods = roundPeriods(semesterTotalPeriods + examInRange);
+    semesterTotalPeriods = roundPeriods(semesterTotalPeriods + examInRange - deductInRange);
 
     const semesterRequiredPeriods = roundPeriods(semesterRequiredPeriodsSum);
     const semesterBalance = roundPeriods(
@@ -1955,6 +2218,17 @@ export function calculateAllActualWorkloads(
         tn: procTn,
         total: procTotal,
         inRange: examInRange,
+      },
+      examDeductions: {
+        gk1: finalDeductValues.gk1,
+        ck1: finalDeductValues.ck1,
+        gk2: finalDeductValues.gk2,
+        ck2: finalDeductValues.ck2,
+        total: deductTotal,
+        inRange: deductInRange,
+        auto: autoDeductValues,
+        details: deductDetails,
+        isManual: deductIsManual,
       },
     });
   }

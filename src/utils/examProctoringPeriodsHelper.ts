@@ -4,6 +4,17 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import { SchoolConfig, Teacher, Department } from '../types';
 
 export type ExamRoundKey = 'gk1' | 'ck1' | 'gk2' | 'ck2' | 'bdhsg' | 'tn';
+export type ExamDeductionRoundKey = 'gk1' | 'ck1' | 'gk2' | 'ck2';
+export type ExamDeductionFieldKey = 'deductGk1' | 'deductCk1' | 'deductGk2' | 'deductCk2';
+
+export const DEDUCTION_FIELD_BY_ROUND: Record<ExamDeductionRoundKey, ExamDeductionFieldKey> = {
+  gk1: 'deductGk1',
+  ck1: 'deductCk1',
+  gk2: 'deductGk2',
+  ck2: 'deductCk2',
+};
+
+export const OFFICIAL_PROCTORING_CORRECTIONS_VERSION = 2;
 
 export interface ExamProctoringPeriodsRecord {
   gk1?: number; // Coi kiểm tra giữa kỳ 1
@@ -12,6 +23,10 @@ export interface ExamProctoringPeriodsRecord {
   ck2?: number; // Coi kiểm tra cuối kỳ 2
   bdhsg?: number; // Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)
   tn?: number; // Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)
+  deductGk1?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra giữa kỳ 1 (lưu giá trị dương >= 0)
+  deductCk1?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra cuối kỳ 1
+  deductGk2?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra giữa kỳ 2
+  deductCk2?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra cuối kỳ 2
   updatedAt?: number;
 }
 
@@ -21,13 +36,15 @@ export const EXAM_ROUND_META: Array<{
   key: ExamRoundKey;
   shortLabel: string;
   compactTag: string;
+  deductLabel?: string;
+  deductCompactTag?: string;
   fullLabel: string;
   semester: 'HK1' | 'HK2';
 }> = [
-  { key: 'gk1', shortLabel: 'Coi KTGK1', compactTag: 'KTGK1', fullLabel: 'Coi kiểm tra giữa kỳ 1', semester: 'HK1' },
-  { key: 'ck1', shortLabel: 'Coi KTCK1', compactTag: 'KTCK1', fullLabel: 'Coi kiểm tra cuối kỳ 1', semester: 'HK1' },
-  { key: 'gk2', shortLabel: 'Coi KTGK2', compactTag: 'KTGK2', fullLabel: 'Coi kiểm tra giữa kỳ 2', semester: 'HK2' },
-  { key: 'ck2', shortLabel: 'Coi KTCK2', compactTag: 'KTCK2', fullLabel: 'Coi kiểm tra cuối kỳ 2', semester: 'HK2' },
+  { key: 'gk1', shortLabel: 'Coi KTGK1', compactTag: 'KTGK1', deductLabel: 'Trừ KTGK1', deductCompactTag: 'KTGK1', fullLabel: 'Coi kiểm tra giữa kỳ 1', semester: 'HK1' },
+  { key: 'ck1', shortLabel: 'Coi KTCK1', compactTag: 'KTCK1', deductLabel: 'Trừ KTCK1', deductCompactTag: 'KTCK1', fullLabel: 'Coi kiểm tra cuối kỳ 1', semester: 'HK1' },
+  { key: 'gk2', shortLabel: 'Coi KTGK2', compactTag: 'KTGK2', deductLabel: 'Trừ KTGK2', deductCompactTag: 'KTGK2', fullLabel: 'Coi kiểm tra giữa kỳ 2', semester: 'HK2' },
+  { key: 'ck2', shortLabel: 'Coi KTCK2', compactTag: 'KTCK2', deductLabel: 'Trừ KTCK2', deductCompactTag: 'KTCK2', fullLabel: 'Coi kiểm tra cuối kỳ 2', semester: 'HK2' },
   { key: 'bdhsg', shortLabel: 'BDHSG', compactTag: 'BDHSG', fullLabel: 'Bồi dưỡng học sinh giỏi văn hóa (cả năm)', semester: 'HK2' },
   { key: 'tn', shortLabel: 'TN', compactTag: 'TN', fullLabel: 'Ôn thi tốt nghiệp (cả năm)', semester: 'HK2' },
 ];
@@ -94,7 +111,7 @@ export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
   'tch-td-11': 16,    // Lê Văn Chính (Tổ GDTC - QPAN - Nghệ thuật)
   'tch-td-12': 24,    // Nguyễn Anh Văn (Tổ GDTC - QPAN - Nghệ thuật)
 
-  // --- Điểm chính cấp THPT (28 GV = 288.3 tiết) ---
+  // --- Điểm chính cấp THPT (28 GV = 287.3 tiết) ---
   'tch-av-5': 17.2,   // Ngô Bảo Quốc (Thầy Quốc)
   'tch-av-6': 19,     // Trương Sơn Bền (Thầy Bền)
   'tch-khtn-3': 13.8, // Phạm Biên Thùy (Thầy Thuỳ)
@@ -126,11 +143,11 @@ export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
 };
 
 /**
- * Dữ liệu chính thức Bồi dưỡng học sinh giỏi văn hóa (BDHSG - cộng 1 lần cho cả năm, 10 giáo viên = 420 tiết):
+ * Dữ liệu chính thức Bồi dưỡng học sinh giỏi văn hóa (BDHSG - cộng 1 lần cho cả năm, 10 giáo viên = 360 tiết):
  * 1/ Trần Văn Rỡ, Nguyễn Thị Bé Trang, Trịnh Văn Sơn: +20 tiết/người
  * 2/ Phan Thị Ngọc Thơ: +60 tiết
  * 3/ Bùi Kim Huỳnh: +60 tiết
- * 4/ Tô Thị Lắm, Lê Thị Mỹ Ny: +60 tiết/người
+ * 4/ Tô Thị Lắm, Lê Thị Mỹ Ny: +30 tiết/người (đã cập nhật từ 60 -> 30 tiết/người)
  * 5/ Trương Sơn Bền: +60 tiết
  * 6/ Nguyễn Trung Hiếu, Bùi Kim Phướng: +30 tiết/người
  */
@@ -140,8 +157,8 @@ export const OFFICIAL_BDHSG_PERIODS: Record<string, number> = {
   'tch-ls-2': 20,    // Trịnh Văn Sơn (Thầy Sơn)
   'tch-khtn-7': 60,  // Phan Thị Ngọc Thơ (Cô Thơ)
   'tch-khtn-1': 60,  // Bùi Kim Huỳnh (Cô Huỳnh)
-  'tch-v-1': 60,     // Tô Thị Lắm (Cô Lắm)
-  'tch-v-5': 60,     // Lê Thị Mỹ Ny (Cô Ny)
+  'tch-v-1': 30,     // Tô Thị Lắm (Cô Lắm)
+  'tch-v-5': 30,     // Lê Thị Mỹ Ny (Cô Ny)
   'tch-av-6': 60,    // Trương Sơn Bền (Thầy Bền)
   'tch-av-2': 30,    // Nguyễn Trung Hiếu (Thầy Hiếu)
   'tch-av-14': 30,   // Bùi Kim Phướng (Cô Phướng)
@@ -190,7 +207,8 @@ export function getDefaultExamProctoringPeriods(): ExamProctoringPeriodsMap {
 }
 
 export function mergeWithOfficialGk1Defaults(
-  raw?: ExamProctoringPeriodsMap | null
+  raw?: ExamProctoringPeriodsMap | null,
+  sourceCorrectionsVersion = 0
 ): ExamProctoringPeriodsMap {
   const defaults = getDefaultExamProctoringPeriods();
   if (!raw || typeof raw !== 'object') return defaults;
@@ -199,13 +217,32 @@ export function mergeWithOfficialGk1Defaults(
   Object.entries(raw).forEach(([teacherId, rec]) => {
     if (!rec || typeof rec !== 'object') return;
     const base = merged[teacherId] || {};
+    let bdhsgVal = rec.bdhsg !== undefined ? roundPeriods(Number(rec.bdhsg) || 0) : base.bdhsg;
+
+    // Di chuyển dữ liệu cũ: sửa BDHSG Cô Lắm (tch-v-1) và Cô Ny (tch-v-5) từ 60t -> 30t
+    if (
+      sourceCorrectionsVersion < OFFICIAL_PROCTORING_CORRECTIONS_VERSION &&
+      (teacherId === 'tch-v-1' || teacherId === 'tch-v-5') &&
+      bdhsgVal === 60
+    ) {
+      bdhsgVal = 30;
+    }
+
     merged[teacherId] = {
       gk1: rec.gk1 !== undefined ? roundPeriods(Number(rec.gk1) || 0) : base.gk1,
       ck1: rec.ck1 !== undefined ? roundPeriods(Number(rec.ck1) || 0) : base.ck1,
       gk2: rec.gk2 !== undefined ? roundPeriods(Number(rec.gk2) || 0) : base.gk2,
       ck2: rec.ck2 !== undefined ? roundPeriods(Number(rec.ck2) || 0) : base.ck2,
-      bdhsg: rec.bdhsg !== undefined ? roundPeriods(Number(rec.bdhsg) || 0) : base.bdhsg,
+      bdhsg: bdhsgVal,
       tn: rec.tn !== undefined ? roundPeriods(Number(rec.tn) || 0) : base.tn,
+      deductGk1:
+        rec.deductGk1 !== undefined ? roundPeriods(Math.max(0, Number(rec.deductGk1) || 0)) : undefined,
+      deductCk1:
+        rec.deductCk1 !== undefined ? roundPeriods(Math.max(0, Number(rec.deductCk1) || 0)) : undefined,
+      deductGk2:
+        rec.deductGk2 !== undefined ? roundPeriods(Math.max(0, Number(rec.deductGk2) || 0)) : undefined,
+      deductCk2:
+        rec.deductCk2 !== undefined ? roundPeriods(Math.max(0, Number(rec.deductCk2) || 0)) : undefined,
       updatedAt: rec.updatedAt || base.updatedAt,
     };
   });
@@ -215,6 +252,11 @@ export function mergeWithOfficialGk1Defaults(
 export function getExamProctoringStorageKey(academicYear = '2026 - 2027'): string {
   const cleanYear = academicYear.replace(/\s+/g, '_');
   return `docbinhkieu_exam_proctoring_periods_v1_${cleanYear}`;
+}
+
+export function getExamProctoringCorrectionsVersionKey(academicYear = '2026 - 2027'): string {
+  const cleanYear = academicYear.replace(/\s+/g, '_');
+  return `docbinhkieu_exam_proctoring_corr_ver_${cleanYear}`;
 }
 
 export function getExamProctoringDocId(academicYear = '2026 - 2027'): string {
@@ -229,11 +271,26 @@ export function loadExamProctoringPeriods(
   }
   try {
     const raw = window.localStorage.getItem(getExamProctoringStorageKey(academicYear));
+    const storedVerRaw = window.localStorage.getItem(getExamProctoringCorrectionsVersionKey(academicYear));
+    const storedVer = Number(storedVerRaw || 0) || 0;
+
     if (!raw) {
+      window.localStorage.setItem(
+        getExamProctoringCorrectionsVersionKey(academicYear),
+        String(OFFICIAL_PROCTORING_CORRECTIONS_VERSION)
+      );
       return getDefaultExamProctoringPeriods();
     }
     const parsed = JSON.parse(raw) as ExamProctoringPeriodsMap;
-    return mergeWithOfficialGk1Defaults(parsed);
+    const merged = mergeWithOfficialGk1Defaults(parsed, storedVer);
+    if (storedVer < OFFICIAL_PROCTORING_CORRECTIONS_VERSION) {
+      window.localStorage.setItem(getExamProctoringStorageKey(academicYear), JSON.stringify(merged));
+      window.localStorage.setItem(
+        getExamProctoringCorrectionsVersionKey(academicYear),
+        String(OFFICIAL_PROCTORING_CORRECTIONS_VERSION)
+      );
+    }
+    return merged;
   } catch (err) {
     console.warn('Could not load exam proctoring periods from localStorage:', err);
     return getDefaultExamProctoringPeriods();
@@ -249,6 +306,10 @@ export function saveExamProctoringPeriods(
     window.localStorage.setItem(
       getExamProctoringStorageKey(academicYear),
       JSON.stringify(map)
+    );
+    window.localStorage.setItem(
+      getExamProctoringCorrectionsVersionKey(academicYear),
+      String(OFFICIAL_PROCTORING_CORRECTIONS_VERSION)
     );
   } catch (err) {
     console.warn('Could not save exam proctoring periods to localStorage:', err);
@@ -270,7 +331,8 @@ export function subscribeExamProctoringPeriods(
       if (snapshot.exists()) {
         const data = snapshot.data();
         const raw = (data.periods || {}) as ExamProctoringPeriodsMap;
-        const merged = mergeWithOfficialGk1Defaults(raw);
+        const ver = Number(data.correctionsVersion || 0) || 0;
+        const merged = mergeWithOfficialGk1Defaults(raw, ver);
         onUpdate(merged, data.updatedAt, data.lastUpdatedBy);
       } else {
         onUpdate(loadExamProctoringPeriods(academicYear), undefined, undefined);
@@ -308,6 +370,10 @@ export async function saveExamProctoringPeriodsToCloud(
       if (rec.ck2 !== undefined) entry.ck2 = roundPeriods(rec.ck2);
       if (rec.bdhsg !== undefined) entry.bdhsg = roundPeriods(rec.bdhsg);
       if (rec.tn !== undefined) entry.tn = roundPeriods(rec.tn);
+      if (rec.deductGk1 !== undefined) entry.deductGk1 = roundPeriods(Math.max(0, rec.deductGk1));
+      if (rec.deductCk1 !== undefined) entry.deductCk1 = roundPeriods(Math.max(0, rec.deductCk1));
+      if (rec.deductGk2 !== undefined) entry.deductGk2 = roundPeriods(Math.max(0, rec.deductGk2));
+      if (rec.deductCk2 !== undefined) entry.deductCk2 = roundPeriods(Math.max(0, rec.deductCk2));
       if (rec.updatedAt !== undefined) entry.updatedAt = rec.updatedAt;
       if (Object.keys(entry).length > 0) {
         cleaned[tId] = entry;
@@ -319,6 +385,7 @@ export async function saveExamProctoringPeriodsToCloud(
       {
         academicYear,
         periods: cleaned,
+        correctionsVersion: OFFICIAL_PROCTORING_CORRECTIONS_VERSION,
         updatedAt: Date.now(),
         lastUpdatedBy,
       },
@@ -345,7 +412,8 @@ export async function fetchExamProctoringPeriodsFromCloud(
     const snap = await getDoc(doc(db, 'exam_proctoring', docId));
     if (snap.exists()) {
       const data = snap.data();
-      return mergeWithOfficialGk1Defaults((data.periods || {}) as ExamProctoringPeriodsMap);
+      const ver = Number(data.correctionsVersion || 0) || 0;
+      return mergeWithOfficialGk1Defaults((data.periods || {}) as ExamProctoringPeriodsMap, ver);
     }
     return null;
   } catch (error) {
@@ -454,15 +522,24 @@ export async function parseProctoringExcelFile(
   };
 }
 
+export interface TeacherExamDeductionsSummary {
+  gk1: number;
+  ck1: number;
+  gk2: number;
+  ck2: number;
+  total: number;
+}
+
 /**
- * Export styled A4 Excel for Kê tiết coi kiểm tra 4 đợt (GK1, CK1, GK2, CK2)
+ * Export styled A4 Excel for Kê tiết coi kiểm tra & trừ tiết kiểm tra 4 đợt (GK1, CK1, GK2, CK2)
  */
 export async function exportProctoring4RoundsExcel(
   config: SchoolConfig,
   teachers: Teacher[],
   departments: Department[],
   proctoringMap: ExamProctoringPeriodsMap,
-  yearBalanceByTeacherId?: Map<string, number>
+  yearBalanceByTeacherId?: Map<string, number>,
+  deductionsByTeacherId?: Map<string, TeacherExamDeductionsSummary>
 ): Promise<void> {
   const wb = new ExcelJS.Workbook();
   wb.creator = config.vicePrincipalName || 'Nguyễn Minh Trí';
@@ -472,7 +549,7 @@ export async function exportProctoring4RoundsExcel(
     views: [{ state: 'frozen', xSplit: 0, ySplit: 6, showGridLines: false }],
     pageSetup: {
       paperSize: 9,
-      orientation: 'portrait',
+      orientation: 'landscape',
       fitToPage: true,
       fitToWidth: 1,
       fitToHeight: 0,
@@ -482,7 +559,7 @@ export async function exportProctoring4RoundsExcel(
   });
 
   const deptMap = new Map(departments.map((d) => [d.id, d.name]));
-  const totalCols = 12;
+  const totalCols = 16;
 
   // Decree 30 Header
   ws.mergeCells('A1:D1');
@@ -495,19 +572,19 @@ export async function exportProctoring4RoundsExcel(
   ws.getCell('A2').font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
   ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('E1:L1');
+  ws.mergeCells('E1:P1');
   ws.getCell('E1').value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
   ws.getCell('E1').font = { name: 'Times New Roman', size: 10.5, bold: true };
   ws.getCell('E1').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('E2:L2');
+  ws.mergeCells('E2:P2');
   ws.getCell('E2').value = 'Độc lập - Tự do - Hạnh phúc';
   ws.getCell('E2').font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
   ws.getCell('E2').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('A4:L4');
+  ws.mergeCells('A4:P4');
   const titleCell = ws.getCell('A4');
-  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA, BDHSG & ÔN THI TN - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA, TRỪ TIẾT ĐỊNH KỲ, BDHSG & ÔN THI TN - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
   titleCell.font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -520,35 +597,42 @@ export async function exportProctoring4RoundsExcel(
     'Điểm Trường',
     'Tổ Chuyên Môn',
     'Coi KTGK1',
+    'Trừ KTGK1',
     'Coi KTCK1',
+    'Trừ KTCK1',
     'Coi KTGK2',
+    'Trừ KTGK2',
     'Coi KTCK2',
+    'Trừ KTCK2',
     'BDHSG',
     'TN',
-    'Tổng Quy Đổi',
-    'Thừa/Thiếu Cả Năm',
+    'Tổng QĐ\n(Sau trừ)',
+    'Thừa/Thiếu\nCả Năm',
   ];
 
   const hRow = ws.getRow(6);
-  hRow.height = 28;
+  hRow.height = 30;
   headers.forEach((h, idx) => {
     const cell = hRow.getCell(idx + 1);
     cell.value = h;
     cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    const isCoiCol = idx === 4 || idx === 6 || idx === 8 || idx === 10;
+    const isDeductCol = idx === 5 || idx === 7 || idx === 9 || idx === 11;
     cell.fill = {
       type: 'pattern',
       pattern: 'solid',
       fgColor: {
-        argb:
-          idx >= 4 && idx <= 7
-            ? 'FF4338CA'
-            : idx === 8
-            ? 'FF0F766E'
-            : idx === 9
-            ? 'FFD97706'
-            : idx >= 10
-            ? 'FF0F766E'
-            : 'FF1E3A8A',
+        argb: isCoiCol
+          ? 'FF4338CA'
+          : isDeductCol
+          ? 'FFBE123C'
+          : idx === 12
+          ? 'FF0F766E'
+          : idx === 13
+          ? 'FFD97706'
+          : idx >= 14
+          ? 'FF0F766E'
+          : 'FF1E3A8A',
       },
     };
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
@@ -562,29 +646,44 @@ export async function exportProctoring4RoundsExcel(
 
   let rowIdx = 7;
   let sumGk1 = 0;
+  let sumDeductGk1 = 0;
   let sumCk1 = 0;
+  let sumDeductCk1 = 0;
   let sumGk2 = 0;
+  let sumDeductGk2 = 0;
   let sumCk2 = 0;
+  let sumDeductCk2 = 0;
   let sumBdhsg = 0;
   let sumTn = 0;
+  let sumNetAll = 0;
 
   teachers.forEach((t, idx) => {
     const rec = proctoringMap[t.id] || {};
+    const ded = deductionsByTeacherId?.get(t.id);
     const gk1 = roundPeriods(rec.gk1 || 0);
+    const dGk1 = roundPeriods(ded?.gk1 ?? rec.deductGk1 ?? 0);
     const ck1 = roundPeriods(rec.ck1 || 0);
+    const dCk1 = roundPeriods(ded?.ck1 ?? rec.deductCk1 ?? 0);
     const gk2 = roundPeriods(rec.gk2 || 0);
+    const dGk2 = roundPeriods(ded?.gk2 ?? rec.deductGk2 ?? 0);
     const ck2 = roundPeriods(rec.ck2 || 0);
+    const dCk2 = roundPeriods(ded?.ck2 ?? rec.deductCk2 ?? 0);
     const bdhsg = roundPeriods(rec.bdhsg || 0);
     const tn = roundPeriods(rec.tn || 0);
-    const totalExam = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg + tn);
+    const netExam = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg + tn - (dGk1 + dCk1 + dGk2 + dCk2));
     const yearBal = yearBalanceByTeacherId?.get(t.id);
 
     sumGk1 = roundPeriods(sumGk1 + gk1);
+    sumDeductGk1 = roundPeriods(sumDeductGk1 + dGk1);
     sumCk1 = roundPeriods(sumCk1 + ck1);
+    sumDeductCk1 = roundPeriods(sumDeductCk1 + dCk1);
     sumGk2 = roundPeriods(sumGk2 + gk2);
+    sumDeductGk2 = roundPeriods(sumDeductGk2 + dGk2);
     sumCk2 = roundPeriods(sumCk2 + ck2);
+    sumDeductCk2 = roundPeriods(sumDeductCk2 + dCk2);
     sumBdhsg = roundPeriods(sumBdhsg + bdhsg);
     sumTn = roundPeriods(sumTn + tn);
+    sumNetAll = roundPeriods(sumNetAll + netExam);
 
     const r = ws.getRow(rowIdx++);
     r.height = 21;
@@ -599,33 +698,47 @@ export async function exportProctoring4RoundsExcel(
       campusName,
       deptMap.get(t.departmentId) || '',
       gk1 || '',
+      dGk1 > 0 ? -dGk1 : '',
       ck1 || '',
+      dCk1 > 0 ? -dCk1 : '',
       gk2 || '',
+      dGk2 > 0 ? -dGk2 : '',
       ck2 || '',
+      dCk2 > 0 ? -dCk2 : '',
       bdhsg || '',
       tn || '',
-      totalExam || '',
+      netExam !== 0 ? netExam : '',
       yearBal !== undefined ? roundPeriods(yearBal) : '',
     ];
 
     vals.forEach((v, cIdx) => {
       const c = r.getCell(cIdx + 1);
       c.value = v;
+      const isDeductCell = cIdx === 5 || cIdx === 7 || cIdx === 9 || cIdx === 11;
+      const hasDeductVal = isDeductCell && typeof v === 'number' && v < 0;
       c.font = {
         name: 'Times New Roman',
         size: 10,
-        bold: cIdx === 1 || cIdx === 8 || cIdx === 9 || cIdx === 10 || cIdx === 11,
+        bold: cIdx === 1 || hasDeductVal || cIdx >= 12,
         color: {
           argb:
-            cIdx === 11 && typeof v === 'number'
+            cIdx === 15 && typeof v === 'number'
               ? v < 0
                 ? 'FFB91C1C'
                 : v > 0
                 ? 'FF15803D'
                 : 'FF334155'
-              : cIdx === 8 && bdhsg > 0
+              : cIdx === 14 && typeof v === 'number'
+              ? v < 0
+                ? 'FFB91C1C'
+                : v > 0
+                ? 'FF047857'
+                : 'FF334155'
+              : hasDeductVal
+              ? 'FFBE123C'
+              : cIdx === 12 && bdhsg > 0
               ? 'FF0F766E'
-              : cIdx === 9 && tn > 0
+              : cIdx === 13 && tn > 0
               ? 'FFB45309'
               : 'FF0F172A',
         },
@@ -641,9 +754,11 @@ export async function exportProctoring4RoundsExcel(
           argb:
             cIdx === 4 && gk1 > 0
               ? 'FFEDE9FE'
-              : cIdx === 8 && bdhsg > 0
+              : hasDeductVal
+              ? 'FFFFE4E6'
+              : cIdx === 12 && bdhsg > 0
               ? 'FFCCFBF1'
-              : cIdx === 9 && tn > 0
+              : cIdx === 13 && tn > 0
               ? 'FFFEF3C7'
               : rowBg,
         },
@@ -658,23 +773,32 @@ export async function exportProctoring4RoundsExcel(
   });
 
   // Total row
-  const sumAll = roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg + sumTn);
   const tRow = ws.getRow(rowIdx++);
   tRow.height = 24;
   ws.mergeCells(`A${tRow.number}:D${tRow.number}`);
   tRow.getCell(1).value = `TỔNG CỘNG (${teachers.length} GIÁO VIÊN)`;
   tRow.getCell(5).value = sumGk1;
-  tRow.getCell(6).value = sumCk1;
-  tRow.getCell(7).value = sumGk2;
-  tRow.getCell(8).value = sumCk2;
-  tRow.getCell(9).value = sumBdhsg;
-  tRow.getCell(10).value = sumTn;
-  tRow.getCell(11).value = sumAll;
-  tRow.getCell(12).value = '';
+  tRow.getCell(6).value = sumDeductGk1 > 0 ? -sumDeductGk1 : 0;
+  tRow.getCell(7).value = sumCk1;
+  tRow.getCell(8).value = sumDeductCk1 > 0 ? -sumDeductCk1 : 0;
+  tRow.getCell(9).value = sumGk2;
+  tRow.getCell(10).value = sumDeductGk2 > 0 ? -sumDeductGk2 : 0;
+  tRow.getCell(11).value = sumCk2;
+  tRow.getCell(12).value = sumDeductCk2 > 0 ? -sumDeductCk2 : 0;
+  tRow.getCell(13).value = sumBdhsg;
+  tRow.getCell(14).value = sumTn;
+  tRow.getCell(15).value = sumNetAll;
+  tRow.getCell(16).value = '';
 
   for (let c = 1; c <= totalCols; c++) {
     const cell = tRow.getCell(c);
-    cell.font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF0F172A' } };
+    const isDeductSum = c === 6 || c === 8 || c === 10 || c === 12;
+    cell.font = {
+      name: 'Times New Roman',
+      size: 10.5,
+      bold: true,
+      color: { argb: isDeductSum ? 'FFBE123C' : 'FF0F172A' },
+    };
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
     cell.border = {
@@ -685,42 +809,54 @@ export async function exportProctoring4RoundsExcel(
     };
   }
 
+  // Footnote on KHTN pending rule
+  const noteRow = ws.getRow(rowIdx++);
+  ws.mergeCells(`A${noteRow.number}:P${noteRow.number}`);
+  noteRow.getCell(1).value =
+    'Ghi chú: Trừ tiết kiểm tra định kỳ = -2t/lớp (Ngữ văn, Toán) và -1t/lớp (các môn thi khác); THCS Lịch sử & Địa lí (-1t) trừ cho GV dạy Địa lí; Môn KHTN THCS tạm tính 0t (chờ bổ sung quy tắc phân chia).';
+  noteRow.getCell(1).font = { name: 'Times New Roman', size: 9.5, italic: true, color: { argb: 'FF475569' } };
+  noteRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+
   // Signature block
   const now = new Date();
   rowIdx += 1;
-  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
-  ws.getCell(`F${rowIdx}`).value = `Đốc Binh Kiều, ngày ${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`;
-  ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10, italic: true };
-  ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center' };
+  ws.mergeCells(`I${rowIdx}:P${rowIdx}`);
+  ws.getCell(`I${rowIdx}`).value = `Đốc Binh Kiều, ngày ${now.getDate()} tháng ${now.getMonth() + 1} năm ${now.getFullYear()}`;
+  ws.getCell(`I${rowIdx}`).font = { name: 'Times New Roman', size: 10, italic: true };
+  ws.getCell(`I${rowIdx}`).alignment = { horizontal: 'center' };
   rowIdx++;
   ws.mergeCells(`A${rowIdx}:D${rowIdx}`);
   ws.getCell(`A${rowIdx}`).value = 'NGƯỜI LẬP BẢNG';
   ws.getCell(`A${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
   ws.getCell(`A${rowIdx}`).alignment = { horizontal: 'center' };
-  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
-  ws.getCell(`F${rowIdx}`).value = 'KT. HIỆU TRƯỞNG\nPHÓ HIỆU TRƯỞNG';
-  ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
-  ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+  ws.mergeCells(`I${rowIdx}:P${rowIdx}`);
+  ws.getCell(`I${rowIdx}`).value = 'KT. HIỆU TRƯỞNG\nPHÓ HIỆU TRƯỞNG';
+  ws.getCell(`I${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+  ws.getCell(`I${rowIdx}`).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   ws.getRow(rowIdx).height = 28;
   rowIdx += 4;
-  ws.mergeCells(`F${rowIdx}:L${rowIdx}`);
-  ws.getCell(`F${rowIdx}`).value = config.vicePrincipalName || 'Nguyễn Minh Trí';
-  ws.getCell(`F${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
-  ws.getCell(`F${rowIdx}`).alignment = { horizontal: 'center' };
+  ws.mergeCells(`I${rowIdx}:P${rowIdx}`);
+  ws.getCell(`I${rowIdx}`).value = config.vicePrincipalName || 'Nguyễn Minh Trí';
+  ws.getCell(`I${rowIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
+  ws.getCell(`I${rowIdx}`).alignment = { horizontal: 'center' };
 
   ws.columns = [
-    { width: 6 },
-    { width: 25 },
-    { width: 15 },
-    { width: 25 },
-    { width: 12 },
-    { width: 12 },
-    { width: 12 },
-    { width: 12 },
-    { width: 12 },
+    { width: 5.5 },
+    { width: 24 },
+    { width: 14 },
+    { width: 22 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 10 },
+    { width: 9.5 },
+    { width: 9.5 },
     { width: 12 },
     { width: 14 },
-    { width: 16 },
   ];
 
   const buffer = await wb.xlsx.writeBuffer();
@@ -730,7 +866,7 @@ export async function exportProctoring4RoundsExcel(
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Bang_Ke_Tiet_Coi_Kiem_Tra_4_Dot_${(config.academicYear || '2026_2027').replace(/\s+/g, '_')}.xlsx`;
+  a.download = `Bang_Ke_Tiet_Coi_Va_Tru_KT_4_Dot_${(config.academicYear || '2026_2027').replace(/\s+/g, '_')}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

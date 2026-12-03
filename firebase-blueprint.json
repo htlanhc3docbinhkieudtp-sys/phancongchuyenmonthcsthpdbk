@@ -98,11 +98,12 @@
     },
     "ExamProctoringDoc": {
       "title": "Exam Proctoring Periods Document",
-      "description": "Cloud-synchronized exam proctoring, BDHSG, and TN periods across 4 exam rounds (GK1, CK1, GK2, CK2), BDHSG, and TN per teacher",
+      "description": "Cloud-synchronized exam proctoring, periodic exam deductions (GK1, CK1, GK2, CK2), BDHSG, and TN periods per teacher",
       "type": "object",
       "properties": {
         "academicYear": { "type": "string", "description": "Academic school year, e.g. 2026 - 2027" },
-        "periods": { "type": "object", "description": "Map of teacherId to gk1, ck1, gk2, ck2, bdhsg, and tn numeric periods" },
+        "periods": { "type": "object", "description": "Map of teacherId to gk1, ck1, gk2, ck2, bdhsg, tn and optional deductGk1..deductCk2 numeric periods" },
+        "correctionsVersion": { "type": "number", "description": "Official defaults migration revision number" },
         "updatedAt": { "type": "number", "description": "Last modified timestamp" },
         "lastUpdatedBy": { "type": "string", "description": "Administrator who updated exam proctoring periods" }
       }

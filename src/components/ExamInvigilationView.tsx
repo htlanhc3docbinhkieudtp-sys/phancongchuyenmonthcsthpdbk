@@ -5,10 +5,15 @@ import {
   ClassGroup,
   Subject,
   SchoolConfig,
+  SchoolTimetable,
 } from '../types';
 import {
   ExamRoundKey,
+  ExamDeductionRoundKey,
+  DEDUCTION_FIELD_BY_ROUND,
   ExamProctoringPeriodsMap,
+  ExamProctoringPeriodsRecord,
+  TeacherExamDeductionsSummary,
   roundPeriods,
   formatPeriodNumber,
   loadExamProctoringPeriods,
@@ -97,12 +102,92 @@ const ProctoringCellInput: React.FC<ProctoringCellInputProps> = ({
   );
 };
 
+interface DeductionCellInputProps {
+  value: number;
+  isManual: boolean;
+  onCommit: (nextValue: number | undefined) => void;
+  className?: string;
+  title?: string;
+}
+
+const DeductionCellInput: React.FC<DeductionCellInputProps> = ({
+  value,
+  isManual,
+  onCommit,
+  className = '',
+  title,
+}) => {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState<string>(value > 0 ? `-${formatPeriodNumber(value)}` : '');
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+    }
+  }, [value, isManual, focused]);
+
+  const handleCommit = () => {
+    setFocused(false);
+    const trimmed = draft.trim().replace(',', '.');
+    if (trimmed === '') {
+      if (isManual) onCommit(undefined);
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : '');
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+      return;
+    }
+    const magnitude = roundPeriods(Math.abs(parsed));
+    if (!isManual && magnitude === roundPeriods(value)) {
+      setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '');
+      return;
+    }
+    if (isManual && magnitude === roundPeriods(value)) {
+      setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '0');
+      return;
+    }
+    onCommit(magnitude);
+    setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '0');
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={draft}
+      placeholder="0"
+      title={title}
+      onFocus={(e) => {
+        setFocused(true);
+        setDraft(value > 0 ? formatPeriodNumber(value) : isManual ? '0' : '');
+        e.target.select();
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={handleCommit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+          setFocused(false);
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
+      className={className}
+    />
+  );
+};
+
 interface ExamInvigilationViewProps {
   teachers: Teacher[];
   departments: Department[];
   classes: ClassGroup[];
   subjects: Subject[];
   config: SchoolConfig;
+  weeklyTimetables?: Record<number, SchoolTimetable>;
+  timetable?: SchoolTimetable;
   onShowToast?: (msg: string) => void;
   proctoringPeriods?: ExamProctoringPeriodsMap;
   onUpdateProctoringPeriods?: (next: ExamProctoringPeriodsMap, toastMsg?: string) => void;
@@ -114,6 +199,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
   classes,
   subjects,
   config,
+  weeklyTimetables,
+  timetable,
   onShowToast,
   proctoringPeriods,
   onUpdateProctoringPeriods,
@@ -155,6 +242,29 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       [round]: val === 0 ? (hasOfficialDefault ? 0 : undefined) : roundPeriods(val),
       updatedAt: Date.now(),
     };
+    const nextMap: ExamProctoringPeriodsMap = {
+      ...effectiveProctoring,
+      [teacherId]: nextRec,
+    };
+    commitProctoringUpdate(nextMap);
+  };
+
+  const handleUpdateTeacherDeduction = (
+    teacherId: string,
+    round: ExamDeductionRoundKey,
+    val: number | undefined
+  ) => {
+    const prevRec = effectiveProctoring[teacherId] || {};
+    const fieldKey = DEDUCTION_FIELD_BY_ROUND[round];
+    const nextRec: ExamProctoringPeriodsRecord = {
+      ...prevRec,
+      updatedAt: Date.now(),
+    };
+    if (val === undefined) {
+      delete nextRec[fieldKey];
+    } else {
+      nextRec[fieldKey] = roundPeriods(Math.max(0, val));
+    }
     const nextMap: ExamProctoringPeriodsMap = {
       ...effectiveProctoring,
       [teacherId]: nextRec,
@@ -218,7 +328,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
     }
   };
 
-  const fullYearBalanceMap = useMemo(() => {
+  const { fullYearBalanceMap, deductionsByTeacherId, workloadByTeacherId } = useMemo(() => {
     const workloads = calculateAllActualWorkloads(
       1,
       teachers,
@@ -226,16 +336,30 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       classes,
       subjects,
       config,
-      undefined,
-      undefined,
+      weeklyTimetables,
+      timetable,
       35,
       {},
       1,
       35,
       effectiveProctoring
     );
-    return new Map(workloads.map((w) => [w.teacherId, w.semesterBalance]));
-  }, [teachers, departments, classes, subjects, config, effectiveProctoring]);
+    const balMap = new Map<string, number>();
+    const dedMap = new Map<string, TeacherExamDeductionsSummary>();
+    const wMap = new Map<string, (typeof workloads)[number]>();
+    workloads.forEach((w) => {
+      balMap.set(w.teacherId, w.semesterBalance);
+      dedMap.set(w.teacherId, {
+        gk1: w.examDeductions.gk1,
+        ck1: w.examDeductions.ck1,
+        gk2: w.examDeductions.gk2,
+        ck2: w.examDeductions.ck2,
+        total: w.examDeductions.total,
+      });
+      wMap.set(w.teacherId, w);
+    });
+    return { fullYearBalanceMap: balMap, deductionsByTeacherId: dedMap, workloadByTeacherId: wMap };
+  }, [teachers, departments, classes, subjects, config, weeklyTimetables, timetable, effectiveProctoring]);
 
   const deptNameMap = useMemo(() => new Map(departments.map((d) => [d.id, d.name])), [departments]);
 
@@ -243,28 +367,46 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
     return teachers
       .map((t) => {
         const rec = effectiveProctoring[t.id] || {};
+        const w = workloadByTeacherId.get(t.id);
         const gk1 = roundPeriods(rec.gk1 || 0);
         const ck1 = roundPeriods(rec.ck1 || 0);
         const gk2 = roundPeriods(rec.gk2 || 0);
         const ck2 = roundPeriods(rec.ck2 || 0);
         const bdhsg = roundPeriods(rec.bdhsg || 0);
         const tn = roundPeriods(rec.tn || 0);
-        const total = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg + tn);
+        const dGk1 = roundPeriods(w?.examDeductions?.gk1 || 0);
+        const dCk1 = roundPeriods(w?.examDeductions?.ck1 || 0);
+        const dGk2 = roundPeriods(w?.examDeductions?.gk2 || 0);
+        const dCk2 = roundPeriods(w?.examDeductions?.ck2 || 0);
+        const totalProctoring = roundPeriods(gk1 + ck1 + gk2 + ck2 + bdhsg + tn);
+        const totalDeduction = roundPeriods(dGk1 + dCk1 + dGk2 + dCk2);
+        const netTotal = roundPeriods(totalProctoring - totalDeduction);
         return {
           teacher: t,
           deptName: deptNameMap.get(t.departmentId) || 'Chuyên môn',
           gk1,
+          dGk1,
           ck1,
+          dCk1,
           gk2,
+          dGk2,
           ck2,
+          dCk2,
           bdhsg,
           tn,
-          total,
+          totalProctoring,
+          totalDeduction,
+          netTotal,
+          deductDetails: w?.examDeductions?.details,
+          deductIsManual: w?.examDeductions?.isManual,
+          deductAuto: w?.examDeductions?.auto,
           yearBalance: fullYearBalanceMap.get(t.id) ?? 0,
         };
       })
       .filter((row) => {
-        if (auditFilter === 'ENTERED' && row.total === 0) return false;
+        if (auditFilter === 'ENTERED' && row.totalProctoring === 0 && row.totalDeduction === 0) {
+          return false;
+        }
         if (auditFilter === 'THCSDBK' && row.teacher.campus !== 'THCSDBK') return false;
         if (auditFilter === 'THCSTK' && row.teacher.campus !== 'THCSTK') return false;
         if (auditFilter === 'THPTDBK' && row.teacher.campus !== 'THPTDBK') return false;
@@ -278,7 +420,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
         }
         return true;
       });
-  }, [teachers, effectiveProctoring, deptNameMap, fullYearBalanceMap, auditFilter, searchTerm]);
+  }, [teachers, effectiveProctoring, workloadByTeacherId, deptNameMap, fullYearBalanceMap, auditFilter, searchTerm]);
 
   const proctoringTotals = useMemo(() => {
     let gk1Count = 0;
@@ -291,26 +433,40 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
     let sumCk2 = 0;
     let sumBdhsg = 0;
     let sumTn = 0;
+    let sumDeductGk1 = 0;
+    let sumDeductCk1 = 0;
+    let sumDeductGk2 = 0;
+    let sumDeductCk2 = 0;
     teachers.forEach((t) => {
-      const rec = effectiveProctoring[t.id];
-      if (!rec) return;
+      const rec = effectiveProctoring[t.id] || {};
+      const w = workloadByTeacherId.get(t.id);
       const g1 = rec.gk1 || 0;
       const c1 = rec.ck1 || 0;
       const g2 = rec.gk2 || 0;
       const c2 = rec.ck2 || 0;
       const bd = rec.bdhsg || 0;
       const tn = rec.tn || 0;
+      const dg1 = w?.examDeductions?.gk1 || 0;
+      const dc1 = w?.examDeductions?.ck1 || 0;
+      const dg2 = w?.examDeductions?.gk2 || 0;
+      const dc2 = w?.examDeductions?.ck2 || 0;
       if (g1 > 0) gk1Count++;
       if (bd > 0) bdhsgCount++;
       if (tn > 0) tnCount++;
-      if (g1 + c1 + g2 + c2 + bd + tn > 0) enteredAnyCount++;
+      if (g1 + c1 + g2 + c2 + bd + tn + dg1 + dc1 + dg2 + dc2 > 0) enteredAnyCount++;
       sumGk1 = roundPeriods(sumGk1 + g1);
       sumCk1 = roundPeriods(sumCk1 + c1);
       sumGk2 = roundPeriods(sumGk2 + g2);
       sumCk2 = roundPeriods(sumCk2 + c2);
       sumBdhsg = roundPeriods(sumBdhsg + bd);
       sumTn = roundPeriods(sumTn + tn);
+      sumDeductGk1 = roundPeriods(sumDeductGk1 + dg1);
+      sumDeductCk1 = roundPeriods(sumDeductCk1 + dc1);
+      sumDeductGk2 = roundPeriods(sumDeductGk2 + dg2);
+      sumDeductCk2 = roundPeriods(sumDeductCk2 + dc2);
     });
+    const sumAll = roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg + sumTn);
+    const sumDeductions = roundPeriods(sumDeductGk1 + sumDeductCk1 + sumDeductGk2 + sumDeductCk2);
     return {
       gk1Count,
       bdhsgCount,
@@ -322,43 +478,49 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       sumCk2,
       sumBdhsg,
       sumTn,
-      sumAll: roundPeriods(sumGk1 + sumCk1 + sumGk2 + sumCk2 + sumBdhsg + sumTn),
+      sumAll,
+      sumDeductGk1,
+      sumDeductCk1,
+      sumDeductGk2,
+      sumDeductCk2,
+      sumDeductions,
+      sumNet: roundPeriods(sumAll - sumDeductions),
     };
-  }, [teachers, effectiveProctoring]);
+  }, [teachers, effectiveProctoring, workloadByTeacherId]);
 
   return (
     <div className="space-y-4">
       {/* 3 KPI Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div className="bg-gradient-to-br from-indigo-50 to-white p-4 rounded-2xl border border-indigo-200 shadow-2xs">
-          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wider">Coi KTGK1 (Giữa Kỳ 1)</span>
+          <span className="text-xs font-bold text-indigo-700 uppercase tracking-wider">Coi KTGK1 & Trừ Tiết Định Kỳ</span>
           <p className="text-2xl font-black text-indigo-900 mt-1">
-            {formatPeriodNumber(proctoringTotals.sumGk1)} tiết
+            {formatPeriodNumber(proctoringTotals.sumGk1)}t <span className="text-base font-bold text-rose-600">/ -{formatPeriodNumber(proctoringTotals.sumDeductGk1)}t</span>
           </p>
           <p className="text-[11px] text-indigo-700 mt-0.5 font-semibold">
-            {proctoringTotals.gk1Count} giáo viên đã kê tiết GK1
+            {proctoringTotals.gk1Count} GV coi GK1 • Tổng trừ 4 đợt: -{formatPeriodNumber(proctoringTotals.sumDeductions)}t
           </p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">KTCK1 • KTGK2 • KTCK2 • BDHSG • TN</span>
+          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Trừ 4 Đợt • BDHSG • TN</span>
           <div className="flex flex-wrap items-center gap-2 mt-1.5 text-xs font-black text-slate-800">
-            <span>CK1: <b className="text-blue-700">{formatPeriodNumber(proctoringTotals.sumCk1)}t</b></span>
-            <span>GK2: <b className="text-emerald-700">{formatPeriodNumber(proctoringTotals.sumGk2)}t</b></span>
-            <span>CK2: <b className="text-purple-700">{formatPeriodNumber(proctoringTotals.sumCk2)}t</b></span>
+            <span>Trừ/đợt: <b className="text-rose-700">-{formatPeriodNumber(proctoringTotals.sumDeductCk1)}t</b></span>
             <span>BDHSG: <b className="text-teal-700">{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b></span>
             <span>TN: <b className="text-amber-700">{formatPeriodNumber(proctoringTotals.sumTn)}t</b></span>
           </div>
-          <p className="text-[11px] text-slate-600 mt-1">BDHSG & Ôn thi TN cộng 1 lần cho cả năm học</p>
+          <p className="text-[11px] text-slate-600 mt-1">
+            Ngữ văn/Toán: -2t/lớp; Môn khác: -1t/lớp; KHTN THCS tạm tính 0t
+          </p>
         </div>
 
         <div className="bg-gradient-to-br from-emerald-50 to-white p-4 rounded-2xl border border-emerald-200 shadow-2xs">
-          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Tổng Tiết Coi KT, BDHSG & TN</span>
-          <p className="text-2xl font-black text-emerald-700 mt-1">
-            +{formatPeriodNumber(proctoringTotals.sumAll)} tiết
+          <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Tổng Quy Đổi (Sau Trừ KT)</span>
+          <p className={`text-2xl font-black mt-1 ${proctoringTotals.sumNet >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+            {proctoringTotals.sumNet >= 0 ? `+${formatPeriodNumber(proctoringTotals.sumNet)}` : formatPeriodNumber(proctoringTotals.sumNet)} tiết
           </p>
           <p className="text-[11px] text-emerald-700 mt-0.5 font-medium">
-            Tự động đồng bộ vào Bảng Số Tiết Thực Dạy
+            +{formatPeriodNumber(proctoringTotals.sumAll)}t coi/BDHSG/TN − {formatPeriodNumber(proctoringTotals.sumDeductions)}t trừ KT
           </p>
         </div>
       </div>
@@ -417,7 +579,8 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                     teachers,
                     departments,
                     effectiveProctoring,
-                    fullYearBalanceMap
+                    fullYearBalanceMap,
+                    deductionsByTeacherId
                   )
                 }
                 className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
@@ -480,23 +643,27 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
             <thead>
               <tr className="bg-slate-100 border-b border-slate-300 font-black text-slate-800 text-center">
                 <th className="py-2.5 px-2.5 w-12 border-r border-slate-200">STT</th>
-                <th className="py-2.5 px-3 text-left border-r border-slate-200 min-w-[180px]">Họ và tên giáo viên</th>
+                <th className="py-2.5 px-3 text-left border-r border-slate-200 min-w-[175px]">Họ và tên giáo viên</th>
                 <th className="py-2.5 px-2.5 border-r border-slate-200 w-28">Điểm trường</th>
-                <th className="py-2.5 px-3 text-left border-r border-slate-200 min-w-[160px]">Tổ chuyên môn</th>
-                <th className="py-2.5 px-2 bg-indigo-700 text-white border-r border-indigo-600 w-24">Coi KTGK1</th>
-                <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTCK1</th>
-                <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTGK2</th>
-                <th className="py-2.5 px-2 bg-indigo-600 text-white border-r border-indigo-500 w-24">Coi KTCK2</th>
-                <th className="py-2.5 px-2 bg-teal-700 text-white border-r border-teal-600 w-24" title="Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)">BDHSG</th>
-                <th className="py-2.5 px-2 bg-amber-600 text-white border-r border-amber-500 w-24" title="Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)">TN</th>
-                <th className="py-2.5 px-3 bg-emerald-50 text-emerald-950 border-r border-slate-200 w-24">Tổng QĐ</th>
-                <th className="py-2.5 px-3 bg-amber-50 text-amber-950 w-32">Thừa/Thiếu Cả Năm</th>
+                <th className="py-2.5 px-3 text-left border-r border-slate-200 min-w-[155px]">Tổ chuyên môn</th>
+                <th className="py-2.5 px-1.5 bg-indigo-700 text-white border-r border-indigo-600 w-20">Coi KTGK1</th>
+                <th className="py-2.5 px-1.5 bg-rose-700 text-white border-r border-rose-600 w-20" title="Trừ tiết kiểm tra định kỳ Giữa kỳ 1 (tự động từ TKB hoặc sửa tay, xóa trống để khôi phục tự động)">Trừ KTGK1</th>
+                <th className="py-2.5 px-1.5 bg-indigo-600 text-white border-r border-indigo-500 w-20">Coi KTCK1</th>
+                <th className="py-2.5 px-1.5 bg-rose-700 text-white border-r border-rose-600 w-20" title="Trừ tiết kiểm tra định kỳ Cuối kỳ 1">Trừ KTCK1</th>
+                <th className="py-2.5 px-1.5 bg-indigo-600 text-white border-r border-indigo-500 w-20">Coi KTGK2</th>
+                <th className="py-2.5 px-1.5 bg-rose-700 text-white border-r border-rose-600 w-20" title="Trừ tiết kiểm tra định kỳ Giữa kỳ 2">Trừ KTGK2</th>
+                <th className="py-2.5 px-1.5 bg-indigo-600 text-white border-r border-indigo-500 w-20">Coi KTCK2</th>
+                <th className="py-2.5 px-1.5 bg-rose-700 text-white border-r border-rose-600 w-20" title="Trừ tiết kiểm tra định kỳ Cuối kỳ 2">Trừ KTCK2</th>
+                <th className="py-2.5 px-2 bg-teal-700 text-white border-r border-teal-600 w-20" title="Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)">BDHSG</th>
+                <th className="py-2.5 px-2 bg-amber-600 text-white border-r border-amber-500 w-20" title="Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)">TN</th>
+                <th className="py-2.5 px-2.5 bg-emerald-50 text-emerald-950 border-r border-slate-200 w-24">Tổng QĐ (Sau trừ)</th>
+                <th className="py-2.5 px-2.5 bg-amber-50 text-amber-950 w-28">Thừa/Thiếu Cả Năm</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {proctoringAuditRows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-8 text-center text-slate-400 italic">
+                  <td colSpan={16} className="py-8 text-center text-slate-400 italic">
                     Không có giáo viên phù hợp với bộ lọc hiện tại.
                   </td>
                 </tr>
@@ -508,6 +675,13 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                       : row.teacher.campus === 'THCSTK'
                       ? 'THCS Tân Kiều'
                       : 'THCS ĐBK';
+                  const dedTip = (rk: ExamDeductionRoundKey, val: number) => {
+                    const detailStr = row.deductDetails?.[rk] || 'Không có tiết trừ tự động (hoặc KHTN tạm tính 0t)';
+                    const modeStr = row.deductIsManual?.[rk]
+                      ? `Đang sửa tay (Tự động: -${formatPeriodNumber(row.deductAuto?.[rk] || 0)}t; xóa trống để khôi phục)`
+                      : 'Tự động tính từ TKB';
+                    return `Trừ ${rk.toUpperCase()} (${row.teacher.name}): -${formatPeriodNumber(val)}t • ${detailStr} • ${modeStr}`;
+                  };
                   return (
                     <tr key={row.teacher.id} className="hover:bg-indigo-50/30 transition-colors">
                       <td className="py-1.5 px-2.5 text-center text-slate-500 border-r border-slate-100">{idx + 1}</td>
@@ -527,64 +701,116 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                       </td>
                       <td className="py-1.5 px-3 text-slate-700 border-r border-slate-100">{row.deptName}</td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.gk1 > 0 ? 'bg-indigo-50/70' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.gk1 > 0 ? 'bg-indigo-50/70' : ''}`}>
                         <ProctoringCellInput
                           value={row.gk1}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'gk1', val)}
                           title={`Coi kiểm tra giữa kỳ 1 - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
                             row.gk1 > 0
                               ? 'font-black text-indigo-900 bg-white border-indigo-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
                           }`}
                         />
                       </td>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.dGk1 > 0 ? 'bg-rose-50/70' : ''}`}>
+                        <DeductionCellInput
+                          value={row.dGk1}
+                          isManual={Boolean(row.deductIsManual?.gk1)}
+                          onCommit={(val) => handleUpdateTeacherDeduction(row.teacher.id, 'gk1', val)}
+                          title={dedTip('gk1', row.dGk1)}
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-rose-500 ${
+                            row.dGk1 > 0
+                              ? 'font-black text-rose-800 bg-white border-rose-300'
+                              : 'font-medium text-slate-400 bg-slate-50/70 border-slate-200'
+                          } ${row.deductIsManual?.gk1 ? 'ring-1 ring-amber-400' : ''}`}
+                        />
+                      </td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.ck1 > 0 ? 'bg-blue-50/60' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.ck1 > 0 ? 'bg-blue-50/60' : ''}`}>
                         <ProctoringCellInput
                           value={row.ck1}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'ck1', val)}
                           title={`Coi kiểm tra cuối kỳ 1 - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
                             row.ck1 > 0
                               ? 'font-black text-blue-900 bg-white border-blue-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
                           }`}
                         />
                       </td>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.dCk1 > 0 ? 'bg-rose-50/70' : ''}`}>
+                        <DeductionCellInput
+                          value={row.dCk1}
+                          isManual={Boolean(row.deductIsManual?.ck1)}
+                          onCommit={(val) => handleUpdateTeacherDeduction(row.teacher.id, 'ck1', val)}
+                          title={dedTip('ck1', row.dCk1)}
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-rose-500 ${
+                            row.dCk1 > 0
+                              ? 'font-black text-rose-800 bg-white border-rose-300'
+                              : 'font-medium text-slate-400 bg-slate-50/70 border-slate-200'
+                          } ${row.deductIsManual?.ck1 ? 'ring-1 ring-amber-400' : ''}`}
+                        />
+                      </td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.gk2 > 0 ? 'bg-emerald-50/60' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.gk2 > 0 ? 'bg-emerald-50/60' : ''}`}>
                         <ProctoringCellInput
                           value={row.gk2}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'gk2', val)}
                           title={`Coi kiểm tra giữa kỳ 2 - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
                             row.gk2 > 0
                               ? 'font-black text-emerald-900 bg-white border-emerald-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
                           }`}
                         />
                       </td>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.dGk2 > 0 ? 'bg-rose-50/70' : ''}`}>
+                        <DeductionCellInput
+                          value={row.dGk2}
+                          isManual={Boolean(row.deductIsManual?.gk2)}
+                          onCommit={(val) => handleUpdateTeacherDeduction(row.teacher.id, 'gk2', val)}
+                          title={dedTip('gk2', row.dGk2)}
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-rose-500 ${
+                            row.dGk2 > 0
+                              ? 'font-black text-rose-800 bg-white border-rose-300'
+                              : 'font-medium text-slate-400 bg-slate-50/70 border-slate-200'
+                          } ${row.deductIsManual?.gk2 ? 'ring-1 ring-amber-400' : ''}`}
+                        />
+                      </td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.ck2 > 0 ? 'bg-purple-50/60' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.ck2 > 0 ? 'bg-purple-50/60' : ''}`}>
                         <ProctoringCellInput
                           value={row.ck2}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'ck2', val)}
                           title={`Coi kiểm tra cuối kỳ 2 - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-indigo-500 ${
                             row.ck2 > 0
                               ? 'font-black text-purple-900 bg-white border-purple-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
                           }`}
                         />
                       </td>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.dCk2 > 0 ? 'bg-rose-50/70' : ''}`}>
+                        <DeductionCellInput
+                          value={row.dCk2}
+                          isManual={Boolean(row.deductIsManual?.ck2)}
+                          onCommit={(val) => handleUpdateTeacherDeduction(row.teacher.id, 'ck2', val)}
+                          title={dedTip('ck2', row.dCk2)}
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-rose-500 ${
+                            row.dCk2 > 0
+                              ? 'font-black text-rose-800 bg-white border-rose-300'
+                              : 'font-medium text-slate-400 bg-slate-50/70 border-slate-200'
+                          } ${row.deductIsManual?.ck2 ? 'ring-1 ring-amber-400' : ''}`}
+                        />
+                      </td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.bdhsg > 0 ? 'bg-teal-50/70' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.bdhsg > 0 ? 'bg-teal-50/70' : ''}`}>
                         <ProctoringCellInput
                           value={row.bdhsg}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'bdhsg', val)}
                           title={`Bồi dưỡng học sinh giỏi văn hóa (cả năm) - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-teal-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-teal-500 ${
                             row.bdhsg > 0
                               ? 'font-black text-teal-900 bg-white border-teal-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
@@ -592,12 +818,12 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                         />
                       </td>
 
-                      <td className={`py-1 px-1.5 text-center border-r border-slate-100 ${row.tn > 0 ? 'bg-amber-50/70' : ''}`}>
+                      <td className={`py-1 px-1 text-center border-r border-slate-100 ${row.tn > 0 ? 'bg-amber-50/70' : ''}`}>
                         <ProctoringCellInput
                           value={row.tn}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'tn', val)}
                           title={`Ôn thi tốt nghiệp (cả năm) - ${row.teacher.name}`}
-                          className={`w-16 px-1.5 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-amber-500 ${
+                          className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-amber-500 ${
                             row.tn > 0
                               ? 'font-black text-amber-900 bg-white border-amber-300'
                               : 'font-medium text-slate-500 bg-slate-50/70 border-slate-200'
@@ -605,11 +831,13 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                         />
                       </td>
 
-                      <td className="py-1.5 px-3 text-center font-black text-emerald-800 bg-emerald-50/40 border-r border-slate-100">
-                        {row.total > 0 ? `+${formatPeriodNumber(row.total)}` : '0'}
+                      <td className={`py-1.5 px-2.5 text-center font-black border-r border-slate-100 ${
+                        row.netTotal > 0 ? 'text-emerald-800 bg-emerald-50/40' : row.netTotal < 0 ? 'text-rose-700 bg-rose-50/40' : 'text-slate-600'
+                      }`}>
+                        {row.netTotal > 0 ? `+${formatPeriodNumber(row.netTotal)}` : formatPeriodNumber(row.netTotal)}
                       </td>
 
-                      <td className={`py-1.5 px-3 text-center font-black ${
+                      <td className={`py-1.5 px-2.5 text-center font-black ${
                         row.yearBalance < 0 ? 'text-rose-700 bg-rose-50/40' : row.yearBalance > 0 ? 'text-emerald-700 bg-emerald-50/30' : 'text-slate-600'
                       }`}>
                         {row.yearBalance > 0 ? `+${formatPeriodNumber(row.yearBalance)}` : formatPeriodNumber(row.yearBalance)}
@@ -622,40 +850,59 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
             <tfoot>
               {(() => {
                 const filteredGk1 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.gk1, 0));
+                const filteredDGk1 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.dGk1, 0));
                 const filteredCk1 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.ck1, 0));
+                const filteredDCk1 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.dCk1, 0));
                 const filteredGk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.gk2, 0));
+                const filteredDGk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.dGk2, 0));
                 const filteredCk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.ck2, 0));
+                const filteredDCk2 = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.dCk2, 0));
                 const filteredBdhsg = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.bdhsg, 0));
                 const filteredTn = roundPeriods(proctoringAuditRows.reduce((s, r) => s + r.tn, 0));
-                const filteredAll = roundPeriods(filteredGk1 + filteredCk1 + filteredGk2 + filteredCk2 + filteredBdhsg + filteredTn);
+                const filteredNet = roundPeriods(
+                  filteredGk1 + filteredCk1 + filteredGk2 + filteredCk2 + filteredBdhsg + filteredTn -
+                  (filteredDGk1 + filteredDCk1 + filteredDGk2 + filteredDCk2)
+                );
                 return (
                   <tr className="bg-amber-50 border-t-2 border-slate-300 font-black text-slate-900 text-center">
                     <td className="py-2.5 px-2.5 border-r border-slate-200">∑</td>
                     <td colSpan={3} className="py-2.5 px-3 text-left border-r border-slate-200">
                       TỔNG CỘNG ({proctoringAuditRows.length} giáo viên đang hiển thị)
                     </td>
-                    <td className="py-2.5 px-2 text-indigo-900 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-indigo-900 border-r border-slate-200">
                       {formatPeriodNumber(filteredGk1)}
                     </td>
-                    <td className="py-2.5 px-2 text-blue-900 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-rose-700 bg-rose-100/60 border-r border-slate-200">
+                      -{formatPeriodNumber(filteredDGk1)}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-blue-900 border-r border-slate-200">
                       {formatPeriodNumber(filteredCk1)}
                     </td>
-                    <td className="py-2.5 px-2 text-emerald-900 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-rose-700 bg-rose-100/60 border-r border-slate-200">
+                      -{formatPeriodNumber(filteredDCk1)}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-emerald-900 border-r border-slate-200">
                       {formatPeriodNumber(filteredGk2)}
                     </td>
-                    <td className="py-2.5 px-2 text-purple-900 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-rose-700 bg-rose-100/60 border-r border-slate-200">
+                      -{formatPeriodNumber(filteredDGk2)}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-purple-900 border-r border-slate-200">
                       {formatPeriodNumber(filteredCk2)}
                     </td>
-                    <td className="py-2.5 px-2 text-teal-900 bg-teal-100/60 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-rose-700 bg-rose-100/60 border-r border-slate-200">
+                      -{formatPeriodNumber(filteredDCk2)}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-teal-900 bg-teal-100/60 border-r border-slate-200">
                       {formatPeriodNumber(filteredBdhsg)}
                     </td>
-                    <td className="py-2.5 px-2 text-amber-900 bg-amber-100/70 border-r border-slate-200">
+                    <td className="py-2.5 px-1.5 text-amber-900 bg-amber-100/70 border-r border-slate-200">
                       {formatPeriodNumber(filteredTn)}
                     </td>
-                    <td className="py-2.5 px-3 text-emerald-800 bg-emerald-100/60 border-r border-slate-200">
-                      +{formatPeriodNumber(filteredAll)}
+                    <td className={`py-2.5 px-2.5 border-r border-slate-200 ${filteredNet >= 0 ? 'text-emerald-800 bg-emerald-100/60' : 'text-rose-700 bg-rose-100/60'}`}>
+                      {filteredNet >= 0 ? `+${formatPeriodNumber(filteredNet)}` : formatPeriodNumber(filteredNet)}
                     </td>
-                    <td className="py-2.5 px-3 text-slate-600 text-[11px] font-bold">
+                    <td className="py-2.5 px-2.5 text-slate-600 text-[11px] font-bold">
                       Đã đồng bộ Thực dạy
                     </td>
                   </tr>

@@ -463,7 +463,7 @@ export const OvertimePayrollView: React.FC<OvertimePayrollViewProps> = ({
             Bảng Dự Toán & Chi Trả Tiền Dạy Thừa Giờ Toàn Trường
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Đối chiếu số tiết thực dạy cả năm (Tuần 1 → 35, đã gồm kiêm nhiệm & coi KT/BDHSG/TN) với bảng lương{' '}
+            Đối chiếu số tiết thực dạy cả năm (Tuần 1 → 35, đã gồm kiêm nhiệm, coi KT/BDHSG/TN và trừ tiết KT định kỳ) với bảng lương{' '}
             <span className="font-medium text-slate-700">{ratesPayload.sourceFile}</span>
           </p>
         </div>
@@ -821,7 +821,16 @@ export const OvertimePayrollView: React.FC<OvertimePayrollViewProps> = ({
                                 <span>
                                   Giảng dạy: <strong>{formatPeriodNumber(row.teachingPeriods)}t</strong> &bull; Kiêm
                                   nhiệm: <strong>{formatPeriodNumber(row.concurrentPeriods)}t</strong> &bull; Coi
-                                  KT/BDHSG/TN: <strong>{formatPeriodNumber(row.proctoringPeriods)}t</strong>
+                                  KT/BDHSG/TN: <strong>+{formatPeriodNumber(row.proctoringPeriods)}t</strong>
+                                  {row.examDeductionPeriods > 0 && (
+                                    <>
+                                      {' '}
+                                      &bull; Trừ KT định kỳ:{' '}
+                                      <strong className="text-rose-700">
+                                        -{formatPeriodNumber(row.examDeductionPeriods)}t
+                                      </strong>
+                                    </>
+                                  )}
                                   {row.manualAdjustment !== 0 && (
                                     <>
                                       {' '}

@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { SchoolConfig } from '../types';
 import { TeacherActualWorkload } from './actualTeachingHoursHelper';
-import { ExamRoundKey, roundPeriods } from './examProctoringPeriodsHelper';
+import { ExamDeductionRoundKey, ExamRoundKey, roundPeriods } from './examProctoringPeriodsHelper';
 
 // Standard borders for executive administrative documents
 const thinBorder: Partial<ExcelJS.Borders> = {
@@ -87,14 +87,41 @@ export async function exportExecutiveMultiWeekExcel(
   const isHk1 = startWeek === 1 && effectiveEndWeek === 18;
   const isHk2 = startWeek === 19 && effectiveEndWeek >= 35;
 
-  const visibleExamRounds: ExamRoundKey[] = isFullYear
-    ? ['gk1', 'ck1', 'gk2', 'ck2', 'bdhsg', 'tn']
+  type ExecutiveExamColumn =
+    | { kind: 'proctoring'; roundKey: ExamRoundKey; label: string; headerColor: string }
+    | { kind: 'deduction'; roundKey: ExamDeductionRoundKey; label: string; headerColor: string };
+
+  const visibleExamColumns: ExecutiveExamColumn[] = isFullYear
+    ? [
+        { kind: 'proctoring', roundKey: 'gk1', label: 'Coi\nKTGK1', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'gk1', label: 'Trừ\nKTGK1', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'ck1', label: 'Coi\nKTCK1', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'ck1', label: 'Trừ\nKTCK1', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'gk2', label: 'Coi\nKTGK2', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'gk2', label: 'Trừ\nKTGK2', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'ck2', label: 'Coi\nKTCK2', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'ck2', label: 'Trừ\nKTCK2', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'bdhsg', label: 'BDHSG', headerColor: 'FF0F766E' },
+        { kind: 'proctoring', roundKey: 'tn', label: 'TN', headerColor: 'FFD97706' },
+      ]
     : isHk1
-    ? ['gk1', 'ck1']
+    ? [
+        { kind: 'proctoring', roundKey: 'gk1', label: 'Coi\nKTGK1', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'gk1', label: 'Trừ\nKTGK1', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'ck1', label: 'Coi\nKTCK1', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'ck1', label: 'Trừ\nKTCK1', headerColor: 'FFBE123C' },
+      ]
     : isHk2
-    ? ['gk2', 'ck2', 'bdhsg', 'tn']
+    ? [
+        { kind: 'proctoring', roundKey: 'gk2', label: 'Coi\nKTGK2', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'gk2', label: 'Trừ\nKTGK2', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'ck2', label: 'Coi\nKTCK2', headerColor: 'FF4F46E5' },
+        { kind: 'deduction', roundKey: 'ck2', label: 'Trừ\nKTCK2', headerColor: 'FFBE123C' },
+        { kind: 'proctoring', roundKey: 'bdhsg', label: 'BDHSG', headerColor: 'FF0F766E' },
+        { kind: 'proctoring', roundKey: 'tn', label: 'TN', headerColor: 'FFD97706' },
+      ]
     : [];
-  const examColCount = visibleExamRounds.length;
+  const examColCount = visibleExamColumns.length;
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Trường THCS và THPT Đốc Binh Kiều';
@@ -184,6 +211,7 @@ export async function exportExecutiveMultiWeekExcel(
   const totalActualTeaching = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterTotalTeaching, 0));
   const totalReductionAll = roundPeriods(workloads.reduce((sum, w) => sum + (w.semesterReductionPeriods ?? w.reductionPeriods * weekCount), 0));
   const totalExamAll = roundPeriods(workloads.reduce((sum, w) => sum + (w.examProctoring?.inRange || 0), 0));
+  const totalDeductAll = roundPeriods(workloads.reduce((sum, w) => sum + (w.examDeductions?.inRange || 0), 0));
   const totalConverted = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterTotalPeriods, 0));
   const totalRequired = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterRequiredPeriods, 0));
   const totalBalance = roundPeriods(workloads.reduce((sum, w) => sum + w.semesterBalance, 0));
@@ -194,7 +222,7 @@ export async function exportExecutiveMultiWeekExcel(
   const kpiRowIndex = 6;
   ws.mergeCells(`A${kpiRowIndex}:${lastColLetter}${kpiRowIndex}`);
   const kpiCell = ws.getCell(`A${kpiRowIndex}`);
-  kpiCell.value = `THỐNG KÊ TOÀN TRƯỜNG: ${totalTeachers} GV • Dạy: ${totalActualTeaching.toLocaleString()}t • KN: ${totalReductionAll.toLocaleString()}t • Coi KT, BDHSG & TN: ${totalExamAll.toLocaleString()}t • Tổng QĐ: ${totalConverted.toLocaleString()}t • Định mức: ${totalRequired.toLocaleString()}t • Cân đối: ${totalBalance > 0 ? `+${totalBalance}` : totalBalance}t (${surplusCount} thừa, ${exactCount} đủ, ${deficitCount} thiếu)`;
+  kpiCell.value = `THỐNG KÊ TOÀN TRƯỜNG: ${totalTeachers} GV • Dạy: ${totalActualTeaching.toLocaleString()}t • KN: ${totalReductionAll.toLocaleString()}t • Coi KT, BDHSG & TN: +${totalExamAll.toLocaleString()}t • Trừ KT: -${totalDeductAll.toLocaleString()}t • Tổng QĐ: ${totalConverted.toLocaleString()}t • Định mức: ${totalRequired.toLocaleString()}t • Cân đối: ${totalBalance > 0 ? `+${totalBalance}` : totalBalance}t (${surplusCount} thừa, ${exactCount} đủ, ${deficitCount} thiếu)`;
   kpiCell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FF1E3A8A' } };
   kpiCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEFF6FF' } };
   kpiCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -249,29 +277,22 @@ export async function exportExecutiveMultiWeekExcel(
     cell.value = `T${wk}`;
   }
 
-  // Exam Proctoring, BDHSG & TN Columns right after Week 35 (or last week)
+  // Exam Proctoring, Deduction, BDHSG & TN Columns right after Week 35 (or last week)
   if (examColCount > 0) {
     const firstExamColLetter = getColumnLetter(7 + weekCount);
     const lastExamColLetter = getColumnLetter(6 + weekCount + examColCount);
     if (examColCount > 1) {
       ws.mergeCells(`${firstExamColLetter}7:${lastExamColLetter}7`);
     }
-    ws.getCell(`${firstExamColLetter}7`).value =
-      visibleExamRounds.includes('bdhsg') || visibleExamRounds.includes('tn')
-        ? 'COI KIỂM TRA, BDHSG & TN (TIẾT QĐ)'
-        : 'COI KIỂM TRA (TIẾT QUY ĐỔI)';
+    ws.getCell(`${firstExamColLetter}7`).value = visibleExamColumns.some(
+      (c) => c.roundKey === 'bdhsg' || c.roundKey === 'tn'
+    )
+      ? 'COI & TRỪ KT ĐỊNH KỲ, BDHSG, TN (TIẾT QĐ)'
+      : 'COI & TRỪ TIẾT KIỂM TRA ĐỊNH KỲ (TIẾT QĐ)';
 
-    const roundLabelMap: Record<ExamRoundKey, string> = {
-      gk1: 'Coi\nKTGK1',
-      ck1: 'Coi\nKTCK1',
-      gk2: 'Coi\nKTGK2',
-      ck2: 'Coi\nKTCK2',
-      bdhsg: 'BDHSG',
-      tn: 'TN',
-    };
-    visibleExamRounds.forEach((rk, rIdx) => {
+    visibleExamColumns.forEach((col, rIdx) => {
       const colLetter = getColumnLetter(7 + weekCount + rIdx);
-      ws.getCell(`${colLetter}8`).value = roundLabelMap[rk];
+      ws.getCell(`${colLetter}8`).value = col.label;
     });
   }
 
@@ -323,14 +344,14 @@ export async function exportExecutiveMultiWeekExcel(
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
       cell8.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fg } };
     } else if (c < summaryStartCol) {
-      // Exam Proctoring, BDHSG & TN Columns
+      // Exam Proctoring, Deduction, BDHSG & TN Columns
       const examIdx = c - (7 + weekCount);
-      const rk = visibleExamRounds[examIdx];
+      const colDef = visibleExamColumns[examIdx];
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF4338CA' } };
       cell8.fill = {
         type: 'pattern',
         pattern: 'solid',
-        fgColor: { argb: rk === 'bdhsg' ? 'FF0F766E' : rk === 'tn' ? 'FFD97706' : 'FF4F46E5' },
+        fgColor: { argb: colDef?.headerColor || 'FF4F46E5' },
       };
     } else if (c === summaryStartCol + 4) {
       cell7.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB45309' } };
@@ -417,14 +438,29 @@ export async function exportExecutiveMultiWeekExcel(
       }
     }
 
-    // Exam Proctoring, BDHSG & TN Cells
-    visibleExamRounds.forEach((rk, rIdx) => {
+    // Exam Proctoring, Deduction, BDHSG & TN Cells
+    visibleExamColumns.forEach((col, rIdx) => {
       const colIdx = 7 + weekCount + rIdx;
       const cell = row.getCell(colIdx);
-      const examVal = roundPeriods(w.examProctoring?.[rk] || 0);
-      cell.value = examVal > 0 ? examVal : '—';
       cell.alignment = { horizontal: 'center', vertical: 'middle' };
       cell.border = thinBorder;
+
+      if (col.kind === 'deduction') {
+        const dedVal = roundPeriods(w.examDeductions?.[col.roundKey] || 0);
+        cell.value = dedVal > 0 ? -dedVal : '—';
+        if (dedVal > 0) {
+          cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFBE123C' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE4E6' } };
+        } else {
+          cell.font = { name: 'Times New Roman', size: 10, color: { argb: 'FF94A3B8' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+        }
+        return;
+      }
+
+      const rk = col.roundKey;
+      const examVal = roundPeriods(w.examProctoring?.[rk] || 0);
+      cell.value = examVal > 0 ? examVal : '—';
       if (examVal > 0) {
         const isBdhsg = rk === 'bdhsg';
         const isTn = rk === 'tn';
@@ -555,19 +591,31 @@ export async function exportExecutiveMultiWeekExcel(
     };
   }
 
-  // Summary per exam round
-  visibleExamRounds.forEach((rk, rIdx) => {
+  // Summary per exam column (proctoring & deduction)
+  visibleExamColumns.forEach((col, rIdx) => {
     const colIdx = 7 + weekCount + rIdx;
-    const sumExam = roundPeriods(workloads.reduce((sum, w) => sum + (w.examProctoring?.[rk] || 0), 0));
     const cell = sumRow.getCell(colIdx);
-    cell.value = sumExam;
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.font = {
-      name: 'Times New Roman',
-      size: 10,
-      bold: true,
-      color: { argb: 'FF4338CA' },
-    };
+
+    if (col.kind === 'deduction') {
+      const sumDed = roundPeriods(workloads.reduce((sum, w) => sum + (w.examDeductions?.[col.roundKey] || 0), 0));
+      cell.value = sumDed > 0 ? -sumDed : 0;
+      cell.font = {
+        name: 'Times New Roman',
+        size: 10,
+        bold: true,
+        color: { argb: 'FFBE123C' },
+      };
+    } else {
+      const sumExam = roundPeriods(workloads.reduce((sum, w) => sum + (w.examProctoring?.[col.roundKey] || 0), 0));
+      cell.value = sumExam;
+      cell.font = {
+        name: 'Times New Roman',
+        size: 10,
+        bold: true,
+        color: { argb: col.roundKey === 'bdhsg' ? 'FF0F766E' : col.roundKey === 'tn' ? 'FFB45309' : 'FF4338CA' },
+      };
+    }
   });
 
   // Summary totals

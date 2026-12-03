@@ -15,7 +15,10 @@ import {
 } from '../utils/actualTeachingHoursHelper';
 import {
   ExamRoundKey,
+  ExamDeductionRoundKey,
+  DEDUCTION_FIELD_BY_ROUND,
   ExamProctoringPeriodsMap,
+  ExamProctoringPeriodsRecord,
   EXAM_ROUND_META,
   roundPeriods,
   formatPeriodNumber,
@@ -120,6 +123,86 @@ const MatrixProctoringCellInput: React.FC<MatrixProctoringCellInputProps> = ({
   );
 };
 
+interface MatrixDeductionCellInputProps {
+  value: number;
+  isManual: boolean;
+  onCommit: (nextValue: number | undefined) => void;
+  title?: string;
+}
+
+const MatrixDeductionCellInput: React.FC<MatrixDeductionCellInputProps> = ({
+  value,
+  isManual,
+  onCommit,
+  title,
+}) => {
+  const [focused, setFocused] = useState(false);
+  const [draft, setDraft] = useState<string>(value > 0 ? `-${formatPeriodNumber(value)}` : '');
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+    }
+  }, [value, isManual, focused]);
+
+  const handleCommit = () => {
+    setFocused(false);
+    const trimmed = draft.trim().replace(',', '.');
+    if (trimmed === '') {
+      if (isManual) onCommit(undefined);
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : '');
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+      return;
+    }
+    const magnitude = roundPeriods(Math.abs(parsed));
+    if (!isManual && magnitude === roundPeriods(value)) {
+      setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '');
+      return;
+    }
+    if (isManual && magnitude === roundPeriods(value)) {
+      setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '0');
+      return;
+    }
+    onCommit(magnitude);
+    setDraft(magnitude > 0 ? `-${formatPeriodNumber(magnitude)}` : '0');
+  };
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={draft}
+      placeholder="0"
+      title={title}
+      onFocus={(e) => {
+        setFocused(true);
+        setDraft(value > 0 ? formatPeriodNumber(value) : isManual ? '0' : '');
+        e.target.select();
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={handleCommit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value > 0 ? `-${formatPeriodNumber(value)}` : isManual ? '0' : '');
+          setFocused(false);
+          (e.currentTarget as HTMLInputElement).blur();
+        }
+      }}
+      className={`w-11 px-0.5 py-0.5 text-center text-[11px] rounded border focus:outline-hidden focus:ring-2 focus:ring-rose-500 ${
+        value > 0
+          ? 'font-black text-rose-800 bg-white border-rose-300'
+          : 'font-medium text-slate-400 bg-white/70 border-slate-200 hover:border-rose-300'
+      } ${isManual ? 'ring-1 ring-amber-400' : ''}`}
+    />
+  );
+};
+
 export interface ChangedTeacherInfo {
   deltaYear: number;
   deltaWeekly: number;
@@ -215,6 +298,39 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
         [round]: nextValue === 0 ? (hasOfficialDefault ? 0 : undefined) : roundPeriods(nextValue),
         updatedAt: Date.now(),
       },
+    };
+    if (onUpdateProctoringPeriods) {
+      onUpdateProctoringPeriods(nextMap);
+    } else {
+      setLocalProctoringPeriods(nextMap);
+      saveExamProctoringPeriodsToCloud(
+        config.academicYear || '2026 - 2027',
+        nextMap,
+        config.vicePrincipalName || 'Ban Giám hiệu'
+      );
+    }
+  };
+
+  const handleUpdateExamDeduction = (
+    teacherId: string,
+    round: ExamDeductionRoundKey,
+    nextValue: number | undefined
+  ) => {
+    if (!isAdmin) return;
+    const prevRec = activeProctoringPeriods[teacherId] || {};
+    const fieldKey = DEDUCTION_FIELD_BY_ROUND[round];
+    const nextRec: ExamProctoringPeriodsRecord = {
+      ...prevRec,
+      updatedAt: Date.now(),
+    };
+    if (nextValue === undefined) {
+      delete nextRec[fieldKey];
+    } else {
+      nextRec[fieldKey] = roundPeriods(Math.max(0, nextValue));
+    }
+    const nextMap: ExamProctoringPeriodsMap = {
+      ...activeProctoringPeriods,
+      [teacherId]: nextRec,
     };
     if (onUpdateProctoringPeriods) {
       onUpdateProctoringPeriods(nextMap);
@@ -331,12 +447,31 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
     setAdjustModalTeacher(null);
   };
 
-  // Visible exam proctoring, BDHSG & TN columns based on period range
+  // Visible exam proctoring, deduction, BDHSG & TN columns based on period range
   const visibleExamRounds: ExamRoundKey[] = useMemo(() => {
     if (isFullYearView) return ['gk1', 'ck1', 'gk2', 'ck2', 'bdhsg', 'tn'];
     if (activeSemester === 'HK1') return ['gk1', 'ck1'];
     return ['gk2', 'ck2', 'bdhsg', 'tn'];
   }, [isFullYearView, activeSemester]);
+
+  const visibleExamColumns = useMemo(() => {
+    const cols: Array<
+      | { kind: 'proctoring'; roundKey: ExamRoundKey; id: string }
+      | { kind: 'deduction'; roundKey: ExamDeductionRoundKey; id: string }
+    > = [];
+    visibleExamRounds.forEach((roundKey) => {
+      cols.push({ kind: 'proctoring', roundKey, id: `proc_${roundKey}` });
+      if (
+        roundKey === 'gk1' ||
+        roundKey === 'ck1' ||
+        roundKey === 'gk2' ||
+        roundKey === 'ck2'
+      ) {
+        cols.push({ kind: 'deduction', roundKey, id: `ded_${roundKey}` });
+      }
+    });
+    return cols;
+  }, [visibleExamRounds]);
 
   // Calculate actual workloads from timetable slots
   const allWorkloads = useMemo(() => {
@@ -524,6 +659,12 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
         0
       )
     );
+    const totalExamDeductionPeriods = roundPeriods(
+      list.reduce(
+        (sum, w) => sum + (isSem ? w.examDeductions?.inRange || 0 : 0),
+        0
+      )
+    );
     const totalConvertedPeriods = roundPeriods(
       list.reduce(
         (sum, w) => sum + (isSem ? w.semesterTotalPeriods : w.totalPeriods),
@@ -545,7 +686,9 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
           .reduce((sum, balance) => sum + balance, 0) +
           (manualAdjustments[workload.teacherId] || 0) +
           (workload.examProctoring?.gk1 || 0) +
-          (workload.examProctoring?.ck1 || 0)
+          (workload.examProctoring?.ck1 || 0) -
+          (workload.examDeductions?.gk1 || 0) -
+          (workload.examDeductions?.ck1 || 0)
       )
     );
     const yearBalances = yearList.map((workload) => workload.semesterBalance);
@@ -555,6 +698,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
       totalTeachingPeriods,
       totalReductionPeriods,
       totalExamProctoringPeriods,
+      totalExamDeductionPeriods,
       totalConvertedPeriods,
       surplusCount,
       exactCount,
@@ -1173,7 +1317,12 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
           </div>
           {stats.totalExamProctoringPeriods > 0 && (
             <div className="text-[10px] font-bold text-indigo-600 mt-0.5">
-              +{formatPeriodNumber(stats.totalExamProctoringPeriods)} tiết coi KT, BDHSG & TN
+              +{formatPeriodNumber(stats.totalExamProctoringPeriods)}t coi KT, BDHSG & TN
+            </div>
+          )}
+          {stats.totalExamDeductionPeriods > 0 && (
+            <div className="text-[10px] font-bold text-rose-600 mt-0.5">
+              -{formatPeriodNumber(stats.totalExamDeductionPeriods)}t trừ KT định kỳ
             </div>
           )}
         </div>
@@ -2009,7 +2158,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
             <table
               id="multi-week-teaching-hours-table"
               className="w-full border-collapse text-xs text-slate-800"
-              style={{ minWidth: isFullYearView ? '2080px' : '1220px' }}
+              style={{ minWidth: isFullYearView ? '2280px' : '1340px' }}
             >
               <thead>
                 <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-300">
@@ -2044,14 +2193,30 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                     </th>
                   ))}
 
-                  {/* Compact Exam Proctoring, BDHSG & TN Columns after Week 35 */}
-                  {visibleExamRounds.map((roundKey, rIdx) => {
-                    const meta = EXAM_ROUND_META.find((m) => m.key === roundKey)!;
+                  {/* Compact Exam Proctoring, Adjacent Periodic Deductions, BDHSG & TN Columns */}
+                  {visibleExamColumns.map((col, cIdx) => {
+                    const meta = EXAM_ROUND_META.find((m) => m.key === col.roundKey)!;
+                    if (col.kind === 'deduction') {
+                      return (
+                        <th
+                          key={col.id}
+                          className="border border-slate-300 px-0.5 py-1.5 text-center w-12 bg-rose-700 text-[10px] leading-tight font-extrabold text-white"
+                          title={`${meta.deductLabel}: Trừ tiết kiểm tra định kỳ theo lớp dạy (KHTN THCS tạm tính 0t). ${isAdmin ? 'Admin có thể nhập sửa tay; xóa trống để khôi phục tự động.' : ''}`}
+                        >
+                          <div className="leading-tight">
+                            Trừ
+                            <br />
+                            {meta.deductCompactTag}
+                          </div>
+                        </th>
+                      );
+                    }
+                    const roundKey = col.roundKey;
                     const isBdhsg = roundKey === 'bdhsg';
                     const isTn = roundKey === 'tn';
                     return (
                       <th
-                        key={roundKey}
+                        key={col.id}
                         className={`border border-slate-300 px-0.5 py-1.5 text-center ${
                           isBdhsg
                             ? 'w-14 bg-teal-700'
@@ -2059,7 +2224,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                             ? 'w-12 bg-amber-600'
                             : 'w-12 bg-indigo-700'
                         } text-[10px] leading-tight font-extrabold text-white ${
-                          rIdx === 0 ? 'border-l-2 border-l-indigo-950' : ''
+                          cIdx === 0 ? 'border-l-2 border-l-indigo-950' : ''
                         }`}
                         title={`${meta.fullLabel}${isAdmin ? ' (Quản trị viên có thể nhập/chỉnh sửa trực tiếp)' : ''}`}
                       >
@@ -2084,7 +2249,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                   <th className="border border-slate-300 px-2 py-2 text-center w-16 bg-indigo-50 font-bold text-indigo-900" title={`Tổng tiết giảm trừ kiêm nhiệm ${isFullYearView ? 'cả năm học' : 'cả học kỳ'}`}>
                     Tổng KN
                   </th>
-                  <th className="border border-slate-300 px-2 py-2 text-center w-20 bg-emerald-50 font-bold text-emerald-900" title={`Tổng tiết quy đổi ${isFullYearView ? 'cả năm học' : 'cả học kỳ'} (Dạy + KN + Coi KT)`}>
+                  <th className="border border-slate-300 px-2 py-2 text-center w-24 bg-emerald-50 font-bold text-emerald-900" title={`Tổng tiết quy đổi ${isFullYearView ? 'cả năm học' : 'cả học kỳ'} (Dạy + KN + Coi KT/BDHSG/TN - Trừ KT)`}>
                     Tổng QĐ
                   </th>
                   <th className="border border-slate-300 px-2 py-2 text-center w-16 bg-slate-50" title={`Định mức tiết ${isFullYearView ? 'cả năm học' : 'cả học kỳ'}`}>
@@ -2117,6 +2282,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                       : 'text-slate-600';
 
                   const examInRange = roundPeriods(w.examProctoring?.inRange || 0);
+                  const deductInRange = roundPeriods(w.examDeductions?.inRange || 0);
                   const changeInfo = changedTeachersMap?.get(w.teacherId);
                   const isChanged = !!changeInfo;
 
@@ -2249,17 +2415,57 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                         );
                       })}
 
-                      {/* Exam Proctoring, BDHSG & TN Cells after Week 35 */}
-                      {visibleExamRounds.map((roundKey, rIdx) => {
+                      {/* Exam Proctoring, Adjacent Periodic Deductions, BDHSG & TN Cells */}
+                      {visibleExamColumns.map((col, cIdx) => {
+                        const meta = EXAM_ROUND_META.find((m) => m.key === col.roundKey)!;
+                        if (col.kind === 'deduction') {
+                          const rk = col.roundKey;
+                          const dedVal = roundPeriods(w.examDeductions?.[rk] ?? 0);
+                          const isManualDed = Boolean(w.examDeductions?.isManual?.[rk]);
+                          const autoVal = roundPeriods(w.examDeductions?.auto?.[rk] ?? 0);
+                          const detailStr = w.examDeductions?.details?.[rk] || '';
+                          const tipText = `${meta.deductLabel} - ${w.teacherName}: ${dedVal > 0 ? `-${formatPeriodNumber(dedVal)}t` : '0t'}${detailStr ? ` (${detailStr})` : ''}${isManualDed ? ` [Sửa tay; tự động: -${formatPeriodNumber(autoVal)}t]` : ''}`;
+                          return (
+                            <td
+                              key={col.id}
+                              className={`border border-slate-300 px-0.5 py-1 text-center text-[11px] ${
+                                dedVal > 0 ? 'bg-rose-50/70' : 'bg-rose-50/15'
+                              }`}
+                              title={tipText}
+                            >
+                              {isAdmin ? (
+                                <MatrixDeductionCellInput
+                                  value={dedVal}
+                                  isManual={isManualDed}
+                                  onCommit={(val) =>
+                                    handleUpdateExamDeduction(w.teacherId, rk, val)
+                                  }
+                                  title={tipText}
+                                />
+                              ) : (
+                                <span
+                                  className={
+                                    dedVal > 0
+                                      ? 'font-bold text-rose-700'
+                                      : 'text-slate-400'
+                                  }
+                                >
+                                  {dedVal > 0 ? `-${formatPeriodNumber(dedVal)}` : '—'}
+                                </span>
+                              )}
+                            </td>
+                          );
+                        }
+
+                        const roundKey = col.roundKey;
                         const examVal = roundPeriods(w.examProctoring?.[roundKey] ?? 0);
-                        const meta = EXAM_ROUND_META.find((m) => m.key === roundKey)!;
                         const isBdhsg = roundKey === 'bdhsg';
                         const isTn = roundKey === 'tn';
                         return (
                           <td
-                            key={roundKey}
+                            key={col.id}
                             className={`border border-slate-300 px-0.5 py-1 text-center text-[11px] ${
-                              rIdx === 0 ? 'border-l-2 border-l-indigo-300' : ''
+                              cIdx === 0 ? 'border-l-2 border-l-indigo-300' : ''
                             } ${
                               examVal > 0
                                 ? isBdhsg
@@ -2310,7 +2516,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5 text-center font-bold text-emerald-900 bg-emerald-50/40">
                         <div>{formatPeriodNumber(w.semesterTotalPeriods)}</div>
-                        {examInRange > 0 && (() => {
+                        {(examInRange > 0 || deductInRange > 0) && (() => {
                           const bdhsgInRange = visibleExamRounds.includes('bdhsg')
                             ? roundPeriods(w.examProctoring?.bdhsg || 0)
                             : 0;
@@ -2318,13 +2524,18 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                             ? roundPeriods(w.examProctoring?.tn || 0)
                             : 0;
                           const examOnlyInRange = roundPeriods(examInRange - bdhsgInRange - tnInRange);
-                          const parts: string[] = [];
-                          if (examOnlyInRange > 0) parts.push(`+${formatPeriodNumber(examOnlyInRange)}t coi KT`);
-                          if (bdhsgInRange > 0) parts.push(`+${formatPeriodNumber(bdhsgInRange)}t BDHSG`);
-                          if (tnInRange > 0) parts.push(`+${formatPeriodNumber(tnInRange)}t TN`);
+                          const posParts: string[] = [];
+                          if (examOnlyInRange > 0) posParts.push(`+${formatPeriodNumber(examOnlyInRange)}t coi KT`);
+                          if (bdhsgInRange > 0) posParts.push(`+${formatPeriodNumber(bdhsgInRange)}t BDHSG`);
+                          if (tnInRange > 0) posParts.push(`+${formatPeriodNumber(tnInRange)}t TN`);
                           return (
-                            <div className="text-[9px] font-bold text-indigo-700 leading-tight">
-                              ({parts.join(', ')})
+                            <div className="text-[9px] font-bold leading-tight">
+                              {posParts.length > 0 && (
+                                <span className="text-indigo-700 block">({posParts.join(', ')})</span>
+                              )}
+                              {deductInRange > 0 && (
+                                <span className="text-rose-700 block">(-{formatPeriodNumber(deductInRange)}t trừ KT)</span>
+                              )}
                             </div>
                           );
                         })()}
@@ -2430,8 +2641,25 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                     );
                   })}
 
-                  {/* Exam Proctoring, BDHSG & TN column sums */}
-                  {visibleExamRounds.map((roundKey, rIdx) => {
+                  {/* Exam Proctoring, Deduction, BDHSG & TN column sums */}
+                  {visibleExamColumns.map((col, cIdx) => {
+                    if (col.kind === 'deduction') {
+                      const totalDeductRound = roundPeriods(
+                        filteredWorkloads.reduce(
+                          (sum, w) => sum + (w.examDeductions?.[col.roundKey] ?? 0),
+                          0
+                        )
+                      );
+                      return (
+                        <td
+                          key={col.id}
+                          className="border border-slate-300 px-0.5 py-1.5 text-center text-[11px] font-black text-rose-800 bg-rose-100/70"
+                        >
+                          {totalDeductRound > 0 ? `-${formatPeriodNumber(totalDeductRound)}` : '0'}
+                        </td>
+                      );
+                    }
+                    const roundKey = col.roundKey;
                     const totalExamRound = roundPeriods(
                       filteredWorkloads.reduce(
                         (sum, w) => sum + (w.examProctoring?.[roundKey] ?? 0),
@@ -2442,7 +2670,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                     const isTn = roundKey === 'tn';
                     return (
                       <td
-                        key={roundKey}
+                        key={col.id}
                         className={`border border-slate-300 px-0.5 py-1.5 text-center text-[11px] font-black ${
                           isBdhsg
                             ? 'text-teal-900 bg-teal-100/70'
@@ -2450,7 +2678,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                             ? 'text-amber-900 bg-amber-100/70'
                             : 'text-indigo-900 bg-indigo-100/70'
                         } ${
-                          rIdx === 0 ? 'border-l-2 border-l-indigo-300' : ''
+                          cIdx === 0 ? 'border-l-2 border-l-indigo-300' : ''
                         }`}
                       >
                         {formatPeriodNumber(totalExamRound)}

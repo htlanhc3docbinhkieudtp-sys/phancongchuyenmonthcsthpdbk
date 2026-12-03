@@ -23,6 +23,7 @@ export interface TeacherOvertimePayrollRow {
   teachingPeriods: number;
   concurrentPeriods: number;
   proctoringPeriods: number;
+  examDeductionPeriods: number;
   manualAdjustment: number;
   totalConvertedPeriods: number;
   standardPeriods: number;
@@ -155,6 +156,7 @@ export function buildOvertimePayrollRows(
     const totalAmountVnd = payablePeriods > 0 && appliedUnitRate > 0 ? Math.round(payablePeriods * appliedUnitRate) : 0;
 
     const proctoringPeriods = roundPeriods(w.examProctoring?.inRange || 0);
+    const examDeductionPeriods = roundPeriods(w.examDeductions?.inRange || 0);
     const concurrentPeriods = roundPeriods(w.semesterReductionPeriods || 0);
     const manualAdj = roundPeriods(manualAdjustments[w.teacherId] || 0);
 
@@ -173,6 +175,7 @@ export function buildOvertimePayrollRows(
       teachingPeriods: roundPeriods(w.semesterTotalTeaching),
       concurrentPeriods,
       proctoringPeriods,
+      examDeductionPeriods,
       manualAdjustment: manualAdj,
       totalConvertedPeriods: roundPeriods(w.semesterTotalPeriods),
       standardPeriods: roundPeriods(w.semesterRequiredPeriods),
