@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Teacher } from '../types';
+import { loginAdminOnServer, loginTeacherOnServer } from '../utils/adminSessionHelper';
 
 export interface AdminLoginModalProps {
   isOpen?: boolean;
@@ -24,10 +25,6 @@ export interface AdminLoginModalProps {
   initialMode?: 'teacher' | 'admin';
 }
 
-export const DEFAULT_ADMIN_PASSWORD = '68686868@#';
-export const ALT_ADMIN_PASSWORD = 'admin@123';
-export const TEACHER_DEFAULT_PASSWORDS = ['gv123', 'giaovien', 'c3docbinhkieu', 'docbinhkieu', '123456'];
-
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen = true,
   onClose,
@@ -39,7 +36,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   initialMode = 'teacher',
 }) => {
   const [loginMode, setLoginMode] = useState<'teacher' | 'admin'>(initialMode);
-  
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   // Teacher login state
   const [teacherPassword, setTeacherPassword] = useState<string>('');
   const [showTeacherPassword, setShowTeacherPassword] = useState(false);
@@ -56,6 +54,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       setAdminPassword('');
       setTeacherPassword('');
       setErrorMsg('');
+      setIsSubmitting(false);
       setShowAdminPassword(false);
       setShowTeacherPassword(false);
       setLoginMode(initialMode);
@@ -69,43 +68,55 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Handle Admin Login submission
-  const handleAdminSubmit = (e: React.FormEvent) => {
+  // Handle Admin Login submission via server verification
+  const handleAdminSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setErrorMsg('');
     const cleanPass = adminPassword.trim();
-
-    if (
-      cleanPass === DEFAULT_ADMIN_PASSWORD ||
-      cleanPass === ALT_ADMIN_PASSWORD ||
-      cleanPass === 'admin'
-    ) {
-      if (onLoginAsAdmin) {
-        onLoginAsAdmin();
-      } else {
-        onLoginSuccess();
-      }
-      if (onClose) onClose();
+    if (!cleanPass) {
+      setErrorMsg('Vui lòng nhập mật khẩu quản trị!');
+      adminInputRef.current?.focus();
       return;
     }
 
-    setErrorMsg('Mật khẩu quản trị không chính xác. Vui lòng kiểm tra lại!');
-    adminInputRef.current?.select();
+    setIsSubmitting(true);
+    const result = await loginAdminOnServer(cleanPass);
+    setIsSubmitting(false);
+
+    if (result.ok === false) {
+      setErrorMsg(result.error);
+      adminInputRef.current?.select();
+      return;
+    }
+
+    if (onLoginAsAdmin) {
+      onLoginAsAdmin();
+    } else {
+      onLoginSuccess();
+    }
+    if (onClose) onClose();
   };
 
-  // Handle Teacher Login submission
-  const handleTeacherSubmit = (e: React.FormEvent) => {
+  // Handle Teacher Login submission via server verification
+  const handleTeacherSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg('');
 
-    const cleanPass = teacherPassword.trim().toLowerCase();
+    const cleanPass = teacherPassword.trim();
     if (!cleanPass) {
       setErrorMsg('Vui lòng nhập mật khẩu giáo viên!');
       teacherInputRef.current?.focus();
       return;
     }
 
-    if (!TEACHER_DEFAULT_PASSWORDS.includes(cleanPass) && cleanPass !== 'admin') {
-      setErrorMsg('Mật khẩu giáo viên không chính xác. Vui lòng thử lại!');
+    setIsSubmitting(true);
+    const result = await loginTeacherOnServer(cleanPass);
+    setIsSubmitting(false);
+
+    if (result.ok === false) {
+      setErrorMsg(result.error);
       teacherInputRef.current?.select();
       return;
     }
@@ -248,10 +259,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
             <button
               type="submit"
-              className="w-full py-3 px-5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 rounded-xl shadow-lg shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
+              disabled={isSubmitting}
+              className="w-full py-3 px-5 text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-500 hover:to-teal-600 disabled:opacity-60 rounded-xl shadow-lg shadow-emerald-600/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-              <span>Đăng Nhập Với Quyền Giáo Viên</span>
+              <span>{isSubmitting ? 'Đang xác thực...' : 'Đăng Nhập Với Quyền Giáo Viên'}</span>
             </button>
           </form>
         ) : (
@@ -308,10 +320,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
             <button
               type="submit"
-              className="w-full py-3 px-5 text-xs sm:text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 rounded-xl shadow-lg shadow-amber-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
+              disabled={isSubmitting}
+              className="w-full py-3 px-5 text-xs sm:text-sm font-bold text-slate-950 bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 disabled:opacity-60 rounded-xl shadow-lg shadow-amber-500/25 transition-all cursor-pointer flex items-center justify-center gap-2 active:scale-98"
             >
               <ShieldCheck className="w-4 h-4 text-slate-950" />
-              <span>Đăng Nhập Quản Trị Viên (Toàn Quyền)</span>
+              <span>{isSubmitting ? 'Đang xác thực...' : 'Đăng Nhập Quản Trị Viên (Toàn Quyền)'}</span>
             </button>
           </form>
         )}

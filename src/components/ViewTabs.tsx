@@ -11,6 +11,7 @@ import {
   FileQuestion,
   ShieldCheck,
   Sparkles,
+  Banknote,
 } from 'lucide-react';
 
 export type ActiveTabType =
@@ -23,7 +24,8 @@ export type ActiveTabType =
   | 'summary'
   | 'curriculum'
   | 'exam_evaluation'
-  | 'exam_proposer';
+  | 'exam_proposer'
+  | 'overtime_payroll';
 
 interface ViewTabsProps {
   activeTab: ActiveTabType;
@@ -107,6 +109,15 @@ export const ViewTabs: React.FC<ViewTabsProps> = ({
       isPublic: false,
       adminOnly: true,
       badge: '4 Đợt / Năm',
+    },
+    {
+      id: 'overtime_payroll',
+      label: 'Thừa Giờ & Chi Trả',
+      shortLabel: 'Thừa Giờ',
+      icon: Banknote,
+      isPublic: false,
+      adminOnly: true,
+      badge: 'Bảo mật',
     },
   ];
 
