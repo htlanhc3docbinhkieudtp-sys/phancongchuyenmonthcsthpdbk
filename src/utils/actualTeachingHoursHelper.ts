@@ -1418,8 +1418,8 @@ export function calculateTeacherSingleWeek(
       teacher.duties.forEach((d) => {
         // Loại bỏ nếu có nhầm lẫn loại HieuTruong / PhoHieuTruong trong duties
         if (d.type === 'HieuTruong' || d.type === 'PhoHieuTruong') return;
-        // Sở GD&ĐT không cho phép quy đổi tiết cho phổ cập nên loại bỏ hoàn toàn PhoCap
-        if (d.type === 'PhoCap') return;
+        // Thầy Cao Văn Tùng không quy đổi tiết cho phổ cập; chỉ tính Phổ cập theo phân công thực tế (1t/tuần cho Thầy Tiến & Thầy Phi Hải)
+        if (d.type === 'PhoCap' && (teacher.id === 'tch-khtn-5' || teacher.name === 'Cao Văn Tùng')) return;
         if ((teacher.id === 'tch-khtn-9' || teacher.name === 'Trần Thị Kiều') && d.type === 'ConNho') return;
         if ((teacher.id === 'tch-td-5' || teacher.name === 'Lê Minh Đạt') && (d.type === 'TongPhuTrachDoi' || d.name?.includes('Tổng phụ trách'))) return;
         // TPT Đội đã được add nhãn TPT Đội ở trên và định mức tính riêng (2t T1-12 / 6t T13+)
@@ -1466,7 +1466,7 @@ export function calculateTeacherSingleWeek(
         } else if (red === undefined || red === null) {
           if (dType === 'ToTruong') red = 3;
           else if (dType === 'ToPho') red = 1;
-          else if (dType === 'PhoCap') red = 0;
+          else if (dType === 'PhoCap') red = (teacher.id === 'tch-khtn-2' || teacher.name === 'Thái Văn Tiến' || teacher.id === 'tch-khtn-22' || teacher.name === 'Trần Phi Hải') ? 1 : 0;
           else if (dType === 'ThuKyHoiDong' || dType === 'ThuKyHDSP' || d.name?.includes('Thư ký')) red = 2;
           else if (dType === 'ConNho') red = 3;
           else if (dType === 'PhoBiThuDoan') red = 6;
@@ -1614,6 +1614,19 @@ export function calculateTeacherSingleWeek(
       }
     }
 
+    // 3b/ Thầy Thái Văn Tiến (tch-khtn-2) & Thầy Trần Phi Hải (tch-khtn-22): Kiêm nhiệm Phổ cập 1 tiết/tuần đủ 35 tuần
+    if (
+      teacher.id === 'tch-khtn-2' ||
+      teacher.name === 'Thái Văn Tiến' ||
+      teacher.id === 'tch-khtn-22' ||
+      teacher.name === 'Trần Phi Hải'
+    ) {
+      if (!dutyList.includes('Phổ cập')) {
+        dutyList.push('Phổ cập');
+        reductionPeriods += 1;
+      }
+    }
+
     // 4/ Thầy Nguyễn Trung Hiếu (tch-av-2): Nhận nhiệm vụ phụ trách CNTT được tính 3 tiết/tuần từ Tuần 10 đến hết năm học
     if (teacher.id === 'tch-av-2' || teacher.name === 'Nguyễn Trung Hiếu') {
       if (weekNumber >= 10) {
@@ -1709,15 +1722,15 @@ export function calculateTeacherSingleWeek(
   let weeklyBalance = totalPeriods - standardPeriods;
 
   // Trường hợp đặc biệt: Thầy Thái Văn Tiến học Trung cấp chính trị (TT 05: 19t T1-12; TT 99: 20t T13+)
-  // Trong các tuần đi học, Thầy Tiến được tính đủ tiết định mức tuần dù thực tế không đi dạy.
+  // Trong các tuần đi học, Thầy Tiến được tính đủ tiết định mức tuần dù thực tế không đi dạy, cộng thêm +1 tiết/tuần Phổ cập (đủ 35 tuần).
   const isTien = teacher.id === 'tch-khtn-2' || teacher.name === 'Thái Văn Tiến';
   if (isTien && !THAY_TIEN_AT_HOME_WEEKS.has(weekNumber)) {
-    const tienLabel = `Đi học TC Chính trị (tính đủ ${standardPeriods}t định mức theo ${isTT99 ? 'TT 99' : 'TT 05'})`;
-    if (!dutyList.includes(tienLabel)) {
-      dutyList.push(tienLabel);
-    }
-    totalPeriods = standardPeriods;
-    weeklyBalance = 0;
+    const tienLabel = `Đi học TC Chính trị (tính đủ ${standardPeriods}t ĐM theo ${isTT99 ? 'TT 99' : 'TT 05'} + 1t Phổ cập)`;
+    dutyList.length = 0;
+    dutyList.push('Phổ cập', tienLabel);
+    reductionPeriods = 1;
+    totalPeriods = standardPeriods + 1;
+    weeklyBalance = 1;
   }
 
   return {

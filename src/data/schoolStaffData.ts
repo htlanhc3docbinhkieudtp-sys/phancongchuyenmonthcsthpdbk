@@ -792,10 +792,17 @@ export const officialStaffList: Teacher[] = [
         name: 'Tổ phó chuyên môn',
         reductionPeriods: 1,
         notes: 'Tổ phó Tổ KHTN-CN (THCSTK)'
+      },
+      {
+        id: 'duty-k2-phocap',
+        type: 'PhoCap',
+        name: 'Phổ cập giáo dục',
+        reductionPeriods: 1,
+        notes: 'Kiêm nhiệm Phổ cập giáo dục (1 tiết/tuần đủ 35 tuần)'
       }
     ],
     baseStandardPeriods: 20,
-    notes: 'THCSTK - Tổ phó Tổ KHTN-CN (Khối 6-9) - GVCN 8A7',
+    notes: 'THCSTK - Tổ phó Tổ KHTN-CN (Khối 6-9) - GVCN 8A7 • Phổ cập (+1t/tuần)',
   },
   {
     id: 'tch-khtn-3',
@@ -1084,8 +1091,17 @@ export const officialStaffList: Teacher[] = [
     departmentId: 'dept-khtn',
     primarySubjectId: 'sub-cn',
     role: 'GVBM',
+    duties: [
+      {
+        id: 'duty-k22-phocap',
+        type: 'PhoCap',
+        name: 'Phổ cập giáo dục',
+        reductionPeriods: 1,
+        notes: 'Kiêm nhiệm Phổ cập giáo dục (1 tiết/tuần đủ 35 tuần)'
+      }
+    ],
     baseStandardPeriods: 20,
-    notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 8A2',
+    notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 8A2 • Phổ cập (+1t/tuần)',
   },
   {
     id: 'tch-khtn-23',

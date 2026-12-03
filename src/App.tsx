@@ -448,6 +448,57 @@ export default function App() {
             duties: []
           };
         }
+        if (t.id === 'tch-khtn-2' || t.name === 'Thái Văn Tiến') {
+          const otherDuties = (updated.duties || []).filter(d => d.type !== 'PhoCap' && d.type !== 'ToPho');
+          return {
+            ...updated,
+            name: 'Thái Văn Tiến',
+            code: 'Tiến.TV (TP-8A7)',
+            role: 'ToPho',
+            campus: 'THCSTK',
+            baseStandardPeriods: 20,
+            duties: [
+              {
+                id: 'duty-k2-topho',
+                type: 'ToPho',
+                name: 'Tổ phó chuyên môn',
+                reductionPeriods: 1,
+                notes: 'Tổ phó Tổ KHTN-CN (THCSTK)'
+              },
+              {
+                id: 'duty-k2-phocap',
+                type: 'PhoCap',
+                name: 'Phổ cập giáo dục',
+                reductionPeriods: 1,
+                notes: 'Kiêm nhiệm Phổ cập giáo dục (1 tiết/tuần đủ 35 tuần)'
+              },
+              ...otherDuties
+            ],
+            notes: 'THCSTK - Tổ phó Tổ KHTN-CN (Khối 6-9) - GVCN 8A7 • Phổ cập (+1t/tuần)'
+          };
+        }
+        if (t.id === 'tch-khtn-22' || t.name === 'Trần Phi Hải') {
+          const otherDuties = (updated.duties || []).filter(d => d.type !== 'PhoCap');
+          return {
+            ...updated,
+            name: 'Trần Phi Hải',
+            code: 'Hải.TP (8A2)',
+            role: 'GVBM',
+            campus: 'THCSDBK',
+            baseStandardPeriods: 20,
+            duties: [
+              {
+                id: 'duty-k22-phocap',
+                type: 'PhoCap',
+                name: 'Phổ cập giáo dục',
+                reductionPeriods: 1,
+                notes: 'Kiêm nhiệm Phổ cập giáo dục (1 tiết/tuần đủ 35 tuần)'
+              },
+              ...otherDuties
+            ],
+            notes: 'THCSDBK - Công nghệ (Khối 6-9) - GVCN 8A2 • Phổ cập (+1t/tuần)'
+          };
+        }
         return updated;
       });
   };

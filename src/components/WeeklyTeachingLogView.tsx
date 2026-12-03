@@ -1320,7 +1320,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                   <br />
                   - <em>15 tuần Ở NHÀ</em> (HK1: Tuần 3, 4, 7, 8, 11, 12, 15, 16; HK2: Tuần 20, 22, 26, 27, 30, 31, 34): Thầy Tiến dạy đủ 4 lớp Sinh 8 (8A7–8A10) và 4 lớp HĐTNHN (8A7–8A10, 8 tiết/tuần).
                   <br />
-                  - <em>20 tuần ĐI HỌC</em> (HK1: Tuần 1, 2, 5, 6, 9, 10, 13, 14, 17, 18; HK2: Tuần 19, 21, 23, 24, 25, 28, 29, 32, 33, 35): Cô <strong>Đinh Thị Giàu</strong> dạy thay 4 lớp Sinh 8; Thầy <strong>Phan Văn Tặt</strong> dạy thay 4 lớp HĐTNHN (8 tiết/tuần); Thầy <strong>Thái Văn Tiến</strong> được tính đủ tiết định mức tuần (19t T1–12 theo TT 05; 20t T13+ theo TT 99).
+                  - <em>20 tuần ĐI HỌC</em> (HK1: Tuần 1, 2, 5, 6, 9, 10, 13, 14, 17, 18; HK2: Tuần 19, 21, 23, 24, 25, 28, 29, 32, 33, 35): Cô <strong>Đinh Thị Giàu</strong> dạy thay 4 lớp Sinh 8; Thầy <strong>Phan Văn Tặt</strong> dạy thay 4 lớp HĐTNHN (8 tiết/tuần); Thầy <strong>Thái Văn Tiến</strong> được tính đủ tiết định mức tuần (19t T1–12 theo TT 05; 20t T13+ theo TT 99) cộng <strong>+1 tiết/tuần Phổ cập</strong> (đủ 35 tuần).
                 </p>
                 <p>
                   • <strong>Phân công môn GDTC (Thể dục) tại điểm Đốc Binh Kiều (tính từ Tuần 3 đến hết năm học)</strong>:
