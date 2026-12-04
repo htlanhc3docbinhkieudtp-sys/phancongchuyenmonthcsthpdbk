@@ -14,7 +14,7 @@ export const DEDUCTION_FIELD_BY_ROUND: Record<ExamDeductionRoundKey, ExamDeducti
   ck2: 'deductCk2',
 };
 
-export const OFFICIAL_PROCTORING_CORRECTIONS_VERSION = 2;
+export const OFFICIAL_PROCTORING_CORRECTIONS_VERSION = 3;
 
 export interface ExamProctoringPeriodsRecord {
   gk1?: number; // Coi kiểm tra giữa kỳ 1
@@ -61,19 +61,18 @@ export function formatPeriodNumber(value: number): string {
 }
 
 /**
- * Dữ liệu chính thức Coi kiểm tra giữa kỳ 1 (71 giáo viên, tổng 719.95 tiết):
- * - Điểm THCS & BGH: 43 giáo viên từ "KÊ TIẾT COI KIỂM TRA GK1.xlsx" (432.65 tiết)
+ * Dữ liệu chính thức Coi kiểm tra giữa kỳ 1 (67 giáo viên có tiết coi > 0, tổng 638.95 tiết):
+ * - Điểm THCS Đốc Binh Kiều: 24 giáo viên từ "KÊ TIẾT COI KIỂM TRA GK1.xlsx" (216.65 tiết)
+ * - Điểm THCS Tân Kiều: 15/27 giáo viên có tiết coi = 9t/người (135 tiết; 12 GV còn lại = 0t)
+ *   theo file chuẩn "PC COI KTRA GIỮA KỲ I các môn tập trung ĐIỂM TÂN KIỀU.xls"
  * - Điểm chính (THPT): 28 giáo viên từ "THỐNG KÊ TIẾT COI KIỂM TRA GIỮA HỌC KÌ I ĐIỂM CHÍNH" (287.3 tiết)
  */
 export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
-  // --- Điểm THCS & BGH (43 GV = 432.65 tiết) ---
-  'tch-bgh-4': 1,     // Nguyễn Thanh Tòng (Ban Giám Hiệu)
-  'tch-t-2': 9,       // Trần Quốc Huy (Tổ Toán)
+  // --- Điểm THCS Đốc Binh Kiều (24 GV = 216.65 tiết) ---
   'tch-t-9': 9,       // Nguyễn Thái Hùng (Tổ Toán)
   'tch-t-10': 9,      // Nguyễn Văn Ngoan (Tổ Toán)
   'tch-t-11': 9,      // Nguyễn Quốc Nguyễn (Tổ Toán)
   'tch-t-12': 9,      // Nguyễn Văn Tài (Tổ Toán)
-  'tch-t-13': 9,      // Nguyễn Thành Tín (Tổ Toán)
   'tch-v-2': 9,       // Trương Văn Nghĩa (Tổ Ngữ Văn)
   'tch-v-8': 9,       // Phạm Thanh Lâm (Tổ Ngữ Văn)
   'tch-v-9': 9,       // Nguyễn Thị Kim Xoa (Tổ Ngữ Văn)
@@ -81,35 +80,36 @@ export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
   'tch-ls-9': 8.66,   // Lê Thị Kim The (Tổ Lịch sử - Địa lý - GDCD)
   'tch-ls-10': 9,     // Nguyễn Quốc Tấn (Tổ Lịch sử - Địa lý - GDCD)
   'tch-ls-13': 9.33,  // Nguyễn Thị Xe (Tổ Lịch sử - Địa lý - GDCD)
-  'tch-ls-15': 9,     // Nguyễn Thị Kim Sang (Tổ Lịch sử - Địa lý - GDCD)
-  'tch-ls-16': 9,     // Nguyễn Mỹ Ngân (Tổ Lịch sử - Địa lý - GDCD)
-  'tch-ls-14': 9,     // Châu Thị Kim Hà (Tổ Lịch sử - Địa lý - GDCD)
-  'tch-khtn-2': 4,    // Thái Văn Tiến (Tổ KHTN)
   'tch-khtn-10': 9.33,// Trần Thị Hậu (Tổ KHTN)
   'tch-khtn-11': 9,   // Lê Thái Phương (Tổ KHTN)
   'tch-khtn-13': 9.33,// Nguyễn Thị Thắm (Tổ KHTN)
-  'tch-khtn-14': 9,   // Nguyễn Thị Bích Phượng (Tổ KHTN)
   'tch-khtn-16': 9,   // Nguyễn Thị Cẩm Nhung (Tổ KHTN)
   'tch-khtn-17': 9,   // Nguyễn Kim Ngân (Tổ KHTN)
   'tch-khtn-18': 9,   // Hồ Thị Ngọc Tài (Tổ KHTN)
-  'tch-khtn-19': 10,  // Trần Kim Phương (Tổ KHTN)
-  'tch-khtn-20': 10,  // Đinh Thị Giàu (Tổ KHTN)
-  'tch-khtn-21': 10,  // Nguyễn Thị Lụa (Tổ KHTN)
   'tch-khtn-22': 9,   // Trần Phi Hải (Tổ KHTN)
-  'tch-khtn-25': 11,  // Nguyễn Thị Ngọc Diễm (Tổ KHTN)
-  'tch-khtn-26': 11,  // Phan Văn Tặt (Tổ KHTN)
-  'tch-av-1': 9,      // Lê Thị Ngọc Tuyền (Tổ Tiếng Anh - Tin học)
   'tch-av-3': 9,      // Nguyễn Thị Mai Khanh (Tổ Tiếng Anh - Tin học)
   'tch-av-10': 9,     // Trần Thanh Hậu (Tổ Tiếng Anh - Tin học)
-  'tch-av-16': 24,    // Lê Phước Hậu (Tổ Tiếng Anh - Tin học)
   'tch-td-1': 9,      // Lê Văn Nguyên (Tổ GDTC - QPAN - Nghệ thuật)
-  'tch-td-3': 8,      // Lê Thị Ngọc Điệp (Tổ GDTC - QPAN - Nghệ thuật)
   'tch-td-6': 9,      // Lê Ngọc Ẩn (Tổ GDTC - QPAN - Nghệ thuật)
   'tch-td-7': 9,      // Huỳnh Thanh Dân (Tổ GDTC - QPAN - Nghệ thuật)
   'tch-td-8': 9,      // Nguyễn Thanh Hùng (Tổ GDTC - QPAN - Nghệ thuật)
-  'tch-td-10': 24,    // Trần Thị Mỹ Quốc (Tổ GDTC - QPAN - Nghệ thuật)
-  'tch-td-11': 16,    // Lê Văn Chính (Tổ GDTC - QPAN - Nghệ thuật)
-  'tch-td-12': 24,    // Nguyễn Anh Văn (Tổ GDTC - QPAN - Nghệ thuật)
+
+  // --- Điểm THCS Tân Kiều (15 GV có coi KT = 135 tiết; 12 GV còn lại = 0t) ---
+  'tch-ls-14': 9,     // Châu Thị Kim Hà (405p = 9t)
+  'tch-t-2': 9,       // Trần Quốc Huy (405p = 9t)
+  'tch-khtn-21': 9,   // Nguyễn Thị Lụa (405p = 9t)
+  'tch-khtn-19': 9,   // Trần Kim Phương (405p = 9t)
+  'tch-ls-15': 9,     // Nguyễn Thị Kim Sang (405p = 9t)
+  'tch-t-13': 9,      // Nguyễn Thành Tín (405p = 9t)
+  'tch-khtn-15': 9,   // Võ Ngọc Đình Văn (405p = 9t)
+  'tch-td-11': 9,     // Lê Văn Chính (405p = 9t)
+  'tch-khtn-20': 9,   // Đinh Thị Giàu (405p = 9t)
+  'tch-av-16': 9,     // Lê Phước Hậu (405p = 9t)
+  'tch-khtn-14': 9,   // Nguyễn Thị Bích Phượng (405p = 9t)
+  'tch-ls-16': 9,     // Nguyễn Mỹ Ngân (405p = 9t)
+  'tch-td-10': 9,     // Trần Thị Mỹ Quốc (405p = 9t)
+  'tch-av-1': 9,      // Lê Thị Ngọc Tuyền (405p = 9t)
+  'tch-td-12': 9,     // Nguyễn Anh Văn (405p = 9t)
 
   // --- Điểm chính cấp THPT (28 GV = 287.3 tiết) ---
   'tch-av-5': 17.2,   // Ngô Bảo Quốc (Thầy Quốc)
@@ -140,6 +140,40 @@ export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
   'tch-ls-7': 9.8,    // Ngô Anh Tuấn (Thầy Tuấn)
   'tch-khtn-7': 4.2,  // Phan Thị Ngọc Thơ (Cô Thơ)
   'tch-av-2': 4.1,    // Nguyễn Trung Hiếu (Thầy Hiếu)
+};
+
+/**
+ * Toàn bộ 27 giáo viên Điểm THCS Tân Kiều theo file chuẩn
+ * "PC COI KTRA GIỮA KỲ I các môn tập trung ĐIỂM TÂN KIỀU.xls" (15 GV = 9t, 12 GV = 0t)
+ */
+export const OFFICIAL_TK_GK1_CORRECTIONS: Record<string, number> = {
+  'tch-ls-14': 9,
+  'tch-t-2': 9,
+  'tch-khtn-21': 9,
+  'tch-khtn-19': 9,
+  'tch-ls-15': 9,
+  'tch-t-13': 9,
+  'tch-khtn-15': 9,
+  'tch-td-11': 9,
+  'tch-khtn-20': 9,
+  'tch-av-16': 9,
+  'tch-khtn-14': 9,
+  'tch-ls-16': 9,
+  'tch-td-10': 9,
+  'tch-av-1': 9,
+  'tch-td-12': 9,
+  'tch-v-3': 0,
+  'tch-v-13': 0,
+  'tch-v-tk-vi': 0,
+  'tch-av-15': 0,
+  'tch-ls-3': 0,
+  'tch-t-15': 0,
+  'tch-t-14': 0,
+  'tch-td-3': 0,
+  'tch-khtn-26': 0,
+  'tch-khtn-25': 0,
+  'tch-khtn-2': 0,
+  'tch-bgh-4': 0,
 };
 
 /**
@@ -219,17 +253,25 @@ export function mergeWithOfficialGk1Defaults(
     const base = merged[teacherId] || {};
     let bdhsgVal = rec.bdhsg !== undefined ? roundPeriods(Number(rec.bdhsg) || 0) : base.bdhsg;
 
-    // Di chuyển dữ liệu cũ: sửa BDHSG Cô Lắm (tch-v-1) và Cô Ny (tch-v-5) từ 60t -> 30t
+    // Di chuyển dữ liệu cũ (v < 2): sửa BDHSG Cô Lắm (tch-v-1) và Cô Ny (tch-v-5) từ 60t -> 30t
     if (
-      sourceCorrectionsVersion < OFFICIAL_PROCTORING_CORRECTIONS_VERSION &&
+      sourceCorrectionsVersion < 2 &&
       (teacherId === 'tch-v-1' || teacherId === 'tch-v-5') &&
       bdhsgVal === 60
     ) {
       bdhsgVal = 30;
     }
 
+    let gk1Val = rec.gk1 !== undefined ? roundPeriods(Number(rec.gk1) || 0) : base.gk1;
+
+    // Di chuyển dữ liệu cũ (v < 3): áp dụng chuẩn file Excel Coi KTGK1 Điểm THCS Tân Kiều
+    if (sourceCorrectionsVersion < 3 && OFFICIAL_TK_GK1_CORRECTIONS[teacherId] !== undefined) {
+      const tkVal = OFFICIAL_TK_GK1_CORRECTIONS[teacherId];
+      gk1Val = tkVal > 0 ? tkVal : undefined;
+    }
+
     merged[teacherId] = {
-      gk1: rec.gk1 !== undefined ? roundPeriods(Number(rec.gk1) || 0) : base.gk1,
+      gk1: gk1Val,
       ck1: rec.ck1 !== undefined ? roundPeriods(Number(rec.ck1) || 0) : base.ck1,
       gk2: rec.gk2 !== undefined ? roundPeriods(Number(rec.gk2) || 0) : base.gk2,
       ck2: rec.ck2 !== undefined ? roundPeriods(Number(rec.ck2) || 0) : base.ck2,
@@ -246,6 +288,24 @@ export function mergeWithOfficialGk1Defaults(
       updatedAt: rec.updatedAt || base.updatedAt,
     };
   });
+
+  if (sourceCorrectionsVersion < 3) {
+    Object.entries(OFFICIAL_TK_GK1_CORRECTIONS).forEach(([tId, tkVal]) => {
+      const existing = merged[tId] ? { ...merged[tId] } : {};
+      if (tkVal > 0) {
+        existing.gk1 = tkVal;
+        merged[tId] = existing;
+      } else {
+        delete existing.gk1;
+        if (Object.keys(existing).length > 0) {
+          merged[tId] = existing;
+        } else {
+          delete merged[tId];
+        }
+      }
+    });
+  }
+
   return merged;
 }
 
@@ -334,6 +394,9 @@ export function subscribeExamProctoringPeriods(
         const ver = Number(data.correctionsVersion || 0) || 0;
         const merged = mergeWithOfficialGk1Defaults(raw, ver);
         onUpdate(merged, data.updatedAt, data.lastUpdatedBy);
+        if (ver < OFFICIAL_PROCTORING_CORRECTIONS_VERSION) {
+          saveExamProctoringPeriodsToCloud(academicYear, merged, data.lastUpdatedBy || 'Ban Giám hiệu');
+        }
       } else {
         onUpdate(loadExamProctoringPeriods(academicYear), undefined, undefined);
       }

@@ -273,7 +273,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
   };
 
   const handleResetOfficialGk1 = () => {
-    if (!window.confirm('Khôi phục cột Coi KTGK1 về đúng số liệu chính thức 71 giáo viên (432.65t THCS + 287.3t THPT = 719.95 tiết)? Các cột KTCK1, KTGK2, KTCK2, BDHSG và TN sẽ được giữ nguyên.')) {
+    if (!window.confirm('Khôi phục cột Coi KTGK1 về đúng số liệu chính thức 67 giáo viên (351.65t THCS + 287.3t THPT = 638.95 tiết)? Các cột KTCK1, KTGK2, KTCK2, BDHSG và TN sẽ được giữ nguyên.')) {
       return;
     }
     const nextMap: ExamProctoringPeriodsMap = { ...effectiveProctoring };
@@ -288,7 +288,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
       existing.updatedAt = Date.now();
       nextMap[t.id] = existing;
     });
-    commitProctoringUpdate(nextMap, 'Đã khôi phục số liệu Coi KTGK1 chuẩn (71 GV • 719.95 tiết)!');
+    commitProctoringUpdate(nextMap, 'Đã khôi phục số liệu Coi KTGK1 chuẩn (67 GV • 638.95 tiết)!');
   };
 
   const handleImportProctoringFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -593,7 +593,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                 type="button"
                 onClick={handleResetOfficialGk1}
                 className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors"
-                title="Khôi phục đúng 719.95 tiết GK1 chuẩn (THCS + THPT) từ các file đã gửi"
+                title="Khôi phục đúng 638.95 tiết GK1 chuẩn (THCS + THPT) từ các file đã gửi"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Nạp Lại GK1 Chuẩn
