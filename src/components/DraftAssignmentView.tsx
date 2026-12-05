@@ -1022,7 +1022,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [config.academicYear, weeklyTimetables, timetable]);
+  }, [config.academicYear, weeklyTimetables, timetable, isAdmin]);
 
   // Manual trigger to save current draft to Cloud Firestore
   const handleManualSaveToCloud = async () => {
