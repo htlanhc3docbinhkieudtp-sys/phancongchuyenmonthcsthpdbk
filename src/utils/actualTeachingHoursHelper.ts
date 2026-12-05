@@ -146,11 +146,46 @@ export interface TeacherActualWorkload {
   };
 }
 
-const WHOLE_SCHOOL_ASSEMBLY_PERIODS: Record<string, number> = {
+const WHOLE_SCHOOL_ASSEMBLY_PERIODS_PER_WEEK: Record<string, number> = {
   'tch-khtn-12': 1,
   'tch-khtn-18': 1,
   'tch-khtn-15': 2,
 };
+
+// Điểm chính (THPT): Tổng 35 tiết HĐTNHN (Chào cờ) cả năm, rải đều 1 tiết/tuần từ Tuần 1 đến Tuần 35:
+// - Thầy Lê Thanh Cường (HT): 10 tuần (1, 4, 7, 10, 13, 16, 19, 22, 25, 28) -> 10t
+// - Cô Nguyễn Kim Rạng: Tuần 34 -> 1t
+// - Thầy Phạm Nguyễn Văn Trường: Tuần 35 -> 1t
+// - Thầy Nguyễn Minh Trí (PHT): 23 tuần còn lại -> 23t
+const DIEM_CHINH_CUONG_ASSEMBLY_WEEKS = new Set<number>([1, 4, 7, 10, 13, 16, 19, 22, 25, 28]);
+
+export function getWholeSchoolAssemblyPeriodsForWeek(
+  teacherId: string,
+  weekNumber: number
+): number {
+  if (WHOLE_SCHOOL_ASSEMBLY_PERIODS_PER_WEEK[teacherId]) {
+    return WHOLE_SCHOOL_ASSEMBLY_PERIODS_PER_WEEK[teacherId];
+  }
+  if (weekNumber >= 1 && weekNumber <= 35) {
+    if (teacherId === 'tch-bgh-1') {
+      return DIEM_CHINH_CUONG_ASSEMBLY_WEEKS.has(weekNumber) ? 1 : 0;
+    }
+    if (teacherId === 'tch-td-2') {
+      return weekNumber === 34 ? 1 : 0;
+    }
+    if (teacherId === 'tch-ls-8') {
+      return weekNumber === 35 ? 1 : 0;
+    }
+    if (teacherId === 'tch-bgh-2') {
+      return !DIEM_CHINH_CUONG_ASSEMBLY_WEEKS.has(weekNumber) &&
+        weekNumber !== 34 &&
+        weekNumber !== 35
+        ? 1
+        : 0;
+    }
+  }
+  return 0;
+}
 
 const WEEKLY_TEACHING_ADDITIONS: Record<string, Record<number, number>> = {
   'tch-v-3': { 1: 1 },
@@ -1352,7 +1387,7 @@ export function calculateTeacherSingleWeek(
     groups.get(displayName)!.periods += count;
   }
 
-  const wholeSchoolAssemblyPeriods = WHOLE_SCHOOL_ASSEMBLY_PERIODS[teacher.id] || 0;
+  const wholeSchoolAssemblyPeriods = getWholeSchoolAssemblyPeriodsForWeek(teacher.id, weekNumber);
   if (wholeSchoolAssemblyPeriods > 0) {
     addGroup('HĐTNHN (Chào cờ)', 'Toàn trường', wholeSchoolAssemblyPeriods);
   }

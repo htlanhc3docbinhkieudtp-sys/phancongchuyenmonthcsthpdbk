@@ -87,6 +87,12 @@ import {
   roundPeriods,
   formatPeriodNumber,
 } from '../utils/examProctoringPeriodsHelper';
+import {
+  BALANCED_DRAFT_TRANSFER_RULES,
+  applyBalancedReassignmentRulesToDraftWeeks,
+  applyBalancedAiMapOverrides,
+  applyBalancedGddpMapOverrides,
+} from '../data/balancedDraftReassignmentPlan';
 
 interface DraftAssignmentViewProps {
   config: SchoolConfig;
@@ -103,8 +109,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v17_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v17_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v18_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v18_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -730,18 +736,32 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
+  // Helper to create the balanced 47-row Draft Plan (built on top of current live Số tiết thực dạy)
+  const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
+    const cleanDraft = createCleanDraftFromActual();
+    return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
+  };
+
+  const getBalancedDraftGddpMap = (): Record<string, string> =>
+    applyBalancedGddpMapOverrides(getLiveOfficialGddpMap());
+
+  const getBalancedDraftAiMap = (): Record<string, string> =>
+    applyBalancedAiMapOverrides(getLiveOfficialAiMap());
+
   // Live official proctoring periods (read-only baseline from tab Số tiết thực dạy)
   const liveProctoringBase = useMemo<ExamProctoringPeriodsMap>(
     () => proctoringPeriods ?? getDefaultExamProctoringPeriods(),
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v16 local cache or 100% live Số tiết thực dạy)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v18 cache or balanced 47-row plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v17',
+        'docbinhkieu_draft_sandbox_v17_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v16',
         'docbinhkieu_draft_sandbox_v16_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v15',
@@ -770,7 +790,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       });
 
       const compactCached = loadDraftLocalCache();
-      if (compactCached && compactCached.week10Slots && compactCached.week10Slots.length > 0) {
+      if (
+        compactCached &&
+        (compactCached.version || 0) >= DRAFT_CLOUD_VERSION &&
+        compactCached.week10Slots &&
+        compactCached.week10Slots.length > 0
+      ) {
         return reconstructDraftFromCloudPayload(
           compactCached,
           config.academicYear,
@@ -790,7 +815,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       /* ignore */
     }
 
-    return createCleanDraftFromActual();
+    return createBalancedReassignmentDraftPlan();
   });
 
   // Cloud Firestore Sync State (allows school leaders to work at school, turn off PC, continue at home)
@@ -822,26 +847,32 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   // Isolated Draft Exam Proctoring Map (holds official GK1/BDHSG/TN/Deductions + Draft CK1, GK2, CK2)
   const [draftProctoringPeriods, setDraftProctoringPeriods] = useState<ExamProctoringPeriodsMap>(() => {
     const cached = loadDraftLocalCache();
-    if (cached?.draftProctoringPeriods && Object.keys(cached.draftProctoringPeriods).length > 0) {
+    if (
+      cached &&
+      (cached.version || 0) >= DRAFT_CLOUD_VERSION &&
+      cached.draftProctoringPeriods &&
+      Object.keys(cached.draftProctoringPeriods).length > 0
+    ) {
       return cached.draftProctoringPeriods;
     }
     const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
-    const initialBaseWls = calculateAllActualWorkloads(
+    const balancedDraft = createBalancedReassignmentDraftPlan();
+    const preBalancedWls = calculateAllActualWorkloads(
       13,
       teachers,
       departments,
       classes,
       subjects,
       config,
-      weeklyTimetables,
-      timetable,
+      balancedDraft,
+      balancedDraft[13],
       35,
       {},
       1,
       35,
       baseSrc
     );
-    return buildProjected3RoundsProctoringMap(initialBaseWls, baseSrc);
+    return buildProjected3RoundsProctoringMap(preBalancedWls, baseSrc);
   });
 
   // Persist sandbox cleanly using compact delta encoding (localStorage + Cloud Firestore)
@@ -951,34 +982,34 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v16: persist the clean live snapshot + 3 projected rounds to Cloud & Local Cache
-            const freshDraft = createCleanDraftFromActual();
-            const liveGddp = getLiveOfficialGddpMap();
-            const liveAi = getLiveOfficialAiMap();
+            // First mount after upgrading to v18: persist balanced 47-row draft + 3 projected rounds to Cloud & Local Cache
+            const balancedDraft = createBalancedReassignmentDraftPlan();
+            const balancedGddp = getBalancedDraftGddpMap();
+            const balancedAi = getBalancedDraftAiMap();
             const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
-            const initialBaseWls = calculateAllActualWorkloads(
+            const preBalancedWls = calculateAllActualWorkloads(
               13,
               teachers,
               departments,
               classes,
               subjects,
               config,
-              weeklyTimetables,
-              timetable,
+              balancedDraft,
+              balancedDraft[13],
               35,
               {},
               1,
               35,
               baseSrc
             );
-            const projected = buildProjected3RoundsProctoringMap(initialBaseWls, baseSrc);
-            setGddpCustomClassTeacherMap(liveGddp);
-            setAiCustomClassTeacherMap(liveAi);
+            const projected = buildProjected3RoundsProctoringMap(preBalancedWls, baseSrc);
+            setGddpCustomClassTeacherMap(balancedGddp);
+            setAiCustomClassTeacherMap(balancedAi);
             persistDraft(
-              freshDraft,
-              liveGddp,
-              liveAi,
-              'Đồng bộ 100% từ Số Tiết Thực Dạy + dự kiến Coi KT 3 đợt (CK1, GK2, CK2)',
+              balancedDraft,
+              balancedGddp,
+              balancedAi,
+              'Áp dụng phương án Dự thảo cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ & 3 đợt Coi KT)',
               projected
             );
           }
@@ -1155,10 +1186,15 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   const [gddpScope, setGddpScope] = useState<'FROM_WEEK_11_2T' | 'FULL_YEAR' | 'FROM_WEEK_10'>('FROM_WEEK_11_2T');
   const [gddpCustomClassTeacherMap, setGddpCustomClassTeacherMap] = useState<Record<string, string>>(() => {
     const cached = loadDraftLocalCache();
-    if (cached?.gddpCustomClassTeacherMap && Object.keys(cached.gddpCustomClassTeacherMap).length > 0) {
+    if (
+      cached &&
+      (cached.version || 0) >= DRAFT_CLOUD_VERSION &&
+      cached.gddpCustomClassTeacherMap &&
+      Object.keys(cached.gddpCustomClassTeacherMap).length > 0
+    ) {
       return cached.gddpCustomClassTeacherMap;
     }
-    return getLiveOfficialGddpMap();
+    return getBalancedDraftGddpMap();
   });
 
   // Check if GDDP slots are currently active in the draft
@@ -1183,9 +1219,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Đồng Bộ 100% Dữ Liệu Từ Tab Số Tiết Thực Dạy & Bổ Sung Dự Kiến Coi KT 3 Đợt (CK1, GK2, CK2)',
+    title: 'Đã Cập Nhật Phương Án Điều Chỉnh Dự Thảo (47 Dòng + 35t HĐTNHN Chào Cờ & 3 Đợt Coi KT)',
     detail:
-      'Tab Số tiết thực dạy được bảo toàn nguyên vẹn. Toàn bộ 35 tuần thực dạy đã được đưa sang Dự thảo và tự động phân bổ dự kiến coi KT 3 đợt còn lại (THPT: 287,3t/đợt ≤ 19t/GV; THCS ĐBK: 216,65t/đợt ≤ 15t/GV; THCS Tân Kiều: 135t/đợt ≤ 15t/GV; ưu tiên GV âm tiết nhiều, không đụng GV thừa tiết) để xem thực tế +/- cả năm.',
+      'Đã bổ sung 35t HĐTNHN (Chào cờ) điểm chính (Cường +10t, Trí +23t, Rạng +1t, Trường +1t) cho cả Thực dạy & Dự thảo; áp dụng 47 dòng điều chuyển trong Dự thảo (giữ nguyên 11CB1 Sinh của Cô Huỳnh, không giao lớp 11/12 cho Thầy Phi, Thầy Tùng, Cô Nhung) và cân bằng lại 3 đợt Coi KT. Thầy có thể chỉnh sửa tay trực tiếp trên bản Dự thảo này.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1195,10 +1231,15 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   const [aiCampusFilterTab, setAiCampusFilterTab] = useState<'ALL' | 'THPT' | 'THCS_DBK' | 'THCS_TK'>('ALL');
   const [aiCustomClassTeacherMap, setAiCustomClassTeacherMap] = useState<Record<string, string>>(() => {
     const cached = loadDraftLocalCache();
-    if (cached?.aiCustomClassTeacherMap && Object.keys(cached.aiCustomClassTeacherMap).length > 0) {
+    if (
+      cached &&
+      (cached.version || 0) >= DRAFT_CLOUD_VERSION &&
+      cached.aiCustomClassTeacherMap &&
+      Object.keys(cached.aiCustomClassTeacherMap).length > 0
+    ) {
       return cached.aiCustomClassTeacherMap;
     }
-    return getLiveOfficialAiMap();
+    return getBalancedDraftAiMap();
   });
 
   // Check if AI slots are currently active in the draft (weeks 15-26)
@@ -1284,8 +1325,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
   // Campus-by-campus summary of projected CK1 / GK2 / CK2 proctoring inside Draft
   const projected3RoundsSummary = useMemo(
-    () => summarizeProjected3RoundsByCampus(baseActualWorkloads, draftProctoringPeriods),
-    [baseActualWorkloads, draftProctoringPeriods]
+    () => summarizeProjected3RoundsByCampus(draftActualWorkloads, draftProctoringPeriods),
+    [draftActualWorkloads, draftProctoringPeriods]
   );
 
   // Component-level workload lookup maps for real-time balances across all panels
@@ -1302,183 +1343,106 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   // CORE ENGINE: CALCULATE PRECISE DIFFERENCES (SLOT DIFFS & TEACHER DELTAS)
   // =========================================================================
   const { slotDifferences, teacherDeltas, totalSlotChangesCount, annualImpact } = useMemo(() => {
-    const currentDraftW13Slots =
-      draftWeeklyTimetables[13]?.slots ||
-      draftWeeklyTimetables[11]?.slots ||
-      draftWeeklyTimetables[10]?.slots ||
-      draftWeeklyTimetables[currentWeek]?.slots ||
-      [];
-
-    // Compare Week 13 draft against official Week 13 (or Week 10 baseline) for direct teacher swaps (e.g. LSDL Địa lí từ Tuần 13)
-    const officialW11Slots = getSlotsForWeek(11, weeklyTimetables, timetable, { teachers });
-    const officialW13Slots = getSlotsForWeek(13, weeklyTimetables, timetable, { teachers });
-    const baseSourceSlots = officialW13Slots.length > 0 ? officialW13Slots : baselineSlots;
-
-    const baselineMap = new Map<string, TimetableSlot>();
-    baseSourceSlots.forEach((slot) => {
-      const key = `${slot.classId || slot.className}_${slot.dayOfWeek}_${slot.session}_${slot.period}_${slot.subjectId || slot.subjectName}`;
-      baselineMap.set(key, slot);
-    });
-
     const diffs: SlotDifferenceItem[] = [];
     const gainedMap = new Map<string, string[]>();
     const lostMap = new Map<string, string[]>();
+    const recordedClassSubjectChange = new Set<string>();
 
-    currentDraftW13Slots.forEach((draftSlot) => {
-      if (draftSlot.subjectId === 'sub-gddp' || draftSlot.subjectId === 'sub-ai') return;
-      const key = `${draftSlot.classId || draftSlot.className}_${draftSlot.dayOfWeek}_${draftSlot.session}_${draftSlot.period}_${draftSlot.subjectId || draftSlot.subjectName}`;
-      const base = baselineMap.get(key);
+    // Scan Weeks 11..35 so transfers starting at Week 15, 16, 17, 20, 23, 25, 26, 28, 29, 30, 31, 33
+    // (as well as GDĐP from W11 and AI from W15) are all surfaced once at their earliest transition week.
+    for (let w = 11; w <= 35; w++) {
+      const draftWSlots = draftWeeklyTimetables[w]?.slots;
+      if (!draftWSlots || draftWSlots.length === 0) continue;
 
-      if (base && base.teacherName !== draftSlot.teacherName) {
-        const isDiaSwap =
-          draftSlot.subjectId === 'sub-dia' ||
-          draftSlot.subjectName?.toLowerCase().includes('địa');
-        const cReason = isDiaSwap
-          ? `Điều chuyển Địa lí từ Tuần 13 (${base.teacherName} ➔ ${draftSlot.teacherName})`
-          : CONSOLIDATION_19_CLASSES_MAP[draftSlot.className || '']?.roleReason;
-        diffs.push({
-          slotId: draftSlot.id,
-          className: draftSlot.className || '',
-          dayOfWeek: draftSlot.dayOfWeek,
-          period: draftSlot.period,
-          session: draftSlot.session,
-          subjectName: draftSlot.subjectName || '',
-          oldTeacherName: base.teacherName || '',
-          oldTeacherCode: base.teacherCode || '',
-          newTeacherName: draftSlot.teacherName || '',
-          newTeacherCode: draftSlot.teacherCode || '',
-          reason: cReason,
-        });
+      const officialWSlots = getSlotsForWeek(w, weeklyTimetables, timetable, { teachers });
+      const officialMap = new Map<string, TimetableSlot>();
+      officialWSlots.forEach((slot) => {
+        const key = `${slot.classId || slot.className}_${slot.dayOfWeek}_${slot.session}_${slot.period}_${slot.subjectId || slot.subjectName}`;
+        officialMap.set(key, slot);
+      });
 
-        const label = `${draftSlot.className} (${draftSlot.subjectName})`;
-        if (draftSlot.teacherName) {
-          if (!gainedMap.has(draftSlot.teacherName)) gainedMap.set(draftSlot.teacherName, []);
-          if (!gainedMap.get(draftSlot.teacherName)!.includes(label)) {
-            gainedMap.get(draftSlot.teacherName)!.push(label);
+      draftWSlots.forEach((draftSlot) => {
+        const key = `${draftSlot.classId || draftSlot.className}_${draftSlot.dayOfWeek}_${draftSlot.session}_${draftSlot.period}_${draftSlot.subjectId || draftSlot.subjectName}`;
+        const base = officialMap.get(key);
+        const clsName = draftSlot.className || '';
+        const subName = draftSlot.subjectName || '';
+
+        if (!base && (draftSlot.subjectId === 'sub-ai' || draftSlot.subjectId === 'sub-gddp')) {
+          const dedupKey = `${clsName}_${subName}_NEW_${draftSlot.teacherId}`;
+          if (recordedClassSubjectChange.has(dedupKey)) return;
+          recordedClassSubjectChange.add(dedupKey);
+          diffs.push({
+            slotId: `${draftSlot.id}_w${w}`,
+            className: clsName,
+            dayOfWeek: draftSlot.dayOfWeek,
+            period: draftSlot.period,
+            session: draftSlot.session,
+            subjectName: subName,
+            oldTeacherName: `— (Từ Tuần ${w})`,
+            oldTeacherCode: '—',
+            newTeacherName: draftSlot.teacherName || '',
+            newTeacherCode: draftSlot.teacherCode || '',
+            reason:
+              draftSlot.subjectId === 'sub-ai'
+                ? 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 15 đến Tuần 26)'
+                : 'Môn GDĐP - 35 tiết/năm (2t/tuần T11-T27, 1t T28)',
+          });
+          return;
+        }
+
+        if (base && base.teacherId !== draftSlot.teacherId) {
+          const dedupKey = `${clsName}_${subName}_${base.teacherId}_${draftSlot.teacherId}`;
+          if (recordedClassSubjectChange.has(dedupKey)) return;
+          recordedClassSubjectChange.add(dedupKey);
+
+          const matchedRule = BALANCED_DRAFT_TRANSFER_RULES.find(
+            (r) =>
+              r.className === clsName &&
+              r.fromTeacherId === base.teacherId &&
+              r.toTeacherId === draftSlot.teacherId &&
+              w >= r.startWeek
+          );
+          const isDiaSwap =
+            draftSlot.subjectId === 'sub-dia' ||
+            subName.toLowerCase().includes('địa lí') ||
+            subName.toLowerCase().includes('địa lý');
+          const cReason = matchedRule
+            ? `Tuần ${w}: ${matchedRule.reason}`
+            : isDiaSwap
+            ? `Điều chuyển Địa lí từ Tuần ${w} (${base.teacherName} ➔ ${draftSlot.teacherName})`
+            : CONSOLIDATION_19_CLASSES_MAP[clsName]?.roleReason ||
+              `Từ Tuần ${w}: Đổi GV (${base.teacherName} ➔ ${draftSlot.teacherName})`;
+
+          diffs.push({
+            slotId: `${draftSlot.id}_w${w}_${draftSlot.teacherId}`,
+            className: clsName,
+            dayOfWeek: draftSlot.dayOfWeek,
+            period: draftSlot.period,
+            session: draftSlot.session,
+            subjectName: subName,
+            oldTeacherName: base.teacherName || '',
+            oldTeacherCode: base.teacherCode || '',
+            newTeacherName: draftSlot.teacherName || '',
+            newTeacherCode: draftSlot.teacherCode || '',
+            reason: cReason,
+          });
+
+          const label = `${clsName} (${subName}, T${w})`;
+          if (draftSlot.teacherName) {
+            if (!gainedMap.has(draftSlot.teacherName)) gainedMap.set(draftSlot.teacherName, []);
+            if (!gainedMap.get(draftSlot.teacherName)!.includes(label)) {
+              gainedMap.get(draftSlot.teacherName)!.push(label);
+            }
+          }
+          if (base.teacherName) {
+            if (!lostMap.has(base.teacherName)) lostMap.set(base.teacherName, []);
+            if (!lostMap.get(base.teacherName)!.includes(label)) {
+              lostMap.get(base.teacherName)!.push(label);
+            }
           }
         }
-        if (base.teacherName) {
-          if (!lostMap.has(base.teacherName)) lostMap.set(base.teacherName, []);
-          if (!lostMap.get(base.teacherName)!.includes(label)) {
-            lostMap.get(base.teacherName)!.push(label);
-          }
-        }
-      }
-    });
-
-    // Compare Draft AI slots (Tuần 15..26: 1t/tuần = 12t/năm) against Official Week 15 slots
-    const officialW15Slots = getSlotsForWeek(15, weeklyTimetables, timetable, { teachers });
-    const baseAiByClass = new Map<string, TimetableSlot>();
-    officialW15Slots.forEach((slot) => {
-      if (slot.subjectId === 'sub-ai' || slot.subjectName?.toLowerCase().includes('trí tuệ')) {
-        if (slot.className) baseAiByClass.set(slot.className, slot);
-      }
-    });
-
-    const aiSampleSlots =
-      draftWeeklyTimetables[15]?.slots || draftWeeklyTimetables[19]?.slots || [];
-    const seenAiClass = new Set<string>();
-    aiSampleSlots.forEach((draftSlot) => {
-      const isAi =
-        draftSlot.subjectId === 'sub-ai' ||
-        draftSlot.subjectName?.toLowerCase().includes('trí tuệ');
-      const clsName = draftSlot.className || '';
-      if (isAi && clsName && !seenAiClass.has(clsName)) {
-        seenAiClass.add(clsName);
-        const baseAi = baseAiByClass.get(clsName);
-        if (baseAi && baseAi.teacherId === draftSlot.teacherId) return;
-
-        diffs.push({
-          slotId: draftSlot.id,
-          className: clsName,
-          dayOfWeek: draftSlot.dayOfWeek,
-          period: draftSlot.period,
-          session: draftSlot.session,
-          subjectName: 'Trí tuệ nhân tạo (AI)',
-          oldTeacherName: baseAi?.teacherName || '— (Từ Tuần 15)',
-          oldTeacherCode: baseAi?.teacherCode || '—',
-          newTeacherName: draftSlot.teacherName || '',
-          newTeacherCode: draftSlot.teacherCode || '',
-          reason: baseAi
-            ? `Điều chỉnh GV môn AI (${baseAi.teacherName} ➔ ${draftSlot.teacherName})`
-            : 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 15 đến Tuần 26)',
-        });
-
-        const label = `${clsName} (AI - 12t)`;
-        if (draftSlot.teacherName) {
-          if (!gainedMap.has(draftSlot.teacherName)) gainedMap.set(draftSlot.teacherName, []);
-          if (!gainedMap.get(draftSlot.teacherName)!.includes(label)) {
-            gainedMap.get(draftSlot.teacherName)!.push(label);
-          }
-        }
-        if (baseAi?.teacherName) {
-          if (!lostMap.has(baseAi.teacherName)) lostMap.set(baseAi.teacherName, []);
-          if (!lostMap.get(baseAi.teacherName)!.includes(label)) {
-            lostMap.get(baseAi.teacherName)!.push(label);
-          }
-        }
-      }
-    });
-
-    // Compare Draft GDĐP slots (Tuần 11..27: 2t/tuần, Tuần 28: 1t = 35t) against Official Week 11 slots
-    const baseGddpByClass = new Map<string, TimetableSlot>();
-    officialW11Slots.forEach((slot) => {
-      if (
-        slot.subjectId === 'sub-gddp' ||
-        slot.subjectName?.toLowerCase().includes('địa phương') ||
-        slot.subjectName?.toLowerCase().includes('gdđp')
-      ) {
-        if (slot.className) baseGddpByClass.set(slot.className, slot);
-      }
-    });
-
-    const sampleGddpSlots =
-      draftWeeklyTimetables[11]?.slots ||
-      draftWeeklyTimetables[10]?.slots ||
-      draftWeeklyTimetables[1]?.slots ||
-      [];
-    const seenGddpClass = new Set<string>();
-    sampleGddpSlots.forEach((draftSlot) => {
-      const isGddp =
-        draftSlot.subjectId === 'sub-gddp' ||
-        draftSlot.subjectName?.toLowerCase().includes('địa phương');
-      const clsName = draftSlot.className || '';
-      if (isGddp && clsName && !seenGddpClass.has(clsName)) {
-        seenGddpClass.add(clsName);
-        const baseGddp = baseGddpByClass.get(clsName);
-        if (baseGddp && baseGddp.teacherId === draftSlot.teacherId) return;
-
-        diffs.push({
-          slotId: draftSlot.id,
-          className: clsName,
-          dayOfWeek: draftSlot.dayOfWeek,
-          period: draftSlot.period,
-          session: draftSlot.session,
-          subjectName: 'Giáo dục địa phương (GDĐP)',
-          oldTeacherName: baseGddp?.teacherName || '— (Từ Tuần 11)',
-          oldTeacherCode: baseGddp?.teacherCode || '—',
-          newTeacherName: draftSlot.teacherName || '',
-          newTeacherCode: draftSlot.teacherCode || '',
-          reason: baseGddp
-            ? `Điều chỉnh GV môn GDĐP (${baseGddp.teacherName} ➔ ${draftSlot.teacherName})`
-            : 'Môn GDĐP - 35 tiết/năm (2t/tuần T11-T27, 1t T28)',
-        });
-
-        const label = `${clsName} (GDĐP - 35t)`;
-        if (draftSlot.teacherName) {
-          if (!gainedMap.has(draftSlot.teacherName)) gainedMap.set(draftSlot.teacherName, []);
-          if (!gainedMap.get(draftSlot.teacherName)!.includes(label)) {
-            gainedMap.get(draftSlot.teacherName)!.push(label);
-          }
-        }
-        if (baseGddp?.teacherName) {
-          if (!lostMap.has(baseGddp.teacherName)) lostMap.set(baseGddp.teacherName, []);
-          if (!lostMap.get(baseGddp.teacherName)!.includes(label)) {
-            lostMap.get(baseGddp.teacherName)!.push(label);
-          }
-        }
-      }
-    });
+      });
+    }
 
     // Build teacher delta list from official calculations (using top-level baseWorkloadMap and draftWorkloadMap)
     const deltas: TeacherWorkloadDelta[] = [];
@@ -1914,6 +1878,48 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   };
 
   const handleResetToOfficialWeek8 = handleSyncFromActualWith3Rounds;
+
+  // 2c. ACTION: Restore the 47-row balanced plan + 3 rounds of proctoring
+  const handleResetToBalancedPlan = () => {
+    const balancedDraft = createBalancedReassignmentDraftPlan();
+    const balancedGddp = getBalancedDraftGddpMap();
+    const balancedAi = getBalancedDraftAiMap();
+    const preBalancedWls = calculateAllActualWorkloads(
+      13,
+      teachers,
+      departments,
+      classes,
+      subjects,
+      config,
+      balancedDraft,
+      balancedDraft[13],
+      35,
+      {},
+      1,
+      35,
+      liveProctoringBase
+    );
+    const projected = buildProjected3RoundsProctoringMap(preBalancedWls, liveProctoringBase);
+    setGddpCustomClassTeacherMap(balancedGddp);
+    setAiCustomClassTeacherMap(balancedAi);
+    setDraftProctoringPeriods(projected);
+    persistDraft(
+      balancedDraft,
+      balancedGddp,
+      balancedAi,
+      'Khôi phục phương án Dự thảo cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ & 3 đợt Coi KT)',
+      projected
+    );
+    setActionBannerMessage({
+      type: 'success',
+      title: 'Đã Khôi Phục Đúng Phương Án Dự Thảo Cân Đối 47 Dòng & 3 Đợt Coi KT!',
+      detail:
+        'Toàn bộ 47 dòng điều chuyển (gồm phương án mới của Thầy Trí, không giao 11/12 cho Thầy Phi/Thầy Tùng/Cô Nhung, và cộng 35t HĐTNHN Chào cờ điểm chính) cùng 3 đợt coi KT đã được áp dụng.',
+    });
+    if (onShowToast) {
+      onShowToast('✓ Đã nạp lại phương án Dự thảo cân đối 47 dòng!');
+    }
+  };
 
   // AI Assignment Summary Stats (dynamic breakdown for Excel Tuần 11 plan)
   const aiStats = useMemo(() => {
@@ -2762,6 +2768,16 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
+            </button>
+
+            {/* Restore 47-row balanced draft plan */}
+            <button
+              onClick={handleResetToBalancedPlan}
+              className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              title="Áp dụng lại toàn bộ phương án cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ và tự động cân bằng 3 đợt Coi KT)"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Nạp Phương Án 47 Dòng</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
