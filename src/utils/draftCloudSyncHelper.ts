@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { SchoolTimetable, TimetableSlot } from '../types';
 import { getSlotsForWeek } from './actualTeachingHoursHelper';
+import { ExamProctoringPeriodsMap } from './examProctoringPeriodsHelper';
 import {
   OfficialGddpAiOverridePayload,
   OFFICIAL_GDDP_AI_VERSION,
@@ -13,8 +14,8 @@ export const DRAFT_COLLECTION_NAME = 'draft_assignments';
 export const DRAFT_ACTIVE_DOC_ID = 'draft_active_plan';
 export const OFFICIAL_GDDP_AI_DOC_ID = 'official_gddp_ai_plan';
 export const DRAFT_WEEK_BATCHES_SUBCOLLECTION = 'week_batches';
-export const DRAFT_CLOUD_VERSION = 15;
-export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v15';
+export const DRAFT_CLOUD_VERSION = 16;
+export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v16';
 
 export interface KeptIndexRange {
   s: number;
@@ -34,6 +35,7 @@ export interface DraftCloudPayload {
   description?: string;
   gddpCustomClassTeacherMap?: Record<string, string>;
   aiCustomClassTeacherMap?: Record<string, string>;
+  draftProctoringPeriods?: ExamProctoringPeriodsMap;
   // Base Week 10 compacted slots (~340 KB)
   week10Slots: TimetableSlot[];
   // Delta-encoded weekly timetables for weeks 1..35 (kept in subcollection batches for Firestore, inline for local cache)
@@ -188,7 +190,8 @@ export function saveDraftLocalCache(
   gddpMap?: Record<string, string>,
   aiMap?: Record<string, string>,
   updatedAt = Date.now(),
-  description = 'Bản dự thảo phân công chuyên môn'
+  description = 'Bản dự thảo phân công chuyên môn',
+  draftProctoringPeriods?: ExamProctoringPeriodsMap
 ): void {
   try {
     const { week10Slots, weekDeltas } = buildCompactWeekDeltas(draftWeeklyTimetables);
@@ -199,6 +202,7 @@ export function saveDraftLocalCache(
       description,
       gddpCustomClassTeacherMap: gddpMap || {},
       aiCustomClassTeacherMap: aiMap || {},
+      draftProctoringPeriods: draftProctoringPeriods || {},
       week10Slots,
       weekDeltas,
     });
@@ -233,7 +237,8 @@ export async function saveDraftToCloud(
   draftWeeklyTimetables: Record<number, SchoolTimetable>,
   gddpMap?: Record<string, string>,
   aiMap?: Record<string, string>,
-  description = 'Bản dự thảo phân công chuyên môn đồng bộ đám mây'
+  description = 'Bản dự thảo phân công chuyên môn đồng bộ đám mây',
+  draftProctoringPeriods?: ExamProctoringPeriodsMap
 ): Promise<{ success: boolean; updatedAt: number; error?: string }> {
   try {
     const updatedAt = Date.now();
@@ -306,6 +311,7 @@ export async function saveDraftToCloud(
       description,
       gddpCustomClassTeacherMap: gddpMap || {},
       aiCustomClassTeacherMap: aiMap || {},
+      draftProctoringPeriods: draftProctoringPeriods || {},
       week10Slots,
       hasWeekBatches: true,
       weekBatchIds: batches.map((b) => b.batchId),

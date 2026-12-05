@@ -2282,6 +2282,7 @@ export default function App() {
               currentWeek={currentWeek}
               timetable={timetable}
               isAdmin={isAdmin}
+              proctoringPeriods={proctoringPeriods}
               onShowToast={showToast}
               onPublishedToOfficial={() => setOfficialGddpAiRevision((prev) => prev + 1)}
             />

@@ -73,7 +73,20 @@ import {
   publishGddpAiToOfficialCloud,
   DRAFT_CLOUD_VERSION,
 } from '../utils/draftCloudSyncHelper';
-import { getDefaultOfficialDiaWeek11Map } from '../data/officialGddpAiAssignments';
+import {
+  getDefaultOfficialDiaWeek11Map,
+  getDefaultOfficialGddpMap,
+  getDefaultOfficialAiMap,
+  loadOfficialGddpAiLocalOverride,
+} from '../data/officialGddpAiAssignments';
+import {
+  ExamProctoringPeriodsMap,
+  buildProjected3RoundsProctoringMap,
+  summarizeProjected3RoundsByCampus,
+  getDefaultExamProctoringPeriods,
+  roundPeriods,
+  formatPeriodNumber,
+} from '../utils/examProctoringPeriodsHelper';
 
 interface DraftAssignmentViewProps {
   config: SchoolConfig;
@@ -85,12 +98,13 @@ interface DraftAssignmentViewProps {
   currentWeek?: number;
   timetable?: SchoolTimetable;
   isAdmin?: boolean;
+  proctoringPeriods?: ExamProctoringPeriodsMap;
   onShowToast?: (message: string) => void;
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v13_week11_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v13_week11_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v16_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v16_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -475,6 +489,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   currentWeek = 8,
   timetable,
   isAdmin = false,
+  proctoringPeriods,
   onShowToast,
   onPublishedToOfficial,
 }) => {
@@ -681,11 +696,28 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return plan;
   };
 
-  // Helper to create a pristine copy directly from actual teaching timetable (without GDĐP/AI/W11 swaps)
+  // Helper: Get live active GDĐP & AI class-teacher maps from Official "Số tiết thực dạy"
+  const getLiveOfficialGddpMap = (): Record<string, string> => {
+    const ov = loadOfficialGddpAiLocalOverride();
+    if (ov?.gddpClassTeacherMap && Object.keys(ov.gddpClassTeacherMap).length > 0) {
+      return { ...ov.gddpClassTeacherMap };
+    }
+    return getDefaultOfficialGddpMap();
+  };
+
+  const getLiveOfficialAiMap = (): Record<string, string> => {
+    const ov = loadOfficialGddpAiLocalOverride();
+    if (ov?.aiClassTeacherMap && Object.keys(ov.aiClassTeacherMap).length > 0) {
+      return { ...ov.aiClassTeacherMap };
+    }
+    return getDefaultOfficialAiMap();
+  };
+
+  // Helper to create a pristine 100% copy directly from current live "Số tiết thực dạy" (all 35 weeks)
   const createCleanDraftFromActual = (): Record<number, SchoolTimetable> => {
     const cleanDraft: Record<number, SchoolTimetable> = {};
     for (let w = 1; w <= 35; w++) {
-      const sourceSlots = getSlotsForWeek(w, weeklyTimetables, timetable);
+      const sourceSlots = getSlotsForWeek(w, weeklyTimetables, timetable, { teachers });
       cleanDraft[w] = {
         id: `draft-tkb-week-${w}`,
         academicYear: config.academicYear,
@@ -698,12 +730,21 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v13 local cache or Week 11 Excel draft)
+  // Live official proctoring periods (read-only baseline from tab Số tiết thực dạy)
+  const liveProctoringBase = useMemo<ExamProctoringPeriodsMap>(
+    () => proctoringPeriods ?? getDefaultExamProctoringPeriods(),
+    [proctoringPeriods]
+  );
+
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v16 local cache or 100% live Số tiết thực dạy)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v15',
+        'docbinhkieu_draft_sandbox_v13_week11_plan',
+        'docbinhkieu_draft_sandbox_v13_week11_plan_adjustments_v1',
         'docbinhkieu_draft_sandbox_cloud_cache_v14',
         'docbinhkieu_draft_sandbox_cloud_cache_v13',
         'docbinhkieu_draft_sandbox_v12_cloud_reconciled',
@@ -726,7 +767,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         }
       });
 
-      // Check compact v13 cache first
       const compactCached = loadDraftLocalCache();
       if (compactCached && compactCached.week10Slots && compactCached.week10Slots.length > 0) {
         return reconstructDraftFromCloudPayload(
@@ -748,7 +788,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       /* ignore */
     }
 
-    return createWeek11DraftPlan();
+    return createCleanDraftFromActual();
   });
 
   // Cloud Firestore Sync State (allows school leaders to work at school, turn off PC, continue at home)
@@ -761,6 +801,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   // Master draft timetable for fallback
   const draftMasterTimetable = useMemo<SchoolTimetable>(() => {
     const slots =
+      draftWeeklyTimetables[13]?.slots ||
       draftWeeklyTimetables[11]?.slots ||
       draftWeeklyTimetables[10]?.slots ||
       draftWeeklyTimetables[currentWeek]?.slots ||
@@ -776,21 +817,51 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     };
   }, [draftWeeklyTimetables, currentWeek, timetable, config]);
 
+  // Isolated Draft Exam Proctoring Map (holds official GK1/BDHSG/TN/Deductions + Draft CK1, GK2, CK2)
+  const [draftProctoringPeriods, setDraftProctoringPeriods] = useState<ExamProctoringPeriodsMap>(() => {
+    const cached = loadDraftLocalCache();
+    if (cached?.draftProctoringPeriods && Object.keys(cached.draftProctoringPeriods).length > 0) {
+      return cached.draftProctoringPeriods;
+    }
+    const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
+    const initialBaseWls = calculateAllActualWorkloads(
+      13,
+      teachers,
+      departments,
+      classes,
+      subjects,
+      config,
+      weeklyTimetables,
+      timetable,
+      35,
+      {},
+      1,
+      35,
+      baseSrc
+    );
+    return buildProjected3RoundsProctoringMap(initialBaseWls, baseSrc);
+  });
+
   // Persist sandbox cleanly using compact delta encoding (localStorage + Cloud Firestore)
   const persistDraft = (
     data: Record<number, SchoolTimetable>,
     overrideGddpMap?: Record<string, string>,
     overrideAiMap?: Record<string, string>,
-    description = 'Bản dự thảo phân công chuyên môn từ Tuần 11'
+    description = 'Bản dự thảo phân công chuyên môn đồng bộ từ Số tiết thực dạy',
+    overrideProctoringMap?: ExamProctoringPeriodsMap
   ) => {
     const gMap = overrideGddpMap ?? gddpCustomClassTeacherMap;
     const aMap = overrideAiMap ?? aiCustomClassTeacherMap;
+    const pMap = overrideProctoringMap ?? draftProctoringPeriods;
     setDraftWeeklyTimetables(data);
-    saveDraftLocalCache(data, gMap, aMap, Date.now(), description);
+    if (overrideProctoringMap) {
+      setDraftProctoringPeriods(overrideProctoringMap);
+    }
+    saveDraftLocalCache(data, gMap, aMap, Date.now(), description, pMap);
 
     // Auto-save to Cloud Firestore
     setCloudSyncStatus('SAVING');
-    saveDraftToCloud(data, gMap, aMap, description)
+    saveDraftToCloud(data, gMap, aMap, description, pMap)
       .then((res) => {
         if (res.success) {
           setLastCloudSavedAt(res.updatedAt);
@@ -805,15 +876,31 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       });
   };
 
-  // Check and load draft from Cloud Firestore on mount ONLY if schema version matches v13+
+  // Handler when user manually adjusts proctoring/deduction inside Draft's table (NEVER mutates official Số tiết thực dạy)
+  const handleUpdateDraftProctoringPeriods = (nextMap: ExamProctoringPeriodsMap, toastMsg?: string) => {
+    setDraftProctoringPeriods(nextMap);
+    persistDraft(
+      draftWeeklyTimetables,
+      gddpCustomClassTeacherMap,
+      aiCustomClassTeacherMap,
+      'Cập nhật số tiết coi/trừ kiểm tra trong bản Dự thảo',
+      nextMap
+    );
+    if (toastMsg && onShowToast) {
+      onShowToast(toastMsg);
+    }
+  };
+
+  // Check and load draft from Cloud Firestore on mount ONLY if schema version matches v16+
   useEffect(() => {
     let isMounted = true;
     async function initCloudSync() {
       try {
         const cloudData = await loadDraftFromCloud();
-        if (!isMounted || !cloudData) return;
+        if (!isMounted) return;
 
         if (
+          cloudData &&
           (cloudData.version || 0) >= DRAFT_CLOUD_VERSION &&
           cloudData.updatedAt &&
           cloudData.week10Slots &&
@@ -832,8 +919,67 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           if (cloudData.aiCustomClassTeacherMap && Object.keys(cloudData.aiCustomClassTeacherMap).length > 0) {
             setAiCustomClassTeacherMap(cloudData.aiCustomClassTeacherMap);
           }
+          if (cloudData.draftProctoringPeriods && Object.keys(cloudData.draftProctoringPeriods).length > 0) {
+            setDraftProctoringPeriods(cloudData.draftProctoringPeriods);
+          }
           setLastCloudSavedAt(cloudData.updatedAt);
           setCloudSyncStatus('SYNCED');
+        } else if (isAdmin) {
+          const localV16 = loadDraftLocalCache();
+          if (
+            localV16 &&
+            (localV16.version || 0) >= DRAFT_CLOUD_VERSION &&
+            localV16.week10Slots &&
+            localV16.week10Slots.length > 0
+          ) {
+            const reconstructed = reconstructDraftFromCloudPayload(
+              localV16,
+              config.academicYear,
+              weeklyTimetables,
+              timetable
+            );
+            setDraftWeeklyTimetables(reconstructed);
+            if (localV16.gddpCustomClassTeacherMap && Object.keys(localV16.gddpCustomClassTeacherMap).length > 0) {
+              setGddpCustomClassTeacherMap(localV16.gddpCustomClassTeacherMap);
+            }
+            if (localV16.aiCustomClassTeacherMap && Object.keys(localV16.aiCustomClassTeacherMap).length > 0) {
+              setAiCustomClassTeacherMap(localV16.aiCustomClassTeacherMap);
+            }
+            if (localV16.draftProctoringPeriods && Object.keys(localV16.draftProctoringPeriods).length > 0) {
+              setDraftProctoringPeriods(localV16.draftProctoringPeriods);
+            }
+          } else {
+            // First mount after upgrading to v16: persist the clean live snapshot + 3 projected rounds to Cloud & Local Cache
+            const freshDraft = createCleanDraftFromActual();
+            const liveGddp = getLiveOfficialGddpMap();
+            const liveAi = getLiveOfficialAiMap();
+            const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
+            const initialBaseWls = calculateAllActualWorkloads(
+              13,
+              teachers,
+              departments,
+              classes,
+              subjects,
+              config,
+              weeklyTimetables,
+              timetable,
+              35,
+              {},
+              1,
+              35,
+              baseSrc
+            );
+            const projected = buildProjected3RoundsProctoringMap(initialBaseWls, baseSrc);
+            setGddpCustomClassTeacherMap(liveGddp);
+            setAiCustomClassTeacherMap(liveAi);
+            persistDraft(
+              freshDraft,
+              liveGddp,
+              liveAi,
+              'Đồng bộ 100% từ Số Tiết Thực Dạy + dự kiến Coi KT 3 đợt (CK1, GK2, CK2)',
+              projected
+            );
+          }
         }
       } catch (e) {
         console.warn('Initial cloud sync check:', e);
@@ -854,7 +1000,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         draftWeeklyTimetables,
         gddpCustomClassTeacherMap,
         aiCustomClassTeacherMap,
-        'Lưu thủ công từ thanh công cụ dự thảo'
+        'Lưu thủ công từ thanh công cụ dự thảo',
+        draftProctoringPeriods
       );
       if (res.success) {
         setLastCloudSavedAt(res.updatedAt);
@@ -888,13 +1035,19 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           weeklyTimetables,
           timetable
         );
-        persistDraft(reconstructed);
-        if (cloudData.gddpCustomClassTeacherMap) {
-          setGddpCustomClassTeacherMap(cloudData.gddpCustomClassTeacherMap);
-        }
-        if (cloudData.aiCustomClassTeacherMap) {
-          setAiCustomClassTeacherMap(cloudData.aiCustomClassTeacherMap);
-        }
+        const nextGddp = cloudData.gddpCustomClassTeacherMap || getLiveOfficialGddpMap();
+        const nextAi = cloudData.aiCustomClassTeacherMap || getLiveOfficialAiMap();
+        const nextProc = cloudData.draftProctoringPeriods || draftProctoringPeriods;
+        setGddpCustomClassTeacherMap(nextGddp);
+        setAiCustomClassTeacherMap(nextAi);
+        setDraftProctoringPeriods(nextProc);
+        persistDraft(
+          reconstructed,
+          nextGddp,
+          nextAi,
+          cloudData.description || 'Tải bản dự thảo từ Đám Mây Firestore',
+          nextProc
+        );
         setLastCloudSavedAt(cloudData.updatedAt);
         setCloudSyncStatus('SYNCED');
         setActionBannerMessage({
@@ -1003,11 +1156,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     if (cached?.gddpCustomClassTeacherMap && Object.keys(cached.gddpCustomClassTeacherMap).length > 0) {
       return cached.gddpCustomClassTeacherMap;
     }
-    const initialMap: Record<string, string> = {};
-    Object.keys(DEFAULT_GDDP_CLASS_ASSIGNMENTS).forEach((c) => {
-      initialMap[c] = DEFAULT_GDDP_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-    return initialMap;
+    return getLiveOfficialGddpMap();
   });
 
   // Check if GDDP slots are currently active in the draft
@@ -1032,9 +1181,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Nạp Bản Dự Thảo Phân Công Chuyên Môn (GDĐP T11+, Đổi Địa Lí T13+, AI T15+)',
+    title: 'Đã Đồng Bộ 100% Dữ Liệu Từ Tab Số Tiết Thực Dạy & Bổ Sung Dự Kiến Coi KT 3 Đợt (CK1, GK2, CK2)',
     detail:
-      'Bao gồm: (1) Đổi Địa lí từ Tuần 13 (Tuần 11–12 giữ nguyên): Thầy Tuấn nhận 7A2-7A4 từ Cô Đỉnh, Cô Đỉnh nhận 9A2-9A4 từ Cô Lý; (2) GDĐP 2t/tuần từ Tuần 11–27 & 1t Tuần 28 = đủ 35t; (3) AI 1t/tuần từ Tuần 15–26 = đủ 12t (áp dụng định mức TT 99/2026 từ Tuần 13).',
+      'Tab Số tiết thực dạy được bảo toàn nguyên vẹn. Toàn bộ 35 tuần thực dạy đã được đưa sang Dự thảo và tự động phân bổ dự kiến coi KT 3 đợt còn lại (THPT: 287,3t/đợt ≤ 19t/GV; THCS ĐBK: 216,65t/đợt ≤ 15t/GV; THCS Tân Kiều: 135t/đợt ≤ 15t/GV; ưu tiên GV âm tiết nhiều, không đụng GV thừa tiết) để xem thực tế +/- cả năm.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1047,11 +1196,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     if (cached?.aiCustomClassTeacherMap && Object.keys(cached.aiCustomClassTeacherMap).length > 0) {
       return cached.aiCustomClassTeacherMap;
     }
-    const initialMap: Record<string, string> = {};
-    Object.keys(DEFAULT_AI_CLASS_ASSIGNMENTS).forEach((c) => {
-      initialMap[c] = DEFAULT_AI_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-    return initialMap;
+    return getLiveOfficialAiMap();
   });
 
   // Check if AI slots are currently active in the draft (weeks 15-26)
@@ -1112,9 +1257,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       35,
       {},
       1,
-      35
+      35,
+      liveProctoringBase
     );
-  }, [teachers, departments, classes, subjects, config, weeklyTimetables, timetable, officialPublishedRevision]);
+  }, [teachers, departments, classes, subjects, config, weeklyTimetables, timetable, officialPublishedRevision, liveProctoringBase]);
 
   const draftActualWorkloads = useMemo(() => {
     return calculateAllActualWorkloads(
@@ -1129,9 +1275,16 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       35,
       {},
       1,
-      35
+      35,
+      draftProctoringPeriods
     );
-  }, [teachers, departments, classes, subjects, config, draftWeeklyTimetables, draftMasterTimetable]);
+  }, [teachers, departments, classes, subjects, config, draftWeeklyTimetables, draftMasterTimetable, draftProctoringPeriods]);
+
+  // Campus-by-campus summary of projected CK1 / GK2 / CK2 proctoring inside Draft
+  const projected3RoundsSummary = useMemo(
+    () => summarizeProjected3RoundsByCampus(baseActualWorkloads, draftProctoringPeriods),
+    [baseActualWorkloads, draftProctoringPeriods]
+  );
 
   // Component-level workload lookup maps for real-time balances across all panels
   const baseWorkloadMap = useMemo(
@@ -1332,11 +1485,25 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       const dW = draftWorkloadMap.get(t.id);
       if (!bW || !dW) return;
 
-      const weeklyDelta = dW.weeklyBalance - bW.weeklyBalance;
-      const yearDelta = dW.semesterBalance - bW.semesterBalance;
-      const teachingDelta = dW.teachingPeriods - bW.teachingPeriods;
+      const weeklyDelta = roundPeriods(dW.weeklyBalance - bW.weeklyBalance);
+      const yearDelta = roundPeriods(dW.semesterBalance - bW.semesterBalance);
+      const teachingDelta = roundPeriods(dW.teachingPeriods - bW.teachingPeriods);
+      const procDelta = roundPeriods(
+        (dW.examProctoring.ck1 + dW.examProctoring.gk2 + dW.examProctoring.ck2) -
+          (bW.examProctoring.ck1 + bW.examProctoring.gk2 + bW.examProctoring.ck2)
+      );
 
-      if (weeklyDelta !== 0 || yearDelta !== 0 || teachingDelta !== 0 || gainedMap.has(t.name) || lostMap.has(t.name)) {
+      const gainedTags = [...(gainedMap.get(t.name) || [])];
+      const lostTags = [...(lostMap.get(t.name) || [])];
+      if (procDelta > 0) {
+        gainedTags.push(
+          `Coi KT 3 đợt: CK1=${formatPeriodNumber(dW.examProctoring.ck1)}t, GK2=${formatPeriodNumber(dW.examProctoring.gk2)}t, CK2=${formatPeriodNumber(dW.examProctoring.ck2)}t (+${formatPeriodNumber(procDelta)}t)`
+        );
+      } else if (procDelta < 0) {
+        lostTags.push(`Điều chỉnh Coi KT 3 đợt (${formatPeriodNumber(procDelta)}t)`);
+      }
+
+      if (weeklyDelta !== 0 || yearDelta !== 0 || teachingDelta !== 0 || gainedTags.length > 0 || lostTags.length > 0) {
         deltas.push({
           teacherId: t.id,
           teacherName: t.name,
@@ -1363,8 +1530,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           oldYearBalance: bW.semesterBalance,
           newYearBalance: dW.semesterBalance,
           yearDelta: yearDelta,
-          classesGained: gainedMap.get(t.name) || [],
-          classesLost: lostMap.get(t.name) || [],
+          classesGained: gainedTags,
+          classesLost: lostTags,
         });
       }
     });
@@ -1373,24 +1540,28 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     deltas.sort((a, b) => b.yearDelta - a.yearDelta || b.weeklyDelta - a.weeklyDelta);
 
     // 1. Gained Group (Giáo viên thiếu tiết được bù)
-    const gainedList = deltas.filter((d) => d.yearDelta > 0 || d.weeklyDelta > 0);
+    const gainedList = deltas.filter((d) => d.yearDelta > 0 || (d.yearDelta === 0 && d.weeklyDelta > 0));
     const gainedCount = gainedList.length;
-    const gainedTotalWeekly = gainedList.reduce((acc, d) => acc + Math.max(0, d.weeklyDelta), 0);
-    const gainedTotalYear = gainedList.reduce((acc, d) => acc + Math.max(0, d.yearDelta), 0);
-    const gainedOldDeficitYear = gainedList.reduce((acc, d) => acc + Math.min(0, d.oldYearBalance), 0);
-    const gainedNewDeficitYear = gainedList.reduce((acc, d) => acc + Math.min(0, d.newYearBalance), 0);
+    const gainedTotalWeekly = roundPeriods(gainedList.reduce((acc, d) => acc + Math.max(0, d.weeklyDelta), 0));
+    const gainedTotalYear = roundPeriods(gainedList.reduce((acc, d) => acc + Math.max(0, d.yearDelta), 0));
+    const gainedOldDeficitYear = roundPeriods(gainedList.reduce((acc, d) => acc + Math.min(0, d.oldYearBalance), 0));
+    const gainedNewDeficitYear = roundPeriods(gainedList.reduce((acc, d) => acc + Math.min(0, d.newYearBalance), 0));
 
     // 2. Lost Group (Giáo viên giảm tiết do né Tin học hoặc giảm tải thừa tiết)
-    const lostList = deltas.filter((d) => d.yearDelta < 0 || d.weeklyDelta < 0);
+    const lostList = deltas.filter((d) => d.yearDelta < 0 || (d.yearDelta === 0 && d.weeklyDelta < 0));
     const lostCount = lostList.length;
-    const lostTotalWeekly = Math.abs(lostList.reduce((acc, d) => acc + Math.min(0, d.weeklyDelta), 0));
-    const lostTotalYear = Math.abs(lostList.reduce((acc, d) => acc + Math.min(0, d.yearDelta), 0));
-    const tinHocLostYear = lostList
-      .filter((d) => d.teacherName === 'Bùi Kim Phướng' || d.teacherName === 'Mai Phước Lộc')
-      .reduce((acc, d) => acc + Math.abs(d.yearDelta), 0);
-    const hauLostYear = lostList
-      .filter((d) => d.teacherName === 'Trần Thị Hậu')
-      .reduce((acc, d) => acc + Math.abs(d.yearDelta), 0);
+    const lostTotalWeekly = roundPeriods(Math.abs(lostList.reduce((acc, d) => acc + Math.min(0, d.weeklyDelta), 0)));
+    const lostTotalYear = roundPeriods(Math.abs(lostList.reduce((acc, d) => acc + Math.min(0, d.yearDelta), 0)));
+    const tinHocLostYear = roundPeriods(
+      lostList
+        .filter((d) => d.teacherName === 'Bùi Kim Phướng' || d.teacherName === 'Mai Phước Lộc')
+        .reduce((acc, d) => acc + Math.abs(d.yearDelta), 0)
+    );
+    const hauLostYear = roundPeriods(
+      lostList
+        .filter((d) => d.teacherName === 'Trần Thị Hậu')
+        .reduce((acc, d) => acc + Math.abs(d.yearDelta), 0)
+    );
 
     // 3. Campus Breakdown
     const campusBreakdown = [
@@ -1401,21 +1572,20 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           (t) => t.campus === 'THPTDBK' && t.role !== 'HieuTruong'
         ).length,
         changedTeachersCount: deltas.filter((d) => d.campus.includes('THPT')).length,
-        deltaYear: deltas
-          .filter((d) => d.campus.includes('THPT'))
-          .reduce((acc, d) => acc + d.yearDelta, 0),
+        deltaYear: roundPeriods(
+          deltas
+            .filter((d) => d.campus.includes('THPT'))
+            .reduce((acc, d) => acc + d.yearDelta, 0)
+        ),
         statusBadge:
           deltas.filter((d) => d.campus.includes('THPT')).length > 0
-            ? 'Có điều chỉnh (GDĐP + AI)'
+            ? 'Coi KT 3 đợt (+861.9t)'
             : 'Ổn định 100%',
         badgeColor:
           deltas.filter((d) => d.campus.includes('THPT')).length > 0
             ? 'bg-purple-100 text-purple-800 border-purple-200'
             : 'bg-emerald-100 text-emerald-800 border-emerald-200',
-        note:
-          deltas.filter((d) => d.campus.includes('THPT')).length > 0
-            ? 'Bù tiết bằng môn GDĐP (35t/lớp từ T11) & môn AI (12t/lớp từ T15)'
-            : 'Bảo toàn tuyệt đối, không có bất kỳ xáo trộn nào ở cấp THPT',
+        note: 'Bổ sung dự kiến Coi KT CK1, GK2, CK2 = 287.3t/đợt (≤ 19t/GV, 0 đụng GV thừa tiết)',
       },
       {
         campusKey: 'THCS_DBK',
@@ -1424,15 +1594,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           (t) => t.campus === 'THCSDBK' && t.role !== 'HieuTruong' && t.role !== 'PhoHieuTruong'
         ).length,
         changedTeachersCount: deltas.filter((d) => d.campus.includes('Đốc Binh Kiều')).length,
-        deltaYear: deltas
-          .filter((d) => d.campus.includes('Đốc Binh Kiều'))
-          .reduce((acc, d) => acc + d.yearDelta, 0),
+        deltaYear: roundPeriods(
+          deltas
+            .filter((d) => d.campus.includes('Đốc Binh Kiều'))
+            .reduce((acc, d) => acc + d.yearDelta, 0)
+        ),
         statusBadge:
           deltas.filter((d) => d.campus.includes('Đốc Binh Kiều')).length > 0
-            ? 'Đổi Địa lí + GDĐP + AI'
+            ? 'Coi KT 3 đợt (+649.95t)'
             : 'Ổn định 100%',
         badgeColor: 'bg-purple-100 text-purple-800 border-purple-200',
-        note: 'Đổi Địa lí 7A2-7A4 & 9A2-9A4 (Tuấn/Đỉnh/Lý) + GDĐP & AI (T15-T26) theo bảng Excel',
+        note: 'Bổ sung dự kiến Coi KT CK1, GK2, CK2 = 216.65t/đợt (≤ 15t/GV, 0 đụng GV thừa tiết)',
       },
       {
         campusKey: 'THCS_TK',
@@ -1441,15 +1613,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           (t) => t.campus === 'THCSTK' && t.role !== 'HieuTruong' && t.role !== 'PhoHieuTruong'
         ).length,
         changedTeachersCount: deltas.filter((d) => d.campus.includes('Tân Kiều')).length,
-        deltaYear: deltas
-          .filter((d) => d.campus.includes('Tân Kiều'))
-          .reduce((acc, d) => acc + d.yearDelta, 0),
+        deltaYear: roundPeriods(
+          deltas
+            .filter((d) => d.campus.includes('Tân Kiều'))
+            .reduce((acc, d) => acc + d.yearDelta, 0)
+        ),
         statusBadge:
           deltas.filter((d) => d.campus.includes('Tân Kiều')).length > 0
-            ? 'Bổ sung GDĐP + AI'
+            ? 'Coi KT 3 đợt (+405t)'
             : 'Ổn định 100%',
         badgeColor: 'bg-blue-100 text-blue-800 border-blue-200',
-        note: 'Bổ sung phân công GDĐP (35t từ T11) & AI (12t từ T15) cho 15 lớp K6–K9 Tân Kiều',
+        note: 'Bổ sung dự kiến Coi KT CK1, GK2, CK2 = 135t/đợt (≤ 15t/GV, 0 đụng GV thừa tiết)',
       },
     ];
 
@@ -1488,11 +1662,11 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       if (t && deptMap.has(t.departmentId)) {
         const item = deptMap.get(t.departmentId)!;
         item.changedCount++;
-        if (d.weeklyDelta > 0) item.gainedCount++;
-        if (d.weeklyDelta < 0) item.lostCount++;
-        item.deltaYear += d.yearDelta;
+        if (d.yearDelta > 0 || (d.yearDelta === 0 && d.weeklyDelta > 0)) item.gainedCount++;
+        if (d.yearDelta < 0 || (d.yearDelta === 0 && d.weeklyDelta < 0)) item.lostCount++;
+        item.deltaYear = roundPeriods(item.deltaYear + d.yearDelta);
         item.teachersSummary.push(
-          `${d.teacherName} (${d.weeklyDelta > 0 ? `+${d.yearDelta}` : d.yearDelta}t/năm)`
+          `${d.teacherName} (${d.yearDelta > 0 ? `+${formatPeriodNumber(d.yearDelta)}` : formatPeriodNumber(d.yearDelta)}t/năm)`
         );
       }
     });
@@ -1543,18 +1717,18 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
   // Map of changed teachers to pass into WeeklyTeachingLogView for visual highlighting & 3-way filtering
   const changedTeachersMap = useMemo(() => {
-    if (totalSlotChangesCount === 0) return undefined;
+    if (totalSlotChangesCount === 0 && teacherDeltas.length === 0) return undefined;
     const map = new Map<string, ChangedTeacherInfo>();
     teacherDeltas.forEach((d) => {
       map.set(d.teacherId, {
-        deltaYear: d.yearDelta,
-        deltaWeekly: d.weeklyDelta,
-        oldYearBalance: d.oldYearBalance,
-        newYearBalance: d.newYearBalance,
+        deltaYear: roundPeriods(d.yearDelta),
+        deltaWeekly: roundPeriods(d.weeklyDelta),
+        oldYearBalance: roundPeriods(d.oldYearBalance),
+        newYearBalance: roundPeriods(d.newYearBalance),
         type: d.yearDelta > 0 ? 'GAINED' : d.yearDelta < 0 ? 'LOST' : 'MODIFIED',
         reason:
           d.classesGained.length > 0
-            ? `Nhận lớp ${d.classesGained.join(', ')}`
+            ? d.classesGained.join(', ')
             : d.classesLost.length > 0
             ? `Rút khỏi ${d.classesLost.join(', ')}`
             : undefined,
@@ -1648,21 +1822,63 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     }
   };
 
-  // 2. ACTION: Reset draft to clean copy of Actual Teaching Hours
-  const handleResetToCleanActual = () => {
+  // 2. ACTION: Sync 100% from live Official "Số tiết thực dạy" + Inject projected CK1, GK2, CK2 Proctoring
+  const handleSyncFromActualWith3Rounds = () => {
     const freshDraft = createCleanDraftFromActual();
-    setGddpCustomClassTeacherMap({});
-    setAiCustomClassTeacherMap({});
-    persistDraft(freshDraft, {}, {}, 'Khôi phục chuẩn 100% y nguyên từ Số Tiết Thực Dạy');
+    const liveGddp = getLiveOfficialGddpMap();
+    const liveAi = getLiveOfficialAiMap();
+    const projectedProctoring = buildProjected3RoundsProctoringMap(
+      baseActualWorkloads,
+      liveProctoringBase
+    );
+    setGddpCustomClassTeacherMap(liveGddp);
+    setAiCustomClassTeacherMap(liveAi);
+    setDraftProctoringPeriods(projectedProctoring);
+    persistDraft(
+      freshDraft,
+      liveGddp,
+      liveAi,
+      'Đồng bộ 100% từ Số Tiết Thực Dạy + dự kiến Coi KT 3 đợt (CK1, GK2, CK2)',
+      projectedProctoring
+    );
 
     setActionBannerMessage({
-      type: 'info',
-      title: 'Đã khôi phục chuẩn xác 100% từ tab Số Tiết Thực Dạy (Chưa gắn GDĐP / AI / Đổi Địa)!',
-      detail: 'Toàn bộ 35 tuần đã được sao chép nguyên vẹn từ TKB chính thức và đồng bộ lên Đám Mây Firestore.',
+      type: 'success',
+      title: 'Đã đồng bộ 100% dữ liệu từ Số Tiết Thực Dạy & bổ sung dự kiến Coi KT 3 đợt (CK1, GK2, CK2)!',
+      detail:
+        'Toàn bộ 35 tuần từ Số tiết thực dạy đã được nạp nguyên vẹn sang Dự thảo. Cả 3 đợt Coi KT còn lại (CK1, GK2, CK2) đã phân bổ theo từng điểm trường bằng tổng GK1 (THPT: 287,3t/đợt ≤ 19t; THCS ĐBK: 216,65t/đợt ≤ 15t; THCS Tân Kiều: 135t/đợt ≤ 15t), ưu tiên GV âm tiết nhiều và 0 đụng GV thừa tiết.',
     });
 
     if (onShowToast) {
-      onShowToast('✓ Đã làm sạch Dự thảo và khớp 100% Số tiết thực dạy!');
+      onShowToast('✓ Đã đồng bộ từ Số tiết thực dạy và bổ sung 3 đợt Coi KT (CK1, GK2, CK2) vào Dự thảo!');
+    }
+  };
+
+  // Reset draft to clean copy of Actual Teaching Hours (without projected 3 rounds)
+  const handleResetToCleanActual = () => {
+    const freshDraft = createCleanDraftFromActual();
+    const liveGddp = getLiveOfficialGddpMap();
+    const liveAi = getLiveOfficialAiMap();
+    const rawProctoring = { ...liveProctoringBase };
+    setGddpCustomClassTeacherMap(liveGddp);
+    setAiCustomClassTeacherMap(liveAi);
+    setDraftProctoringPeriods(rawProctoring);
+    persistDraft(
+      freshDraft,
+      liveGddp,
+      liveAi,
+      'Khôi phục chuẩn 100% y nguyên từ Số Tiết Thực Dạy (chưa thêm Coi KT 3 đợt)',
+      rawProctoring
+    );
+
+    setActionBannerMessage({
+      type: 'info',
+      title: 'Đã đồng bộ 100% nguyên trạng từ tab Số Tiết Thực Dạy (Chưa gắn dự kiến Coi KT 3 đợt)!',
+      detail: 'Toàn bộ 35 tuần và tiết Coi KTGK1 đã được sao chép nguyên vẹn từ bảng Số Tiết Thực Dạy.',
+    });
+
+    if (onShowToast) {
+      onShowToast('✓ Đã làm sạch Dự thảo khớp 100% Số tiết thực dạy!');
     }
   };
 
@@ -1681,7 +1897,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     setGddpScope('FROM_WEEK_11_2T');
 
     const w11Plan = createWeek11DraftPlan();
-    persistDraft(w11Plan, defaultGddp, defaultAi, 'Khôi phục Dự thảo Tuần 11 chuẩn theo Excel');
+    persistDraft(w11Plan, defaultGddp, defaultAi, 'Khôi phục Dự thảo Tuần 11 chuẩn theo Excel', draftProctoringPeriods);
 
     setActionBannerMessage({
       type: 'success',
@@ -1695,7 +1911,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     }
   };
 
-  const handleResetToOfficialWeek8 = handleResetToCleanActual;
+  const handleResetToOfficialWeek8 = handleSyncFromActualWith3Rounds;
 
   // AI Assignment Summary Stats (dynamic breakdown for Excel Tuần 11 plan)
   const aiStats = useMemo(() => {
@@ -2286,14 +2502,22 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             </span>
             {totalSlotChangesCount > 0 ? (
               <span className="px-2.5 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-xs rounded-full flex items-center gap-1 animate-pulse">
-                ⚡ Đã có {totalSlotChangesCount} tiết thay đổi thử nghiệm
+                ⚡ Đã có {totalSlotChangesCount} tiết đổi phân công môn
               </span>
             ) : (
               <span className="px-2.5 py-0.5 bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs rounded-full flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Khớp 100% với Số Tiết Thực Dạy (TKB Chính Thức)
+                Khớp 100% TKB Số Tiết Thực Dạy
               </span>
             )}
+            <span className="px-2.5 py-0.5 bg-indigo-500/25 text-indigo-200 border border-indigo-400/40 font-bold text-xs rounded-full">
+              Coi KT 3 đợt dự kiến (CK1 + GK2 + CK2): +
+              {formatPeriodNumber(
+                roundPeriods(
+                  projected3RoundsSummary.reduce((s, c) => s + c.ck1Sum + c.gk2Sum + c.ck2Sum, 0)
+                )
+              )}t
+            </span>
           </div>
 
           {/* Cloud Firestore Multi-device Sync Status */}
@@ -2345,6 +2569,32 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span className="hidden lg:inline">Tải Về</span>
             </button>
           </div>
+        </div>
+
+        {/* Projected 3-Round Exam Proctoring Campus Summary Strip */}
+        <div className="bg-slate-950/50 rounded-xl p-2.5 border border-indigo-400/25 grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+          {projected3RoundsSummary.map((cs) => (
+            <div
+              key={cs.campus}
+              className="bg-white/5 rounded-lg px-3 py-2 border border-white/10 flex flex-col gap-0.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black text-amber-300">{cs.campusLabel}</span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 font-bold text-[10px] border border-emerald-400/30">
+                  Max {formatPeriodNumber(cs.maxAssignedPerRound)}/{cs.maxPerRound}t/đợt • {cs.eligibleDeficitCount} GV âm
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-200 flex flex-wrap gap-x-2">
+                <span>GK1: <b>{formatPeriodNumber(cs.gk1Sum)}t</b></span>
+                <span>•</span>
+                <span>CK1: <b className="text-cyan-300">{formatPeriodNumber(cs.ck1Sum)}t</b></span>
+                <span>•</span>
+                <span>GK2: <b className="text-cyan-300">{formatPeriodNumber(cs.gk2Sum)}t</b></span>
+                <span>•</span>
+                <span>CK2: <b className="text-cyan-300">{formatPeriodNumber(cs.ck2Sum)}t</b></span>
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Audit Reconciled Chips (dynamically synced with TT 99/2026 & Số Tiết Thực Dạy) */}
@@ -2512,21 +2762,21 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Reset to Week 11 Excel Draft */}
+            {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
             <button
-              onClick={handleResetToWeek11Plan}
+              onClick={handleSyncFromActualWith3Rounds}
               className="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Nạp lại toàn bộ Dự thảo Tuần 11 đúng theo file Excel và quy tắc GDĐP/AI/Địa lí"
+              title="Lấy toàn bộ dữ liệu hiện tại từ tab Số Tiết Thực Dạy sang Dự thảo và tự động phân bổ lại 3 đợt Coi KT (CK1, GK2, CK2)"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Dự Thảo T11 (Excel)</span>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Đồng Bộ Thực Dạy + 3 Đợt Coi KT</span>
             </button>
 
-            {/* Reset / Sync from Actual Teaching */}
+            {/* Reset / Sync clean from Actual Teaching without 3 rounds */}
             <button
               onClick={handleResetToCleanActual}
               className="px-3 py-2 bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ml-auto"
-              title="Xóa mọi thay đổi thử nghiệm và sao chép lại y nguyên từ Số Tiết Thực Dạy"
+              title="Sao chép lại y nguyên từ Số Tiết Thực Dạy (bỏ dự kiến Coi KT 3 đợt)"
             >
               <RotateCcw className="w-3.5 h-3.5 text-emerald-600" />
               <span>Làm Sạch Gốc</span>
@@ -4214,7 +4464,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         {/* Panel Content (Collapsible) */}
         {isDiffDrawerOpen && (
           <div className="p-4 space-y-4">
-            {totalSlotChangesCount === 0 ? (
+            {totalSlotChangesCount === 0 && teacherDeltas.length === 0 ? (
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 text-center space-y-2">
                 <div className="inline-flex p-2 bg-emerald-100 text-emerald-700 rounded-full">
                   <CheckCircle2 className="w-5 h-5" />
@@ -4223,8 +4473,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   Bản Dự Thảo Đang Trùng Khớp 100% Với Tab &quot;Số Tiết Thực Dạy&quot;
                 </h4>
                 <p className="text-xs text-emerald-700 max-w-lg mx-auto">
-                  Chưa có điều chỉnh nào so với TKB chính thức. Thầy có thể bấm{' '}
-                  <b>&quot;Nạp Dự Thảo T11 (Excel)&quot;</b> hoặc <b>&quot;1/ Đổi GV Dạy Lớp&quot;</b> để kiểm tra biến động tiết cả năm!
+                  Chưa có điều chỉnh nào so với bảng Số tiết thực dạy. Thầy có thể bấm{' '}
+                  <b>&quot;Đồng Bộ Thực Dạy + 3 Đợt Coi KT&quot;</b> hoặc <b>&quot;1/ Đổi GV Dạy Lớp&quot;</b> để kiểm tra biến động tiết cả năm!
                 </p>
                 <div className="pt-1">
                   <button
@@ -4247,10 +4497,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                       </div>
                       <div>
                         <h4 className="font-black text-sm tracking-tight text-white flex items-center gap-2">
-                          Tổng Thừa Thiếu Cả Năm Học Sau Khi Điều Chỉnh Dự Thảo (Tuần 11 ➔ Tuần 35)
+                          Tổng Thừa Thiếu Cả Năm Học Trong Bản Dự Thảo (Đã Gồm Coi KT CK1, GK2, CK2)
                         </h4>
                         <p className="text-[11px] text-purple-200">
-                          Tuần 1–10 giữ nguyên 100% theo TKB chính thức. Từ Tuần 11 áp dụng GDĐP (35t/lớp), từ Tuần 13 áp dụng TT 99/2026 & đổi Địa lí, và từ Tuần 15 áp dụng AI (12t/lớp).
+                          Nền TKB giữ nguyên 100% theo Số Tiết Thực Dạy; cộng thêm dự kiến Coi KT 3 đợt còn lại để phản ánh chính xác số tiết +/- thực tế của từng giáo viên.
                         </p>
                       </div>
                     </div>
@@ -4275,10 +4525,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         </span>
                       </div>
                       <div className="text-xl font-black text-emerald-400">
-                        +{annualImpact.gainedTotalYear} tiết/năm
+                        +{formatPeriodNumber(annualImpact.gainedTotalYear)} tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        Bao gồm phần bù tiết từ GDĐP (1.855t), AI từ T15 (636t) và phần nhận thêm môn Địa lí từ Tuần 13 (Thầy Tuấn, Cô Đỉnh).
+                        Chủ yếu từ phân bổ Coi KT 3 đợt CK1, GK2, CK2 cho các giáo viên đang âm tiết (0 đụng GV thừa tiết).
                       </p>
                     </div>
 
@@ -4291,26 +4541,26 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         </span>
                       </div>
                       <div className="text-xl font-black text-amber-300">
-                        -{annualImpact.lostTotalYear} tiết/năm
+                        -{formatPeriodNumber(annualImpact.lostTotalYear)} tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        Từ Tuần 13: Cô Lý giảm 9A2-9A4 (-108t), Cô Đỉnh giảm 7A2-7A4 và nhận lại 9A2-9A4 (chênh ròng -6t).
+                        Các điều chỉnh giảm tiết giảng dạy thử nghiệm trong bản Dự thảo (nếu có).
                       </p>
                     </div>
 
-                    {/* Card 3: Quy mô phân công GDĐP & AI */}
+                    {/* Card 3: Tổng Coi KT 3 đợt dự kiến */}
                     <div className="bg-white/10 backdrop-blur-xs rounded-xl p-3 border border-white/10 space-y-1">
                       <div className="flex items-center justify-between text-xs text-purple-200">
-                        <span className="font-semibold">GDĐP (T11) &amp; AI (T15)</span>
+                        <span className="font-semibold">Coi KT 3 Đợt (CK1+GK2+CK2)</span>
                         <span className="px-2 py-0.5 bg-purple-500/20 text-purple-300 font-bold rounded-full text-[10px]">
-                          53/53 lớp
+                          3 Điểm trường
                         </span>
                       </div>
                       <div className="text-xl font-black text-purple-300">
-                        +2.491 tiết/năm
+                        +{formatPeriodNumber(roundPeriods(projected3RoundsSummary.reduce((s, c) => s + c.ck1Sum + c.gk2Sum + c.ck2Sum, 0)))} tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        GDĐP: 53 lớp × 35t = 1.855t (T11–T28). AI: 53 lớp × 12t = 636t (T15–T26).
+                        Mỗi đợt: THPT 287,3t (≤19t), THCS ĐBK 216,65t (≤15t), THCS Tân Kiều 135t (≤15t).
                       </p>
                     </div>
 
@@ -4323,10 +4573,10 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         </span>
                       </div>
                       <div className="text-xl font-black text-cyan-300">
-                        {totalSlotChangesCount} hạng mục đổi
+                        {totalSlotChangesCount} lớp đổi TKB
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        Chưa ghi đè vào Tab &quot;Số Tiết Thực Dạy&quot; cho tới khi thầy duyệt chốt phương án chính thức.
+                        Tab &quot;Số Tiết Thực Dạy&quot; được giữ nguyên an toàn tuyệt đối.
                       </p>
                     </div>
                   </div>
@@ -4499,7 +4749,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      Chi tiết 19 lớp đổi tiết ({slotDifferences.length})
+                      Chi tiết lớp đổi tiết ({slotDifferences.length})
                     </button>
                   </div>
 
@@ -4586,12 +4836,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                               <td className="py-2.5 px-2 text-center">
                                 <span
                                   className={`px-1.5 py-0.5 rounded-md font-black text-xs inline-flex items-center ${
-                                    isGained
+                                    item.weeklyDelta > 0
                                       ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                      : 'bg-rose-100 text-rose-800 border border-rose-300'
+                                      : item.weeklyDelta < 0
+                                      ? 'bg-rose-100 text-rose-800 border border-rose-300'
+                                      : 'bg-slate-100 text-slate-600 border border-slate-300'
                                   }`}
                                 >
-                                  {isGained ? `+${item.weeklyDelta}t` : `${item.weeklyDelta}t`}
+                                  {item.weeklyDelta > 0 ? `+${item.weeklyDelta}t` : `${item.weeklyDelta}t`}
                                 </span>
                               </td>
                               {/* Cân Đối Năm Gốc */}
@@ -4790,10 +5042,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         timetable={draftMasterTimetable}
         isAdmin={isAdmin}
         storageKeyPrefix={DRAFT_SANDBOX_ADJUSTMENT_PREFIX}
-        customTitle="Dự Thảo Phân Công Mới (Định Mức TT 99/2026 Từ T13, GDĐP T11+, AI T15+)"
-        customDescription="Bảng tính thừa thiếu tiết cả năm (35 tuần: T1–12 theo TT 05/2025, từ T13 theo TT 99/2026) và từng tuần theo phân công mới: GDĐP (2t/w T11-27 & 1t T28 = 35t), AI (1t/w T15-26 = 12t), và Đổi Địa lí Tuấn-Đỉnh-Lý áp dụng từ Tuần 13."
+        customTitle="Dự Thảo Phân Công Mới (Đã Đồng Bộ Thực Dạy + Coi KT CK1, GK2, CK2)"
+        customDescription="Sao chép 100% dữ liệu từ tab Số Tiết Thực Dạy và bổ sung dự kiến Coi kiểm tra 3 đợt (CK1, GK2, CK2: ưu tiên GV âm tiết, không đụng GV thừa tiết, THCS ≤ 15t/đợt, THPT ≤ 19t/đợt). Mọi điều chỉnh thử nghiệm ở đây KHÔNG ảnh hưởng tab Số Tiết Thực Dạy."
         defaultLevelScope="ALL"
         changedTeachersMap={changedTeachersMap}
+        proctoringPeriods={draftProctoringPeriods}
+        onUpdateProctoringPeriods={handleUpdateDraftProctoringPeriods}
       />
 
       {/* 4. MODAL: ĐỔI GIÁO VIÊN LỚP & MÔN THỬ NGHIỆM */}

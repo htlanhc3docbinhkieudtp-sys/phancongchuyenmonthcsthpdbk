@@ -935,3 +935,298 @@ export async function exportProctoring4RoundsExcel(
   document.body.removeChild(a);
   window.URL.revokeObjectURL(url);
 }
+
+export interface Projected3RoundsCampusSummary {
+  campus: 'THPTDBK' | 'THCSDBK' | 'THCSTK';
+  campusLabel: string;
+  maxPerRound: number;
+  targetPerRound: number;
+  gk1Sum: number;
+  ck1Sum: number;
+  gk2Sum: number;
+  ck2Sum: number;
+  eligibleDeficitCount: number;
+  surplusTouchedCount: number;
+  maxAssignedPerRound: number;
+}
+
+export interface WorkloadForProctoringProjection {
+  teacherId: string;
+  teacherName: string;
+  campus: string;
+  role: string;
+  semesterBalance: number;
+  examProctoring?: {
+    gk1?: number;
+    ck1?: number;
+    gk2?: number;
+    ck2?: number;
+  };
+}
+
+/**
+ * Tự động phân bổ dự kiến số tiết coi kiểm tra cho 3 đợt còn lại (CK1, GK2, CK2)
+ * chỉ dùng trong tab Dự thảo phân công mới:
+ * - Ưu tiên giáo viên âm tiết nhiều (water-filling 3 đợt và chia đều từng đợt)
+ * - Tuyệt đối không đụng đến giáo viên đang thừa tiết (preBalance > 0 -> 0t)
+ * - Trần tối đa mỗi người/đợt: THCS <= 15 tiết, THPT <= 19 tiết
+ * - Tổng tiết mỗi điểm trường ở từng đợt (CK1, GK2, CK2) bằng chính xác tổng Coi KTGK1 của điểm trường đó
+ */
+export function buildProjected3RoundsProctoringMap(
+  baseWorkloads: WorkloadForProctoringProjection[],
+  sourceProctoringMap: ExamProctoringPeriodsMap
+): ExamProctoringPeriodsMap {
+  const nextMap: ExamProctoringPeriodsMap = {};
+
+  Object.entries(sourceProctoringMap || {}).forEach(([tId, rec]) => {
+    if (!rec) return;
+    nextMap[tId] = {
+      ...rec,
+      ck1: undefined,
+      gk2: undefined,
+      ck2: undefined,
+    };
+  });
+
+  const campusConfigs: Array<{ campus: 'THPTDBK' | 'THCSDBK' | 'THCSTK'; maxPerRound: number }> = [
+    { campus: 'THPTDBK', maxPerRound: 19 },
+    { campus: 'THCSDBK', maxPerRound: 15 },
+    { campus: 'THCSTK', maxPerRound: 15 },
+  ];
+
+  for (const { campus, maxPerRound } of campusConfigs) {
+    const members = baseWorkloads
+      .filter((w) => w.campus === campus)
+      .map((w) => {
+        const existingExtra3 = roundPeriods(
+          (w.examProctoring?.ck1 || 0) +
+            (w.examProctoring?.gk2 || 0) +
+            (w.examProctoring?.ck2 || 0)
+        );
+        const preBalance = roundPeriods(w.semesterBalance - existingExtra3);
+        const gk1Val = roundPeriods(
+          w.examProctoring?.gk1 ?? sourceProctoringMap[w.teacherId]?.gk1 ?? 0
+        );
+        return {
+          teacherId: w.teacherId,
+          teacherName: w.teacherName,
+          role: w.role,
+          gk1: gk1Val,
+          initBal: preBalance,
+          eligible:
+            preBalance < 0 &&
+            w.role !== 'HieuTruong' &&
+            w.role !== 'PhoHieuTruong',
+          rounds: [0, 0, 0] as [number, number, number],
+        };
+      });
+
+    const targetPerRound = roundPeriods(
+      members.reduce((sum, m) => sum + m.gk1, 0)
+    );
+    if (targetPerRound <= 0) continue;
+
+    let eligible = members.filter((m) => m.eligible);
+    // Fallback safety only if non-BGH deficit capacity < 3 * targetPerRound (not the case for current staff)
+    const maxNonBghCap = eligible.reduce(
+      (s, m) => s + Math.min(maxPerRound * 3, Math.max(0, -m.initBal)),
+      0
+    );
+    if (maxNonBghCap + 1e-6 < targetPerRound * 3) {
+      eligible = members.filter((m) => m.initBal <= 0);
+    }
+    if (eligible.length === 0) continue;
+
+    const target3 = roundPeriods(targetPerRound * 3);
+    const max3 = maxPerRound * 3;
+    const fracPerRound = roundPeriods(targetPerRound - Math.floor(targetPerRound));
+
+    // 1. Water-fill total 3-round allocation capped by min(3 * maxPerRound, -initBal)
+    let lo = -1000;
+    let hi = 0;
+    for (let iter = 0; iter < 100; iter++) {
+      const mid = (lo + hi) / 2;
+      const sum = eligible.reduce(
+        (s, m) => s + Math.max(0, Math.min(max3, -m.initBal, mid - m.initBal)),
+        0
+      );
+      if (sum < target3) lo = mid;
+      else hi = mid;
+    }
+    const level = (lo + hi) / 2;
+
+    const intTarget3 = Math.round(target3 - roundPeriods(fracPerRound * 3));
+    const allocs = eligible.map((m) => {
+      const exact = Math.max(0, Math.min(max3, -m.initBal, level - m.initBal));
+      const maxIntCap = Math.min(max3, Math.floor(-m.initBal + 1e-9));
+      return {
+        m,
+        val: Math.min(maxIntCap, Math.floor(exact)),
+        maxIntCap,
+      };
+    });
+
+    let intDiff = intTarget3 - allocs.reduce((s, a) => s + a.val, 0);
+    while (intDiff !== 0) {
+      if (intDiff > 0) {
+        const cand = allocs
+          .filter((a) => a.val + 1 <= a.maxIntCap)
+          .sort(
+            (a, b) =>
+              a.m.initBal + a.val - (b.m.initBal + b.val) ||
+              a.m.initBal - b.m.initBal
+          )[0];
+        if (!cand) break;
+        cand.val += 1;
+        intDiff -= 1;
+      } else {
+        const cand = allocs
+          .filter((a) => a.val >= 1)
+          .sort((a, b) => b.m.initBal + b.val - (a.m.initBal + a.val))[0];
+        if (!cand) break;
+        cand.val -= 1;
+        intDiff += 1;
+      }
+    }
+
+    // 2. Choose one carrier for fractional per-round remainder (e.g. 0.3 for 287.3 or 0.65 for 216.65)
+    let fracCarrier: (typeof allocs)[number] | undefined;
+    if (fracPerRound > 0) {
+      fracCarrier = allocs
+        .filter((a) => {
+          const ceilPerRound = Math.ceil(a.val / 3);
+          return (
+            ceilPerRound + fracPerRound <= maxPerRound &&
+            a.m.initBal + a.val + roundPeriods(fracPerRound * 3) <= 0
+          );
+        })
+        .sort(
+          (a, b) =>
+            a.m.initBal + a.val - (b.m.initBal + b.val) ||
+            a.m.initBal - b.m.initBal
+        )[0];
+    }
+
+    // 3. Split each teacher's 3-round total evenly across CK1, GK2, CK2 and balance round totals
+    const intPerRoundTarget = Math.floor(targetPerRound);
+    const roundSplits = allocs.map((a) => {
+      const q = Math.floor(a.val / 3);
+      const rem = a.val % 3;
+      const arr: [number, number, number] = [
+        q + (rem >= 1 ? 1 : 0),
+        q + (rem >= 2 ? 1 : 0),
+        q,
+      ];
+      return { a, arr };
+    });
+
+    const getRoundSum = (rIdx: number) =>
+      roundSplits.reduce((s, item) => s + item.arr[rIdx], 0);
+
+    for (let guard = 0; guard < 200; guard++) {
+      const sums = [getRoundSum(0), getRoundSum(1), getRoundSum(2)];
+      const over = sums.findIndex((s) => s > intPerRoundTarget);
+      const under = sums.findIndex((s) => s < intPerRoundTarget);
+      if (over === -1 || under === -1) break;
+
+      const mover =
+        roundSplits.find(
+          (x) =>
+            x.arr[over] > x.arr[under] &&
+            x.arr[over] > 0 &&
+            x.arr[under] + 1 <= maxPerRound
+        ) ||
+        roundSplits.find(
+          (x) => x.arr[over] > 0 && x.arr[under] + 1 <= maxPerRound
+        );
+      if (!mover) break;
+      mover.arr[over] -= 1;
+      mover.arr[under] += 1;
+    }
+
+    roundSplits.forEach((item) => {
+      const [r0, r1, r2] = item.arr;
+      const addFrac = fracCarrier && item.a.m.teacherId === fracCarrier.m.teacherId ? fracPerRound : 0;
+      const ck1 = roundPeriods(r0 + addFrac);
+      const gk2 = roundPeriods(r1 + addFrac);
+      const ck2 = roundPeriods(r2 + addFrac);
+
+      if (ck1 > 0 || gk2 > 0 || ck2 > 0) {
+        const prev = nextMap[item.a.m.teacherId] || {};
+        nextMap[item.a.m.teacherId] = {
+          ...prev,
+          ...(ck1 > 0 ? { ck1 } : {}),
+          ...(gk2 > 0 ? { gk2 } : {}),
+          ...(ck2 > 0 ? { ck2 } : {}),
+          updatedAt: Date.now(),
+        };
+      }
+    });
+  }
+
+  return nextMap;
+}
+
+export function summarizeProjected3RoundsByCampus(
+  baseWorkloads: WorkloadForProctoringProjection[],
+  draftProctoringMap: ExamProctoringPeriodsMap
+): Projected3RoundsCampusSummary[] {
+  const configs: Array<{
+    campus: 'THPTDBK' | 'THCSDBK' | 'THCSTK';
+    campusLabel: string;
+    maxPerRound: number;
+  }> = [
+    { campus: 'THPTDBK', campusLabel: 'Điểm chính (THPT)', maxPerRound: 19 },
+    { campus: 'THCSDBK', campusLabel: 'THCS Đốc Binh Kiều', maxPerRound: 15 },
+    { campus: 'THCSTK', campusLabel: 'THCS Tân Kiều', maxPerRound: 15 },
+  ];
+
+  return configs.map(({ campus, campusLabel, maxPerRound }) => {
+    const members = baseWorkloads.filter((w) => w.campus === campus);
+    let gk1Sum = 0;
+    let ck1Sum = 0;
+    let gk2Sum = 0;
+    let ck2Sum = 0;
+    let eligibleDeficitCount = 0;
+    let surplusTouchedCount = 0;
+    let maxAssignedPerRound = 0;
+
+    members.forEach((w) => {
+      const rec = draftProctoringMap[w.teacherId] || {};
+      const gk1 = roundPeriods(rec.gk1 ?? w.examProctoring?.gk1 ?? 0);
+      const ck1 = roundPeriods(rec.ck1 || 0);
+      const gk2 = roundPeriods(rec.gk2 || 0);
+      const ck2 = roundPeriods(rec.ck2 || 0);
+      gk1Sum = roundPeriods(gk1Sum + gk1);
+      ck1Sum = roundPeriods(ck1Sum + ck1);
+      gk2Sum = roundPeriods(gk2Sum + gk2);
+      ck2Sum = roundPeriods(ck2Sum + ck2);
+      maxAssignedPerRound = Math.max(maxAssignedPerRound, ck1, gk2, ck2);
+      if (ck1 > 0 || gk2 > 0 || ck2 > 0) {
+        eligibleDeficitCount++;
+        const preBal = roundPeriods(
+          w.semesterBalance -
+            ((w.examProctoring?.ck1 || 0) +
+              (w.examProctoring?.gk2 || 0) +
+              (w.examProctoring?.ck2 || 0))
+        );
+        if (preBal > 0) surplusTouchedCount++;
+      }
+    });
+
+    return {
+      campus,
+      campusLabel,
+      maxPerRound,
+      targetPerRound: gk1Sum,
+      gk1Sum,
+      ck1Sum,
+      gk2Sum,
+      ck2Sum,
+      eligibleDeficitCount,
+      surplusTouchedCount,
+      maxAssignedPerRound,
+    };
+  });
+}
+
