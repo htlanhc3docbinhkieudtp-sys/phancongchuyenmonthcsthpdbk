@@ -19,6 +19,7 @@ import { OFFICIAL_WEEK_10_SLOTS } from '../data/officialWeek10Timetable';
 import { OFFICIAL_WEEK_11_SLOTS } from '../data/officialWeek11Timetable';
 import { OFFICIAL_WEEK_12_SLOTS } from '../data/officialWeek12Timetable';
 import { OFFICIAL_WEEK_13_SLOTS } from '../data/officialWeek13Timetable';
+import { OFFICIAL_WEEK_14_SLOTS } from '../data/officialWeek14Timetable';
 import {
   KHTN_8_WEEKS,
   KHTN_9_WEEKS,
@@ -1024,6 +1025,8 @@ export function getSlotsForWeek(
   let usedFallback = false;
   if (weeklyTimetables && weeklyTimetables[weekNumber]?.slots?.length > 0) {
     baseSlots = weeklyTimetables[weekNumber].slots;
+  } else if (weekNumber === 14 && OFFICIAL_WEEK_14_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_14_SLOTS;
   } else if (weekNumber === 13 && OFFICIAL_WEEK_13_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_13_SLOTS;
   } else if (weekNumber === 12 && OFFICIAL_WEEK_12_SLOTS?.length > 0) {
@@ -1036,6 +1039,9 @@ export function getSlotsForWeek(
     baseSlots = OFFICIAL_WEEK_9_SLOTS;
   } else if (weekNumber === 8 && OFFICIAL_WEEK_8_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_8_SLOTS;
+  } else if (weekNumber >= 14 && OFFICIAL_WEEK_14_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_14_SLOTS;
+    usedFallback = true;
   } else if (weekNumber >= 13 && OFFICIAL_WEEK_13_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_13_SLOTS;
     usedFallback = true;
@@ -1082,6 +1088,9 @@ export function getSlotsForWeek(
     usedFallback = true;
   } else if (fallbackTimetable?.slots?.length > 0) {
     baseSlots = fallbackTimetable.slots;
+    usedFallback = true;
+  } else if (OFFICIAL_WEEK_14_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_14_SLOTS;
     usedFallback = true;
   } else if (OFFICIAL_WEEK_13_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_13_SLOTS;
@@ -1789,7 +1798,8 @@ function resolveDeductionSlotTeacherId(
 
 function getExamDeductionRuleForSlot(
   slot: TimetableSlot,
-  classMap: Map<string, ClassGroup>
+  classMap: Map<string, ClassGroup>,
+  roundKey: ExamDeductionRoundKey
 ): { subjectKey: string; subjectLabel: string; deductionPerClass: number } | null {
   const className = (slot.className || classMap.get(slot.classId)?.name || '').trim();
   if (!className) return null;
@@ -1821,7 +1831,9 @@ function getExamDeductionRuleForSlot(
   }
 
   if (!isThpt) {
-    // THCS: Ngữ văn (-2), Toán (-2), GDCD (-1), LS&ĐL chỉ trừ GV Địa lí (-1), Tiếng Anh (-1). KHTN tạm tính 0t.
+    // THCS: Ngữ văn (-2), Toán (-2), GDCD (-1), LS&ĐL trừ GV Địa lí (-1), Tiếng Anh (-1),
+    // KHTN Khối 6-7 (-2 cho 1 GV dạy), Khối 8 (-1/môn: GK1 Lý+Hóa, CK1 Sinh+Hóa, GK2 Lý+Sinh, CK2 Sinh+Hóa),
+    // Khối 9 (-1/môn cả 4 đợt: Lý+Hóa).
     if (sid === 'sub-van' || sname === 'ngữ văn' || sname === 'văn') {
       return { subjectKey: 'van', subjectLabel: 'Ngữ văn', deductionPerClass: 2 };
     }
@@ -1844,6 +1856,47 @@ function getExamDeductionRuleForSlot(
     if (sid === 'sub-anh' || sid === 'sub-av' || sname.includes('tiếng anh') || sname === 'anh văn') {
       return { subjectKey: 'anh', subjectLabel: 'Tiếng Anh', deductionPerClass: 1 };
     }
+
+    const grade = (cls?.grade || className.match(/^(\d+)/)?.[1] || '').trim();
+    if (grade === '6' || grade === '7') {
+      if (
+        sid === 'sub-khtn-cs' ||
+        sid === 'sub-khtn' ||
+        sname.includes('khoa học tự nhiên') ||
+        sname === 'khtn'
+      ) {
+        return { subjectKey: 'khtn', subjectLabel: 'KHTN', deductionPerClass: 2 };
+      }
+      return null;
+    }
+
+    const isLi = sid === 'sub-li' || sid === 'sub-ly' || sname.includes('vật lí') || sname.includes('vật lý');
+    const isHoa = sid === 'sub-hoa' || sname.includes('hóa học');
+    const isSinh = sid === 'sub-sinh' || sname.includes('sinh học');
+
+    if (grade === '8') {
+      if (isLi && (roundKey === 'gk1' || roundKey === 'gk2')) {
+        return { subjectKey: 'khtn_li', subjectLabel: 'KHTN (Lý)', deductionPerClass: 1 };
+      }
+      if (isHoa && (roundKey === 'gk1' || roundKey === 'ck1' || roundKey === 'ck2')) {
+        return { subjectKey: 'khtn_hoa', subjectLabel: 'KHTN (Hóa)', deductionPerClass: 1 };
+      }
+      if (isSinh && (roundKey === 'ck1' || roundKey === 'gk2' || roundKey === 'ck2')) {
+        return { subjectKey: 'khtn_sinh', subjectLabel: 'KHTN (Sinh)', deductionPerClass: 1 };
+      }
+      return null;
+    }
+
+    if (grade === '9') {
+      if (isLi) {
+        return { subjectKey: 'khtn_li', subjectLabel: 'KHTN (Lý)', deductionPerClass: 1 };
+      }
+      if (isHoa) {
+        return { subjectKey: 'khtn_hoa', subjectLabel: 'KHTN (Hóa)', deductionPerClass: 1 };
+      }
+      return null;
+    }
+
     return null;
   }
 
@@ -1888,7 +1941,8 @@ function getExamDeductionRuleForSlot(
 function calculateAutoExamDeductionsForRoundWeek(
   slots: TimetableSlot[],
   classMap: Map<string, ClassGroup>,
-  teacherIdsByName: Map<string, string[]>
+  teacherIdsByName: Map<string, string[]>,
+  roundKey: ExamDeductionRoundKey
 ): Map<string, { amount: number; detail: string }> {
   const seenClassSubject = new Set<string>();
   const byTeacher = new Map<
@@ -1897,7 +1951,7 @@ function calculateAutoExamDeductionsForRoundWeek(
   >();
 
   for (const slot of slots) {
-    const rule = getExamDeductionRuleForSlot(slot, classMap);
+    const rule = getExamDeductionRuleForSlot(slot, classMap, roundKey);
     if (!rule) continue;
     const teacherId = resolveDeductionSlotTeacherId(slot, teacherIdsByName);
     if (!teacherId) continue;
@@ -2013,22 +2067,26 @@ export function calculateAllActualWorkloads(
     gk1: calculateAutoExamDeductionsForRoundWeek(
       weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.gk1) || [],
       classMap,
-      teacherIdsByName
+      teacherIdsByName,
+      'gk1'
     ),
     ck1: calculateAutoExamDeductionsForRoundWeek(
       weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.ck1) || [],
       classMap,
-      teacherIdsByName
+      teacherIdsByName,
+      'ck1'
     ),
     gk2: calculateAutoExamDeductionsForRoundWeek(
       weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.gk2) || [],
       classMap,
-      teacherIdsByName
+      teacherIdsByName,
+      'gk2'
     ),
     ck2: calculateAutoExamDeductionsForRoundWeek(
       weekSlotsCache.get(EXAM_DEDUCTION_ROUND_WEEK.ck2) || [],
       classMap,
-      teacherIdsByName
+      teacherIdsByName,
+      'ck2'
     ),
   };
 

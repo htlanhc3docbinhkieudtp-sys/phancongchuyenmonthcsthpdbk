@@ -510,7 +510,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
             <span>TN: <b className="text-amber-700">{formatPeriodNumber(proctoringTotals.sumTn)}t</b></span>
           </div>
           <p className="text-[11px] text-slate-600 mt-1">
-            Ngữ văn/Toán: -2t/lớp; Môn khác: -1t/lớp; KHTN THCS tạm tính 0t
+            Văn/Toán/KHTN 6-7: -2t/lớp • KHTN 8 (GK1 Lý-Hóa, CK1 Sinh-Hóa, GK2 Lý-Sinh, CK2 Sinh-Hóa) • KHTN 9 (4 đợt Lý-Hóa): -1t/môn
           </p>
         </div>
 

@@ -2201,7 +2201,7 @@ export const WeeklyTeachingLogView: React.FC<WeeklyTeachingLogViewProps> = ({
                         <th
                           key={col.id}
                           className="border border-slate-300 px-0.5 py-1.5 text-center w-12 bg-rose-700 text-[10px] leading-tight font-extrabold text-white"
-                          title={`${meta.deductLabel}: Trừ tiết kiểm tra định kỳ theo lớp dạy (KHTN THCS tạm tính 0t). ${isAdmin ? 'Admin có thể nhập sửa tay; xóa trống để khôi phục tự động.' : ''}`}
+                          title={`${meta.deductLabel}: Trừ tiết kiểm tra định kỳ theo lớp & phân môn dạy (gồm KHTN K6-9). ${isAdmin ? 'Admin có thể nhập sửa tay; xóa trống để khôi phục tự động.' : ''}`}
                         >
                           <div className="leading-tight">
                             Trừ

@@ -14,8 +14,8 @@ export const DRAFT_COLLECTION_NAME = 'draft_assignments';
 export const DRAFT_ACTIVE_DOC_ID = 'draft_active_plan';
 export const OFFICIAL_GDDP_AI_DOC_ID = 'official_gddp_ai_plan';
 export const DRAFT_WEEK_BATCHES_SUBCOLLECTION = 'week_batches';
-export const DRAFT_CLOUD_VERSION = 16;
-export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v16';
+export const DRAFT_CLOUD_VERSION = 17;
+export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v17';
 
 export interface KeptIndexRange {
   s: number;

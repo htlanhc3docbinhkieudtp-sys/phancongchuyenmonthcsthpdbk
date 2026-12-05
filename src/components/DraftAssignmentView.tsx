@@ -103,8 +103,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v16_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v16_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v17_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v17_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -742,6 +742,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v16',
+        'docbinhkieu_draft_sandbox_v16_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v15',
         'docbinhkieu_draft_sandbox_v13_week11_plan',
         'docbinhkieu_draft_sandbox_v13_week11_plan_adjustments_v1',

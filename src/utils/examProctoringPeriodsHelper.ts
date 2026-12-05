@@ -876,7 +876,7 @@ export async function exportProctoring4RoundsExcel(
   const noteRow = ws.getRow(rowIdx++);
   ws.mergeCells(`A${noteRow.number}:P${noteRow.number}`);
   noteRow.getCell(1).value =
-    'Ghi chú: Trừ tiết kiểm tra định kỳ = -2t/lớp (Ngữ văn, Toán) và -1t/lớp (các môn thi khác); THCS Lịch sử & Địa lí (-1t) trừ cho GV dạy Địa lí; Môn KHTN THCS tạm tính 0t (chờ bổ sung quy tắc phân chia).';
+    'Ghi chú: Trừ tiết kiểm tra định kỳ = -2t/lớp (Ngữ văn, Toán, KHTN K6-7) và -1t/lớp (các môn thi khác); THCS LS&ĐL (-1t) trừ GV Địa lí; KHTN K8 (-1t/phân môn: GK1 Lý+Hóa, CK1 Sinh+Hóa, GK2 Lý+Sinh, CK2 Sinh+Hóa); KHTN K9 (-1t/môn cả 4 đợt: Lý+Hóa).';
   noteRow.getCell(1).font = { name: 'Times New Roman', size: 9.5, italic: true, color: { argb: 'FF475569' } };
   noteRow.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
 
