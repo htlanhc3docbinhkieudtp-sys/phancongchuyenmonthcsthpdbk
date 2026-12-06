@@ -9,6 +9,14 @@ import {
   WorkloadStats
 } from '../types';
 import { getTeacherDutiesList } from './workloadCalculator';
+import {
+  AI_DISPLAY_SUBJECT,
+  COMPREHENSIVE_PERIOD_META,
+  COMPREHENSIVE_PERIOD_ORDER,
+  ComprehensivePeriodKey,
+  computeComprehensivePeriodChanges,
+  findAssignmentForComprehensiveCell,
+} from './comprehensiveSnapshotHelper';
 
 /**
  * Loại bỏ toàn bộ các đuôi trong ngoặc đơn như lớp chủ nhiệm (12CB3), (11CB1),
@@ -45,6 +53,13 @@ function estimateWrappedHeight(textsAndWidths: Array<{ text: string; width: numb
   return Math.max(minHeight, maxLines * 14.5 + 6);
 }
 
+export interface ComprehensiveWorkbookOptions {
+  periodTitle?: string;
+  periodSubtitle?: string;
+  includeAiSubject?: boolean;
+  includeGddpSubject?: boolean;
+}
+
 export async function buildComprehensiveWorkbookBuffer(
   config: SchoolConfig,
   departments: Department[],
@@ -52,7 +67,8 @@ export async function buildComprehensiveWorkbookBuffer(
   classes: ClassGroup[],
   teachers: Teacher[],
   assignments: Assignment[],
-  workloads: WorkloadStats[]
+  workloads: WorkloadStats[],
+  options?: ComprehensiveWorkbookOptions
 ): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = config.vicePrincipalName || 'Nguyễn Minh Trí';
@@ -68,7 +84,9 @@ export async function buildComprehensiveWorkbookBuffer(
     ? '2026 - 2027'
     : config.academicYear;
 
-  const displaySemester = config.semester === 'HK1' ? 'HỌC KỲ I' : 'HỌC KỲ II';
+  const displaySemester =
+    options?.periodSubtitle ||
+    (config.semester === 'HK1' ? 'HỌC KỲ I' : 'HỌC KỲ II');
   const displayVicePrincipal = (config.vicePrincipalName && config.vicePrincipalName.includes('-'))
     ? config.vicePrincipalName.split('-')[0].trim()
     : (config.vicePrincipalName || 'Nguyễn Minh Trí');
@@ -76,26 +94,21 @@ export async function buildComprehensiveWorkbookBuffer(
   const displaySubTitle = (config.subTitle || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐỒNG THÁP').toUpperCase();
   const displaySchoolName = (config.schoolName || 'TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU').toUpperCase();
 
-  const getSubjectsForLevel = (level: 'THPT' | 'THCS') => subjects.filter(sub => {
+  const effectiveSubjects: Subject[] =
+    options?.includeAiSubject && !subjects.some(s => s.id === 'sub-ai')
+      ? [...subjects, AI_DISPLAY_SUBJECT]
+      : subjects;
+
+  const getSubjectsForLevel = (level: 'THPT' | 'THCS') => effectiveSubjects.filter(sub => {
     if (sub.id === 'sub-nv') return false;
     if (sub.id === 'sub-qpan' || sub.id === 'sub-hdtn-shl') return false;
+    if (sub.id === 'sub-ai' && !options?.includeAiSubject) return false;
     const grades = level === 'THPT' ? ['10', '11', '12'] : ['6', '7', '8', '9'];
     return grades.some(grade => (sub.defaultPeriods[grade] || 0) > 0);
   });
 
-  const getAssignmentForSubject = (classId: string, subjectId: string) => {
-    const subjectIds = subjectId === 'sub-gdqp'
-      ? ['sub-gdqp', 'sub-qpan']
-      : subjectId === 'sub-shl'
-      ? ['sub-shl']
-      : subjectId === 'sub-hdtn-qml'
-      ? ['sub-hdtn-qml', 'sub-hdtn-shl']
-      : [subjectId];
-    const assignment = assignments.find(a => a.classId === classId && subjectIds.includes(a.subjectId));
-    if (assignment || !['sub-su', 'sub-dia'].includes(subjectId)) return assignment;
-
-    return assignments.find(a => a.classId === classId && a.subjectId === 'sub-lsdl-cs');
-  };
+  const getAssignmentForSubject = (classId: string, subjectId: string) =>
+    findAssignmentForComprehensiveCell(assignments, classId, subjectId);
 
   const applyDecree30Header = (
     ws: ExcelJS.Worksheet,
@@ -227,7 +240,8 @@ export async function buildComprehensiveWorkbookBuffer(
     // 2. Title & Subtitle Banner (Rows 4-5)
     ws.mergeCells(`A4:${lastColLetter}4`);
     const titleCell = ws.getCell('A4');
-    titleCell.value = `BẢNG TỔNG HỢP PHÂN CÔNG CHUYÊN MÔN GIẢNG DẠY - CẤP ${isThpt ? 'THPT (KHỐI 10 - 12)' : 'THCS (KHỐI 6 - 9)'}`;
+    const titleSuffix = options?.periodTitle ? ` (${options.periodTitle})` : '';
+    titleCell.value = `BẢNG TỔNG HỢP PHÂN CÔNG CHUYÊN MÔN GIẢNG DẠY${titleSuffix} - CẤP ${isThpt ? 'THPT (KHỐI 10 - 12)' : 'THCS (KHỐI 6 - 9)'}`;
     titleCell.font = { name: 'Times New Roman', size: 13.5, bold: true, color: { argb: 'FF1E3A8A' } };
     titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
     titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -768,7 +782,8 @@ export async function exportComprehensiveExcel(
   classes: ClassGroup[],
   teachers: Teacher[],
   assignments: Assignment[],
-  workloads: WorkloadStats[]
+  workloads: WorkloadStats[],
+  options?: ComprehensiveWorkbookOptions & { fileSuffix?: string }
 ) {
   const displayAcademicYear = (!config.academicYear || config.academicYear.includes('2024'))
     ? '2026 - 2027'
@@ -781,7 +796,8 @@ export async function exportComprehensiveExcel(
     classes,
     teachers,
     assignments,
-    workloads
+    workloads,
+    options
   );
 
   const blob = new Blob([buffer], {
@@ -790,7 +806,318 @@ export async function exportComprehensiveExcel(
   const url = window.URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Bang_Tong_Hop_Phan_Cong_Chuyen_Mon_${displayAcademicYear.replace(/\s+/g, '_')}.xlsx`;
+  const suffix = options?.fileSuffix ? `_${options.fileSuffix}` : '';
+  a.download = `Bang_Tong_Hop_Phan_Cong_Chuyen_Mon${suffix}_${displayAcademicYear.replace(/\s+/g, '_')}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+}
+
+export async function exportAllFourPeriodsComprehensiveExcel(params: {
+  config: SchoolConfig;
+  departments: Department[];
+  subjects: Subject[];
+  classes: ClassGroup[];
+  teachers: Teacher[];
+  periodAssignments: Record<ComprehensivePeriodKey, Assignment[]>;
+}) {
+  const { config, departments, subjects, classes, teachers, periodAssignments } = params;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = config.vicePrincipalName || 'Nguyễn Minh Trí';
+  wb.lastModifiedBy = 'Hệ thống Quản lý Phân công Chuyên môn';
+  wb.created = new Date();
+  wb.modified = new Date();
+
+  const teacherMap = new Map(teachers.map((t) => [t.id, t]));
+  const displayAcademicYear =
+    !config.academicYear || config.academicYear.includes('2024')
+      ? '2026 - 2027'
+      : config.academicYear;
+  const displayVicePrincipal =
+    config.vicePrincipalName && config.vicePrincipalName.includes('-')
+      ? config.vicePrincipalName.split('-')[0].trim()
+      : config.vicePrincipalName || 'Nguyễn Minh Trí';
+  const displayPrincipal = config.principalName || 'Lê Thanh Cường';
+  const displaySubTitle = (config.subTitle || 'SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐỒNG THÁP').toUpperCase();
+  const displaySchoolName = (config.schoolName || 'TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU').toUpperCase();
+
+  const sheetPrefixMap: Record<ComprehensivePeriodKey, string> = {
+    DAU_NAM: '1.Đầu năm',
+    CUOI_HK1: '2.Cuối HK1',
+    DAU_HK2: '3.Đầu HK2',
+    CUOI_HK2: '4.Cuối HK2',
+  };
+
+  for (const periodKey of COMPREHENSIVE_PERIOD_ORDER) {
+    const meta = COMPREHENSIVE_PERIOD_META[periodKey];
+    const pAssignments = periodAssignments[periodKey] || [];
+    const effectiveSubjects =
+      meta.includeAiSubject && !subjects.some((s) => s.id === 'sub-ai')
+        ? [...subjects, AI_DISPLAY_SUBJECT]
+        : subjects;
+
+    for (const level of ['THPT', 'THCS'] as const) {
+      const isThpt = level === 'THPT';
+      const levelClasses = classes.filter((c) => c.level === level);
+      const levelSubjects = effectiveSubjects.filter((sub) => {
+        if (sub.id === 'sub-nv' || sub.id === 'sub-qpan' || sub.id === 'sub-hdtn-shl') return false;
+        if (sub.id === 'sub-ai' && !meta.includeAiSubject) return false;
+        const grades = isThpt ? ['10', '11', '12'] : ['6', '7', '8', '9'];
+        return grades.some((grade) => (sub.defaultPeriods[grade] || 0) > 0);
+      });
+
+      const colHeaders: string[] = ['STT', 'Lớp', 'Khối', 'Sĩ số', 'Giáo viên Chủ nhiệm (GVCN)'];
+      const colWidths: number[] = [5.5, 9, 9.5, 7.5, 22];
+
+      levelSubjects.forEach((sub) => {
+        const p = sub.defaultPeriods[isThpt ? '10' : '6'] || 0;
+        colHeaders.push(`${sub.name}\n(${p}t)`);
+        colWidths.push(18);
+      });
+
+      if (isThpt) {
+        colHeaders.push('Chuyên đề 1\n(CĐ1)', 'Chuyên đề 2\n(CĐ2)', 'Chuyên đề 3\n(CĐ3)');
+        colWidths.push(23, 23, 23);
+      }
+      colHeaders.push('Ghi chú');
+      colWidths.push(15);
+
+      const totalCols = colHeaders.length;
+      const lastColLetter = colIndexToLetter(totalCols);
+      const ws = wb.addWorksheet(`${sheetPrefixMap[periodKey]} (${level})`, {
+        views: [{ state: 'frozen', xSplit: 2, ySplit: 6, showGridLines: false }],
+        pageSetup: {
+          paperSize: 9,
+          orientation: 'landscape',
+          fitToPage: true,
+          fitToWidth: 1,
+          fitToHeight: 0,
+          margins: { left: 0.25, right: 0.25, top: 0.3, bottom: 0.35, header: 0.15, footer: 0.15 },
+          printTitlesRow: '6:6',
+        },
+      });
+
+      const leftEndCol = Math.min(6, Math.floor(totalCols / 2));
+      const rightStartCol = Math.max(leftEndCol + 1, totalCols - 6);
+      const leftEndLetter = colIndexToLetter(leftEndCol);
+      const rightStartLetter = colIndexToLetter(rightStartCol);
+
+      ws.mergeCells(`A1:${leftEndLetter}1`);
+      ws.getCell('A1').value = displaySubTitle;
+      ws.getCell('A1').font = { name: 'Times New Roman', size: 10 };
+      ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`A2:${leftEndLetter}2`);
+      ws.getCell('A2').value = displaySchoolName;
+      ws.getCell('A2').font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
+      ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`${rightStartLetter}1:${lastColLetter}1`);
+      ws.getCell(`${rightStartLetter}1`).value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
+      ws.getCell(`${rightStartLetter}1`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+      ws.getCell(`${rightStartLetter}1`).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`${rightStartLetter}2:${lastColLetter}2`);
+      ws.getCell(`${rightStartLetter}2`).value = 'Độc lập - Tự do - Hạnh phúc';
+      ws.getCell(`${rightStartLetter}2`).font = { name: 'Times New Roman', size: 10.5, bold: true, underline: true };
+      ws.getCell(`${rightStartLetter}2`).alignment = { horizontal: 'center', vertical: 'middle' };
+
+      ws.mergeCells(`A4:${lastColLetter}4`);
+      const titleCell = ws.getCell('A4');
+      titleCell.value = `BẢNG TỔNG HỢP PHÂN CÔNG CHUYÊN MÔN — ${meta.fullTitle} — CẤP ${isThpt ? 'THPT (K10-12)' : 'THCS (K6-9)'}`;
+      titleCell.font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
+      titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
+      titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(4).height = 26;
+
+      ws.mergeCells(`A5:${lastColLetter}5`);
+      const subCell = ws.getCell('A5');
+      subCell.value = `${meta.semesterLabel} - NĂM HỌC ${displayAcademicYear} • ${meta.sourceNote}`;
+      subCell.font = { name: 'Times New Roman', size: 10, italic: true, bold: true, color: { argb: 'FF334155' } };
+      subCell.alignment = { horizontal: 'center', vertical: 'middle' };
+      ws.getRow(5).height = 20;
+
+      const headerRow = ws.getRow(6);
+      headerRow.height = 32;
+      colHeaders.forEach((h, idx) => {
+        const c = idx + 1;
+        const cell = headerRow.getCell(c);
+        cell.value = h;
+        cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c <= 5 ? 'FF1E3A8A' : 'FF334155' } };
+        cell.border = {
+          top: { style: 'medium', color: { argb: 'FF0F172A' } },
+          bottom: { style: 'medium', color: { argb: 'FF0F172A' } },
+          left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+          right: { style: 'thin', color: { argb: 'FF94A3B8' } },
+        };
+      });
+
+      let rIdx = 7;
+      levelClasses.forEach((cls, idx) => {
+        const hrTeacher = cls.homeroomTeacherId ? teacherMap.get(cls.homeroomTeacherId) : undefined;
+        const rowValues: (string | number)[] = [
+          idx + 1,
+          cls.name,
+          `Khối ${cls.grade}`,
+          cls.studentCount || 0,
+          hrTeacher ? cleanTeacherDisplay(hrTeacher.name) : '—',
+        ];
+        levelSubjects.forEach((sub) => {
+          const periods = sub.defaultPeriods[cls.grade] || 0;
+          if (periods === 0) {
+            rowValues.push('—');
+            return;
+          }
+          const as = findAssignmentForComprehensiveCell(pAssignments, cls.id, sub.id);
+          const t = as ? teacherMap.get(as.teacherId) : undefined;
+          const displayT =
+            t || (!isThpt && sub.id === 'sub-shl' && cls.homeroomTeacherId ? teacherMap.get(cls.homeroomTeacherId) : undefined);
+          rowValues.push(displayT ? cleanTeacherDisplay(displayT.name) : '—');
+        });
+        if (isThpt) {
+          (['cd1', 'cd2', 'cd3'] as const).forEach((k) => {
+            const topic = cls.specialTopics?.[k];
+            if (topic) {
+              const t = teacherMap.get(topic.teacherId);
+              rowValues.push(`${topic.title} - ${t ? cleanTeacherDisplay(t.name) : ''}`);
+            } else {
+              rowValues.push('—');
+            }
+          });
+        }
+        rowValues.push('');
+
+        const row = ws.getRow(rIdx++);
+        row.height = 22;
+        rowValues.forEach((val, cIdx) => {
+          const cell = row.getCell(cIdx + 1);
+          cell.value = val;
+          cell.font = {
+            name: 'Times New Roman',
+            size: 10,
+            bold: cIdx === 1 || cIdx === 2 || cIdx === 4,
+            color: { argb: val === '—' ? 'FF94A3B8' : 'FF0F172A' },
+          };
+          cell.alignment = {
+            horizontal: cIdx <= 3 || val === '—' ? 'center' : 'left',
+            vertical: 'middle',
+            wrapText: true,
+          };
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: idx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC' },
+          };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          };
+        });
+      });
+
+      // Signature block
+      rIdx += 1;
+      ws.getCell(`B${rIdx}`).value = 'NGƯỜI LẬP BẢNG';
+      ws.getCell(`B${rIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+      ws.getCell(`${rightStartLetter}${rIdx}`).value = 'HIỆU TRƯỞNG';
+      ws.getCell(`${rightStartLetter}${rIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+      rIdx += 4;
+      ws.getCell(`B${rIdx}`).value = displayVicePrincipal;
+      ws.getCell(`B${rIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+      ws.getCell(`${rightStartLetter}${rIdx}`).value = displayPrincipal;
+      ws.getCell(`${rightStartLetter}${rIdx}`).font = { name: 'Times New Roman', size: 10.5, bold: true };
+
+      ws.columns = colWidths.map((w) => ({ width: w }));
+      ws.pageSetup.printArea = `A1:${lastColLetter}${rIdx}`;
+    }
+  }
+
+  // Summary Diff Sheet across all 4 milestones
+  const wsDiff = wb.addWorksheet('Đối chiếu 4 giai đoạn', {
+    views: [{ state: 'frozen', ySplit: 4, showGridLines: true }],
+  });
+  wsDiff.mergeCells('A1:G1');
+  wsDiff.getCell('A1').value = `ĐỐI CHIẾU THAY ĐỔI PHÂN CÔNG CHUYÊN MÔN QUA 4 GIAI ĐOẠN - NĂM HỌC ${displayAcademicYear}`;
+  wsDiff.getCell('A1').font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
+  wsDiff.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+  wsDiff.getRow(1).height = 28;
+
+  const diffHeaders = ['STT', 'Giai đoạn chuyển tiếp', 'Cấp', 'Lớp', 'Môn học', 'Giáo viên trước', 'Giáo viên mới'];
+  const diffHeaderRow = wsDiff.getRow(4);
+  diffHeaderRow.height = 24;
+  diffHeaders.forEach((h, i) => {
+    const c = diffHeaderRow.getCell(i + 1);
+    c.value = h;
+    c.font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+    c.alignment = { horizontal: 'center', vertical: 'middle' };
+  });
+
+  const transitions: Array<{ label: string; prev: ComprehensivePeriodKey; next: ComprehensivePeriodKey }> = [
+    { label: 'Đầu năm -> Cuối Học kỳ I', prev: 'DAU_NAM', next: 'CUOI_HK1' },
+    { label: 'Cuối Học kỳ I -> Đầu Học kỳ II (Tuần 19)', prev: 'CUOI_HK1', next: 'DAU_HK2' },
+    { label: 'Đầu Học kỳ II -> Cuối Học kỳ II (Tuần 28)', prev: 'DAU_HK2', next: 'CUOI_HK2' },
+  ];
+
+  let dRow = 5;
+  let dStt = 1;
+  for (const tr of transitions) {
+    const nextMeta = COMPREHENSIVE_PERIOD_META[tr.next];
+    const items = computeComprehensivePeriodChanges({
+      classes,
+      subjects,
+      prevAssignments: periodAssignments[tr.prev] || [],
+      nextAssignments: periodAssignments[tr.next] || [],
+      includeAiSubject: nextMeta.includeAiSubject,
+      includeGddpSubject: nextMeta.includeGddpSubject,
+    });
+    for (const item of items) {
+      const prevT = item.prevTeacherId ? teacherMap.get(item.prevTeacherId) : undefined;
+      const nextT = item.nextTeacherId ? teacherMap.get(item.nextTeacherId) : undefined;
+      const row = wsDiff.getRow(dRow++);
+      row.values = [
+        dStt++,
+        tr.label,
+        item.level,
+        item.className,
+        item.subjectName,
+        prevT ? cleanTeacherDisplay(prevT.name) : 'Chưa phân công',
+        nextT ? cleanTeacherDisplay(nextT.name) : '—',
+      ];
+      row.eachCell((cell) => {
+        cell.font = { name: 'Times New Roman', size: 10 };
+        cell.border = {
+          top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+        };
+      });
+    }
+  }
+  wsDiff.columns = [
+    { width: 6 },
+    { width: 38 },
+    { width: 8 },
+    { width: 10 },
+    { width: 24 },
+    { width: 26 },
+    { width: 26 },
+  ];
+
+  const buffer = (await wb.xlsx.writeBuffer()) as ArrayBuffer;
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Bang_Phan_Cong_Chuyen_Mon_4_Giai_Doan_${displayAcademicYear.replace(/\s+/g, '_')}.xlsx`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

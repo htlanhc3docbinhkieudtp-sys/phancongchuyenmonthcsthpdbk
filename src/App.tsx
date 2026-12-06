@@ -2343,6 +2343,8 @@ export default function App() {
             assignments={assignments}
             workloads={workloads}
             lockedCells={lockedCells}
+            weeklyTimetables={weeklyTimetables}
+            timetable={timetable}
             isAdmin={isAdmin}
             onPromptAdminLogin={() => {}}
             onAssignTeacher={handleAssignTeacher}
