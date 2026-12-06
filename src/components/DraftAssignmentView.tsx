@@ -62,7 +62,16 @@ import {
   CloudDownload,
   HardDrive,
   Laptop,
+  Copy,
+  Download,
+  MessageSquareText,
 } from 'lucide-react';
+import {
+  computeSchoolWideComparisonReport,
+  exportSchoolWideComparisonExcel,
+  generateZaloWholeSchoolSummaryText,
+  CampusGroupKey,
+} from '../utils/draftComparisonExportHelper';
 import { TeacherPickerDropdown } from './TeacherPickerDropdown';
 import {
   saveDraftToCloud,
@@ -1345,6 +1354,99 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     () => new Map<string, TeacherActualWorkload>(draftActualWorkloads.map((w) => [w.teacherId, w])),
     [draftActualWorkloads]
   );
+
+  // =========================================================================
+  // SCHOOL-WIDE COMPARISON REPORT (EXCEL 4 SHEETS & ZALO SUMMARY)
+  // =========================================================================
+  const [isExportingComparisonExcel, setIsExportingComparisonExcel] = useState(false);
+  const [isZaloPreviewOpen, setIsZaloPreviewOpen] = useState(false);
+  const [zaloCampusFilter, setZaloCampusFilter] = useState<'ALL' | CampusGroupKey>('ALL');
+  const [zaloCopied, setZaloCopied] = useState(false);
+
+  const schoolWideComparisonReport = useMemo(() => {
+    return computeSchoolWideComparisonReport({
+      academicYear: config.academicYear,
+      teachers,
+      baseActualWorkloads,
+      draftActualWorkloads,
+      weeklyTimetables,
+      fallbackTimetable: timetable,
+      draftWeeklyTimetables,
+    });
+  }, [
+    config.academicYear,
+    teachers,
+    baseActualWorkloads,
+    draftActualWorkloads,
+    weeklyTimetables,
+    timetable,
+    draftWeeklyTimetables,
+  ]);
+
+  const zaloSummaryText = useMemo(
+    () => generateZaloWholeSchoolSummaryText(schoolWideComparisonReport, zaloCampusFilter),
+    [schoolWideComparisonReport, zaloCampusFilter]
+  );
+
+  const handleExportSchoolWideExcel = async () => {
+    if (isExportingComparisonExcel) return;
+    setIsExportingComparisonExcel(true);
+    try {
+      await exportSchoolWideComparisonExcel(schoolWideComparisonReport);
+      onShowToast?.('Đã xuất file Excel đối chiếu toàn trường (4 sheet) thành công!');
+    } catch (err) {
+      console.error('Lỗi xuất Excel đối chiếu toàn trường:', err);
+      onShowToast?.('Không thể xuất file Excel. Vui lòng thử lại.');
+    } finally {
+      setIsExportingComparisonExcel(false);
+    }
+  };
+
+  const handleCopyZaloSummary = async () => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(zaloSummaryText);
+      } else {
+        const el = document.createElement('textarea');
+        el.value = zaloSummaryText;
+        el.style.position = 'fixed';
+        el.style.left = '-9999px';
+        document.body.appendChild(el);
+        el.select();
+        document.execCommand('copy');
+        document.body.removeChild(el);
+      }
+      setZaloCopied(true);
+      onShowToast?.('Đã sao chép nội dung gửi nhóm Zalo toàn trường!');
+      window.setTimeout(() => setZaloCopied(false), 2500);
+    } catch {
+      const el = document.createElement('textarea');
+      el.value = zaloSummaryText;
+      el.style.position = 'fixed';
+      el.style.left = '-9999px';
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      setZaloCopied(true);
+      onShowToast?.('Đã sao chép nội dung gửi nhóm Zalo toàn trường!');
+      window.setTimeout(() => setZaloCopied(false), 2500);
+    }
+  };
+
+  const handleDownloadZaloTxt = () => {
+    const blob = new Blob([zaloSummaryText], { type: 'text/plain;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    a.download = `ThongBao_ChiTiet_Zalo_${zaloCampusFilter}_${dateStamp}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+    onShowToast?.('Đã tải file tóm tắt gửi Zalo (.txt)!');
+  };
 
   // =========================================================================
   // CORE ENGINE: CALCULATE PRECISE DIFFERENCES (SLOT DIFFS & TEACHER DELTAS)
@@ -4476,8 +4578,27 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             </div>
           </div>
 
-          {/* Toggle View */}
-          <div className="flex items-center gap-2 self-start md:self-center">
+          {/* Toggle View & Whole-school Export Actions */}
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
+            <button
+              type="button"
+              onClick={handleExportSchoolWideExcel}
+              disabled={isExportingComparisonExcel}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              title="Xuất bảng đối chiếu chi tiết toàn trường (4 sheet: Theo từng GV, Chi tiết 2 đợt T19 & T28, Ôn thi TN & Dự phòng hộ sản, Tổng hợp 101 GV)"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              {isExportingComparisonExcel ? 'Đang tạo Excel...' : 'Xuất Excel Đối Chiếu (.xlsx)'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsZaloPreviewOpen(true)}
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              title="Xem trước, lọc theo điểm trường và sao chép bản tóm tắt chi tiết gửi nhóm Zalo toàn trường"
+            >
+              <MessageSquareText className="w-4 h-4" />
+              Tin Nhắn Zalo Toàn Trường
+            </button>
             <button
               onClick={() => setIsDiffDrawerOpen(!isDiffDrawerOpen)}
               className="px-3 py-1.5 bg-white border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer"
@@ -5258,6 +5379,117 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 <Check className="w-4 h-4" />
                 Áp Dụng Vào Dự Thảo
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Zalo Whole-School Summary Preview Modal */}
+      {isZaloPreviewOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
+            {/* Header */}
+            <div className="p-4 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 bg-blue-500/20 border border-blue-400/30 rounded-xl">
+                  <MessageSquareText className="w-5 h-5 text-blue-200" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black tracking-tight">
+                    Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
+                  </h3>
+                  <p className="text-[11px] text-blue-200">
+                    Gom theo từng Giáo viên • Đầy đủ lớp bàn giao/nhận mới, AI T19–T30, Ôn thi TN (882t) & Quỹ dự phòng hộ sản Tiếng Anh
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsZaloPreviewOpen(false)}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                title="Đóng cửa sổ"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Filter & Summary Bar */}
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: 'ALL', label: `Toàn trường (${schoolWideComparisonReport.changedTeachers.length} GV)` },
+                    { key: 'THPTDBK', label: 'Điểm chính (THPT)' },
+                    { key: 'THCSDBK', label: 'THCS Đốc Binh Kiều' },
+                    { key: 'THCSTK', label: 'THCS Tân Kiều' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setZaloCampusFilter(tab.key);
+                      setZaloCopied(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      zaloCampusFilter === tab.key
+                        ? 'bg-blue-600 text-white shadow-xs'
+                        : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] font-semibold text-slate-600">
+                Tổng mục đổi lớp: <b className="text-blue-700">{schoolWideComparisonReport.transfers.length}</b> • Ôn TN:{' '}
+                <b className="text-purple-700">882t / 16 GV</b>
+              </div>
+            </div>
+
+            {/* Text Preview Area */}
+            <div className="p-4 flex-1 overflow-hidden flex flex-col bg-slate-100/60">
+              <textarea
+                readOnly
+                value={zaloSummaryText}
+                className="w-full h-[52vh] p-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-mono text-xs leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleExportSchoolWideExcel}
+                disabled={isExportingComparisonExcel}
+                className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white rounded-xl text-xs font-extrabold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                {isExportingComparisonExcel ? 'Đang xuất Excel...' : 'Xuất Kèm File Excel (.xlsx)'}
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadZaloTxt}
+                  className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  Tải File (.txt)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyZaloSummary}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
+                    zaloCopied
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  {zaloCopied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  {zaloCopied ? 'Đã Sao Chép Zalo!' : 'Sao Chép Gửi Nhóm Zalo'}
+                </button>
+              </div>
             </div>
           </div>
         </div>
