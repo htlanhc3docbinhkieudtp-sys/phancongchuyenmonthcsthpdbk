@@ -26,12 +26,9 @@ import {
   ArrowRightLeft,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   X,
   Check,
   Search,
-  SlidersHorizontal,
-  Layers,
   TrendingDown,
   TrendingUp,
   History,
@@ -49,7 +46,6 @@ import {
   Cpu,
   Bot,
   Brain,
-  Lightbulb,
   GraduationCap,
   BookOpen,
   MapPin,
@@ -196,117 +192,10 @@ export const renderGroupedTeacherOptions = (
   );
 };
 
-// 19 lớp HĐTNHN cần gom gọn về 1 người dạy duy nhất:
-// NGUYÊN TẮC:
-// 1. Áp dụng thay đổi từ Tuần 10 đến Tuần 35 (26 tuần thực dạy). Tuần 1 đến 9 giữ nguyên số tiết đã thực dạy.
-// 2. 100% người nhận lớp là GIÁO VIÊN THIẾU TIẾT (Ưu tiên 1), ưu tiên GVCN nếu thiếu tiết (Ưu tiên 2).
-// 3. Tuyệt đối KHÔNG giao cho giáo viên đang thừa tiết (Toàn +39t, Thảo +35t, Tài +15t, Cẩm +51t, Ngân +51t, Phương +13t,...).
-// 4. Tuyệt đối NÉ 100% môn Tin học (Bùi Kim Phướng, Mai Phước Lộc).
-const CONSOLIDATION_19_CLASSES_MAP: Record<
-  string,
-  { teacherName: string; teacherCode: string; teacherId?: string; roleReason: string }
-> = {
-  '8A1': {
-    teacherName: 'Nguyễn Thái Hùng',
-    teacherCode: 'Hùng.NThái (8A1)',
-    roleReason: 'Ưu tiên 1 & 2: GVCN 8A1 • Đang thiếu -70t/năm • Nhận trọn vẹn 2 tiết 8A1',
-  },
-  '7A1': {
-    teacherName: 'Nguyễn Văn Ngoan',
-    teacherCode: 'Ngoan.NV (7A1)',
-    roleReason: 'Né Tin học (Bùi Kim Phướng) • GVCN 7A1 • Đang thiếu -70t/năm',
-  },
-  '7A3': {
-    teacherName: 'Nguyễn Quốc Nguyễn',
-    teacherCode: 'Nguyễn.NQ (7A3)',
-    roleReason: 'Rút Trần Thị Cẩm (thừa +51t) • GVCN 7A3 • Đang thiếu -70t/năm',
-  },
-  '9A4': {
-    teacherName: 'Nguyễn Văn Tài',
-    teacherCode: 'Tài.NV (9A4)',
-    roleReason: 'Rút Lê Thái Phương (thừa +13t) • GVCN 9A4 • Đang thiếu -70t/năm',
-  },
-  '8A2': {
-    teacherName: 'Trần Phi Hải',
-    teacherCode: 'Hải.TP (8A2)',
-    roleReason: 'Ưu tiên 1: Thiếu nặng -143t/năm • GVCN 8A2 • Nhận trọn vẹn 2 tiết',
-  },
-  '9A3': {
-    teacherName: 'Trần Phi Hải',
-    teacherCode: 'Hải.TP (8A2)',
-    roleReason: 'Ưu tiên 1: Thiếu nặng -143t/năm • Rút Lê Thái Phương (thừa +13t) • Nhận 9A3',
-  },
-  '8A4': {
-    teacherName: 'Nguyễn Kim Ngân',
-    teacherCode: 'Ngân.NK (8A4)',
-    roleReason: 'GVCN 8A4 • Đang thiếu -24t/năm • Bù đủ chuẩn định mức (+2t)',
-  },
-  '9A2': {
-    teacherName: 'Trần Thị Hậu',
-    teacherCode: 'Hậu.TTH (9A2)',
-    roleReason: 'GVCN 9A2 • Đang thiếu -7t/năm • Rút Nguyễn Thị Cẩm Nhung (thừa)',
-  },
-  '8A3': {
-    teacherName: 'Trần Thị Hậu',
-    teacherCode: 'Hậu.TTH (9A2)',
-    roleReason: 'Đang thiếu -7t/năm • Tránh giao cô Xe (0t) bị thừa tiết',
-  },
-  '8A6': {
-    teacherName: 'Trần Thị Hậu',
-    teacherCode: 'Hậu.TTH (9A2)',
-    roleReason: 'Đang thiếu -7t/năm • Rút Huỳnh Thanh Dân (thừa +2t)',
-  },
-  '8A5': {
-    teacherName: 'Trần Thị Hậu',
-    teacherCode: 'Hậu.TTH (9A2)',
-    roleReason: 'Đang thiếu -7t/năm • Rút Võ Hoàng Toàn (thừa +39t) để giảm tải',
-  },
-  '6A4': {
-    teacherName: 'Nguyễn Thị Thắm',
-    teacherCode: 'Thắm.NT (6A2)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -7t/năm • Tránh giao Thầy Hùng (0t) bị thừa tiết',
-  },
-  '7A2': {
-    teacherName: 'Nguyễn Thành Tín',
-    teacherCode: 'Tín.NT (9A10)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -105t/năm • Né Tin học (Mai Phước Lộc) • Rút Cẩm (+51t)',
-  },
-  '6A3': {
-    teacherName: 'Trần Kim Phương',
-    teacherCode: 'Phương.TK (7A7)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -35t/năm • Né Tin học (Bùi Kim Phướng) • Rút Nhung (+2t)',
-  },
-  '6A6': {
-    teacherName: 'Nguyễn Thị Lụa',
-    teacherCode: 'Lụa.NT (6A10)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -35t/năm • Rút Lê Thị Bình (+70t) & Lê Kim Ngân (+51t)',
-  },
-  '7A4': {
-    teacherName: 'Lê Văn Chính',
-    teacherCode: 'Chính.LV (7A9)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -35t/năm • Cùng Tổ GDTC • Tránh giao Ẩn (0t) • Rút Cẩm (+51t)',
-  },
-  '7A5': {
-    teacherName: 'Châu Thị Kim Hà',
-    teacherCode: 'Hà.CTK',
-    roleReason: 'Ưu tiên 1: Đang thiếu -105t/năm • Rút Lê Thái Phương (+13t) & Cẩm (+51t)',
-  },
-  '9A5': {
-    teacherName: 'Trương Văn Nghĩa',
-    teacherCode: 'Nghĩa.TV (TP)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -70t/năm • Rút Hồ Mai Thảo (+35t) & Phương (+13t)',
-  },
-  '6A1': {
-    teacherName: 'Đinh Thị Giàu',
-    teacherCode: 'Giàu.ĐT (9A8)',
-    roleReason: 'Ưu tiên 1: Đang thiếu -26t/năm • Rút Hồ Thị Ngọc Tài (+15t) & Nhung (+2t)',
-  },
-};
-
 // =========================================================================
-// MÔN TRÍ TUỆ NHÂN TẠO (AI) - 12 TIẾT / NĂM / LỚP (THEO FILE EXCEL TUẦN 11)
-// - Thời lượng: 12 tiết/lớp, mỗi tuần dạy 1 tiết bắt đầu từ Tuần 15 đến Tuần 26 (12 tuần x 1t = 12t)
-// - Phân công đủ 53/53 lớp theo đúng bảng Excel dự thảo của Ban Giám Hiệu
+// MÔN TRÍ TUỆ NHÂN TẠO (AI) - 12 TIẾT / NĂM / LỚP
+// - Thời lượng: 12 tiết/lớp, mỗi tuần dạy 1 tiết từ Tuần 19 đến Tuần 30 (12 tuần x 1t = 12t)
+// - Phân công đủ 53/53 lớp theo đúng phương án chốt của Ban Giám Hiệu
 // =========================================================================
 export const DEFAULT_AI_CLASS_ASSIGNMENTS: Record<
   string,
@@ -624,92 +513,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     });
 
     return out;
-  };
-
-  // Helper: Create the Week 11 Draft Plan directly from official actual teaching + Excel W11 assignments
-  const createWeek11DraftPlan = (): Record<number, SchoolTimetable> => {
-    const plan: Record<number, SchoolTimetable> = {};
-    const defaultGddpMap: Record<string, string> = {};
-    Object.keys(DEFAULT_GDDP_CLASS_ASSIGNMENTS).forEach((c) => {
-      defaultGddpMap[c] = DEFAULT_GDDP_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-    const defaultAiMap: Record<string, string> = {};
-    Object.keys(DEFAULT_AI_CLASS_ASSIGNMENTS).forEach((c) => {
-      defaultAiMap[c] = DEFAULT_AI_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-
-    const tLookup = new Map(teachers.map((t) => [t.id, t]));
-    const tuan = tLookup.get('tch-ls-7');
-    const dinh = tLookup.get('tch-ls-11');
-
-    for (let w = 1; w <= 35; w++) {
-      const sourceSlots = getSlotsForWeek(w, weeklyTimetables, timetable);
-      // Tuần 1 đến Tuần 10: Giữ nguyên 100% số tiết đã thực dạy
-      if (w < 11) {
-        plan[w] = {
-          id: `draft-tkb-week-${w}`,
-          academicYear: config.academicYear,
-          semester: 'HK1',
-          weekNumber: w,
-          slots: [...sourceSlots],
-          updatedAt: Date.now(),
-        };
-        continue;
-      }
-
-      // Từ Tuần 11 đến Tuần 35:
-      // 1. Điều chuyển Địa lí (Tuấn nhận 7A2-7A4 từ Đỉnh; Đỉnh nhận 9A2-9A4 từ Lý; Lý giảm 9A2-9A4) áp dụng TỪ TUẦN 13
-      //    (Tuần 11 và Tuần 12 giữ nguyên phân công Địa lí gốc do TKB thực tế chưa đổi)
-      const lsdlUpdated = sourceSlots
-        .filter(
-          (s) =>
-            s.subjectId !== 'sub-gddp' &&
-            !s.subjectName?.toLowerCase().includes('địa phương') &&
-            s.subjectId !== 'sub-ai' &&
-            !s.subjectName?.toLowerCase().includes('trí tuệ')
-        )
-        .map((s) => {
-          const isDia =
-            s.subjectId === 'sub-dia' ||
-            s.subjectName?.toLowerCase().includes('địa lí') ||
-            s.subjectName?.toLowerCase().includes('địa lý');
-          if (!isDia || w < 13) return s;
-
-          if (['7A2', '7A3', '7A4'].includes(s.className || '') && tuan) {
-            return {
-              ...s,
-              teacherId: tuan.id,
-              teacherName: tuan.name,
-              teacherCode: tuan.code,
-            };
-          }
-          if (['9A2', '9A3', '9A4'].includes(s.className || '') && dinh) {
-            return {
-              ...s,
-              teacherId: dinh.id,
-              teacherName: dinh.name,
-              teacherCode: dinh.code,
-            };
-          }
-          return s;
-        });
-
-      // 2. Gắn GDĐP (W11-W27: 2t/tuần, W28: 1t/tuần = đủ 35t)
-      const gddpSlots = buildGddpSlotsForWeek(w, defaultGddpMap, 'FROM_WEEK_11_2T');
-      // 3. Gắn AI (W19-W30: 1t/tuần = đủ 12t)
-      const aiSlots = buildAiSlotsForWeek(w, defaultAiMap);
-
-      plan[w] = {
-        id: `draft-tkb-week-${w}`,
-        academicYear: config.academicYear,
-        semester: w <= 18 ? 'HK1' : 'HK2',
-        weekNumber: w,
-        slots: [...lsdlUpdated, ...gddpSlots, ...aiSlots],
-        updatedAt: Date.now(),
-      };
-    }
-
-    return plan;
   };
 
   // Helper: Get live active GDĐP & AI class-teacher maps from Official "Số tiết thực dạy"
@@ -1179,11 +982,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     }
   };
 
-  // Active Workspace / Tool Selector (None, Reassign, GDDP, AI, Strategy, Diff)
-  const [activeWorkspace, setActiveWorkspace] = useState<
-    'NONE' | 'REASSIGN' | 'GDDP' | 'AI' | 'STRATEGY' | 'DIFF'
-  >('NONE');
-
   // State for Quick Reassignment Modal & Panel
   const [isReassignModalOpen, setIsReassignModalOpen] = useState(false);
   const [isReassignDrawerOpen, setIsReassignDrawerOpen] = useState(false);
@@ -1243,7 +1041,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
   // AI Assignment Drawer & Custom class-teacher mapping
   const [isAiAssignmentDrawerOpen, setIsAiAssignmentDrawerOpen] = useState(false);
-  const [isStrategyDrawerOpen, setIsStrategyDrawerOpen] = useState(false);
   const [aiCampusFilterTab, setAiCampusFilterTab] = useState<'ALL' | 'THPT' | 'THCS_DBK' | 'THCS_TK'>('ALL');
   const [aiCustomClassTeacherMap, setAiCustomClassTeacherMap] = useState<Record<string, string>>(() => {
     const cached = loadDraftLocalCache();
@@ -1272,32 +1069,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   const teacherMap = useMemo(() => new Map(teachers.map((t) => [t.id, t])), [teachers]);
   const teacherByName = useMemo(() => new Map(teachers.map((t) => [t.name, t])), [teachers]);
   const departmentMap = useMemo(() => new Map(departments.map((d) => [d.id, d.name])), [departments]);
-
-  // Fill teacherId in CONSOLIDATION_19_CLASSES_MAP
-  useEffect(() => {
-    Object.keys(CONSOLIDATION_19_CLASSES_MAP).forEach((cName) => {
-      const entry = CONSOLIDATION_19_CLASSES_MAP[cName];
-      const match = teacherByName.get(entry.teacherName);
-      if (match) {
-        entry.teacherId = match.id;
-      }
-    });
-  }, [teacherByName]);
-
-  // Check if HĐTN is already consolidated in the draft
-  const isHdtnConsolidatedInDraft = useMemo(() => {
-    const sampleWeekSlots =
-      draftWeeklyTimetables[10]?.slots ||
-      draftWeeklyTimetables[currentWeek]?.slots ||
-      [];
-    const slots8A1Hdtn = sampleWeekSlots.filter(
-      (s) =>
-        (s.className === '8A1' || s.classId === 'cls-8a1') &&
-        (s.subjectId.includes('hdtn') || s.subjectName.includes('HĐTNHN'))
-    );
-    const uniqueTeachers = new Set(slots8A1Hdtn.map((s) => s.teacherName));
-    return uniqueTeachers.size === 1 && uniqueTeachers.has('Nguyễn Thái Hùng');
-  }, [draftWeeklyTimetables, currentWeek]);
 
   // =========================================================================
   // OFFICIAL CALCULATION ENGINE: RUN WORKLOAD ENGINE FOR BASELINE & DRAFT
@@ -1520,8 +1291,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             ? `Tuần ${w}: ${matchedRule.reason}`
             : isDiaSwap
             ? `Điều chuyển Địa lí từ Tuần ${w} (${base.teacherName} ➔ ${draftSlot.teacherName})`
-            : CONSOLIDATION_19_CLASSES_MAP[clsName]?.roleReason ||
-              `Từ Tuần ${w}: Đổi GV (${base.teacherName} ➔ ${draftSlot.teacherName})`;
+            : `Từ Tuần ${w}: Đổi GV (${base.teacherName} ➔ ${draftSlot.teacherName})`;
 
           diffs.push({
             slotId: `${draftSlot.id}_w${w}_${draftSlot.teacherId}`,
@@ -1813,92 +1583,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return map;
   }, [teacherDeltas, totalSlotChangesCount]);
 
-  // 1. ACTION: Pilot Consolidate 19 classes HĐTNHN
-  const handleApplyHdtnConsolidation = () => {
-    // Note: Do not use window.confirm in iframe sandbox as it is silently blocked by browsers
-    const baseSlots = baselineSlots;
-    const nextDraft: Record<number, SchoolTimetable> = {};
-    let totalUpdatedSlotsCount = 0;
-
-    for (let w = 1; w <= 35; w++) {
-      const existing = draftWeeklyTimetables[w];
-      const sourceSlots =
-        existing?.slots && existing.slots.length > 0 ? existing.slots : baseSlots;
-
-      // Tuần 1 đến 9: Đã thực dạy xong, giữ nguyên 100% không thay đổi!
-      if (w < 10) {
-        nextDraft[w] = {
-          id: `draft-tkb-week-${w}`,
-          academicYear: config.academicYear,
-          semester: 'HK1',
-          weekNumber: w,
-          slots: [...sourceSlots],
-          updatedAt: Date.now(),
-        };
-        continue;
-      }
-
-      // Tuần 10 đến 35: Áp dụng phân công mới gom 19 lớp về 1 người dạy
-      const updatedSlots = sourceSlots.map((slot) => {
-        const isHdtn =
-          (slot.subjectId && slot.subjectId.toLowerCase().includes('hdtn')) ||
-          (slot.subjectName &&
-            (slot.subjectName.toLowerCase().includes('hđtn') ||
-              slot.subjectName.toLowerCase().includes('trải nghiệm') ||
-              slot.subjectName.toLowerCase().includes('chuyên đề') ||
-              slot.subjectName.toLowerCase().includes('quy mô lớp')));
-
-        if (!isHdtn) return slot;
-
-        const targetConsolidation = CONSOLIDATION_19_CLASSES_MAP[slot.className];
-        if (!targetConsolidation) return slot;
-
-        const targetTeacher =
-          teacherByName.get(targetConsolidation.teacherName) ||
-          (targetConsolidation.teacherId
-            ? teacherMap.get(targetConsolidation.teacherId)
-            : null);
-
-        if (!targetTeacher) return slot;
-
-        if (slot.teacherName !== targetTeacher.name) {
-          if (w === 10) totalUpdatedSlotsCount++;
-          return {
-            ...slot,
-            teacherId: targetTeacher.id,
-            teacherName: targetTeacher.name,
-            teacherCode: targetTeacher.code,
-          };
-        }
-        return slot;
-      });
-
-      nextDraft[w] = {
-        id: `draft-tkb-week-${w}`,
-        academicYear: config.academicYear,
-        semester: w <= 18 ? 'HK1' : 'HK2',
-        weekNumber: w,
-        slots: updatedSlots,
-        updatedAt: Date.now(),
-      };
-    }
-
-    persistDraft(nextDraft);
-    setIsDiffDrawerOpen(true);
-    setActionBannerMessage({
-      type: 'success',
-      title: 'Đã hoàn tất thí điểm gom 19 lớp HĐTNHN về 1 giáo viên duy nhất (Từ Tuần 10)!',
-      detail: `Áp dụng thay đổi từ Tuần 10 đến Tuần 35 (26 tuần thực dạy). Tuần 1 đến 9 đã dạy được bảo toàn nguyên trạng. Đã gom trọn vẹn 19 lớp cho người thiếu tiết cả năm & GVCN, né 100% môn Tin học và không giao thêm cho người thừa tiết.`,
-    });
-
-    if (onShowToast) {
-      onShowToast(
-        `✓ Đã thí điểm gom 19 lớp HĐTNHN áp dụng từ Tuần 10 đến Tuần 35! Bảng đối soát chi tiết đã được cập nhật ngay bên dưới.`
-      );
-    }
-  };
-
-  // 2. ACTION: Sync 100% from live Official "Số tiết thực dạy" + Inject projected CK1, GK2, CK2 Proctoring
+  // 1. ACTION: Sync 100% from live Official "Số tiết thực dạy" + Inject projected CK1, GK2, CK2 Proctoring
   const handleSyncFromActualWith3Rounds = () => {
     const freshDraft = createCleanDraftFromActual();
     const liveGddp = getLiveOfficialGddpMap();
@@ -1957,37 +1642,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       onShowToast('✓ Đã làm sạch Dự thảo khớp 100% Số tiết thực dạy!');
     }
   };
-
-  // 2b. ACTION: Reset draft back to Week 11 Excel Plan
-  const handleResetToWeek11Plan = () => {
-    const defaultGddp: Record<string, string> = {};
-    Object.keys(DEFAULT_GDDP_CLASS_ASSIGNMENTS).forEach((c) => {
-      defaultGddp[c] = DEFAULT_GDDP_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-    const defaultAi: Record<string, string> = {};
-    Object.keys(DEFAULT_AI_CLASS_ASSIGNMENTS).forEach((c) => {
-      defaultAi[c] = DEFAULT_AI_CLASS_ASSIGNMENTS[c].teacherId;
-    });
-    setGddpCustomClassTeacherMap(defaultGddp);
-    setAiCustomClassTeacherMap(defaultAi);
-    setGddpScope('FROM_WEEK_11_2T');
-
-    const w11Plan = createWeek11DraftPlan();
-    persistDraft(w11Plan, defaultGddp, defaultAi, 'Khôi phục Dự thảo Tuần 11 chuẩn theo Excel', draftProctoringPeriods);
-
-    setActionBannerMessage({
-      type: 'success',
-      title: 'Đã nạp lại toàn bộ Dự thảo (GDĐP T11+, Đổi Địa lí T13+, AI T19+)!',
-      detail:
-        'Tuần 1–12 giữ nguyên Địa lí gốc; từ Tuần 13+: áp dụng định mức TT 99/2026 & đổi Địa lí 7A2-7A4 sang Thầy Tuấn, 9A2-9A4 sang Cô Đỉnh (Cô Lý giảm 9A2-9A4); GDĐP 2t/tuần T11-T27 & 1t T28 (= 35t); AI 1t/tuần T19-T30 (= 12t).',
-    });
-
-    if (onShowToast) {
-      onShowToast('✓ Đã khôi phục Dự thảo theo đúng bảng Excel (Địa lí áp dụng từ Tuần 13) và lưu Đám Mây!');
-    }
-  };
-
-  const handleResetToOfficialWeek8 = handleSyncFromActualWith3Rounds;
 
   // 2c. ACTION: Restore the 80-row balanced plan (2 mốc T19 & T28) + 882t TN + 3 rounds of proctoring
   const handleResetToBalancedPlan = () => {
@@ -2853,20 +2507,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   {totalSlotChangesCount}
                 </span>
               )}
-            </button>
-
-            {/* Companion Tool 5: Hiến Kế Tin Học & AI */}
-            <button
-              onClick={() => setIsStrategyDrawerOpen(!isStrategyDrawerOpen)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 ${
-                isStrategyDrawerOpen
-                  ? 'bg-amber-400 text-slate-950 font-black'
-                  : 'bg-white/10 hover:bg-white/20 text-amber-200 hover:text-white border border-amber-400/30'
-              }`}
-              title="Xem chuyên đề hiến kế & bộ giải pháp chiến lược tối ưu định mức môn Tin học (không thừa giờ)"
-            >
-              <Lightbulb className="w-3.5 h-3.5 text-amber-300 fill-amber-300" />
-              <span>Hiến Kế Tin Học</span>
             </button>
 
             {/* Publish GDĐP, AI & Địa lí to Official Số Tiết Thực Dạy */}
@@ -4154,402 +3794,6 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         </div>
       )}
 
-      {/* 1.6. STRATEGIC RECOMMENDATIONS & SIMULATION DASHBOARD (CHUYÊN ĐỀ HIẾN KẾ & BỘ GIẢI PHÁP TỐI ƯU MÔN TIN HỌC) */}
-      {isStrategyDrawerOpen && (
-        <div className="bg-gradient-to-br from-amber-950/90 via-slate-900 to-indigo-950 text-white rounded-2xl p-4 sm:p-5 shadow-lg border border-amber-500/40 space-y-4 animate-in fade-in slide-in-from-top-2 duration-200">
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-gradient-to-tr from-amber-500 to-yellow-500 text-slate-950 rounded-xl shadow-md">
-                <Lightbulb className="w-6 h-6 fill-current" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-                    Chuyên Đề Hiến Kế & Bộ Giải Pháp Chiến Lược: Tối Ưu Hóa Định Mức Môn Tin Học & AI
-                  </h3>
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-black text-xs flex items-center gap-1 shadow-2xs">
-                    <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                    Chống Bội Chi Thừa Giờ & Vượt Trần 200 Giờ
-                  </span>
-                </div>
-                <p className="text-xs text-amber-100/90 mt-1 max-w-4xl leading-relaxed">
-                  Căn cứ <b>Thông tư 28/2009/TT-BGDĐT</b>, <b>Thông tư 15/2020/TT-BGDĐT</b> và <b>Thông tư 20/2023/TT-BGDĐT</b> về định mức tiết dạy, chế độ giảm trừ kiêm nhiệm và cơ chế phân công giảng dạy liên cấp trong trường phổ thông nhiều cấp học.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 self-start sm:self-center shrink-0 flex-wrap">
-              <button
-                type="button"
-                onClick={handleApplyComprehensiveStrategicPlan}
-                className="px-4 py-2 bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-400 hover:from-amber-500 hover:to-teal-500 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-                title="Bấm để áp dụng trọn vẹn toàn bộ 4 giải pháp chiến lược vào bản dự thảo ngay tức thì"
-              >
-                <Sparkles className="w-4 h-4 fill-current" />
-                Áp Dụng Toàn Diện 4 Hiến Kế
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsStrategyDrawerOpen(false)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white transition-colors cursor-pointer"
-                title="Thu gọn chuyên đề hiến kế"
-              >
-                <ChevronUp className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {/* 1. Root Cause Breakdown (Báo động thực trạng) */}
-          <div className="bg-white/5 rounded-xl p-3.5 border border-amber-500/20 space-y-2">
-            <div className="flex items-center gap-2 text-xs font-black text-amber-300 uppercase tracking-wide">
-              <AlertCircle className="w-4 h-4 text-rose-400" />
-              <span>Báo Động Thực Trạng: Vì Sao Môn Tin Học Bị Thừa Giờ Khổng Lồ (+280t Đến +420t/Năm)?</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs text-slate-200">
-              <div className="bg-black/30 p-2.5 rounded-lg border border-white/5 space-y-1">
-                <div className="font-bold text-rose-300 flex items-center gap-1">
-                  <span>1. Nghịch Lý Bị Kẹp Định Mức Do Làm GVCN</span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Cả 3 giáo viên Tin học THCS (<b>Cô Phướng</b> - 6A3, <b>Thầy Hậu</b> - 8A9, <b>Thầy Lộc</b> - 7A2) đều bị phân làm GVCN, kéo định mức xuống <b>16 tiết/tuần (TT 99/2026)</b>. Trong khi số lớp Tin học tại chỗ quá đông (24 lớp DBK, 15 lớp TK), khiến toàn bộ 4 tiết/tuần định mức bị biến thành <b>tiết thừa giờ phải trả tiền (+140t/năm/người)</b>!
-                </p>
-              </div>
-
-              <div className="bg-black/30 p-2.5 rounded-lg border border-white/5 space-y-1">
-                <div className="font-bold text-amber-300 flex items-center gap-1">
-                  <span>2. Mất Cân Đối Giữa THPT & THCS</span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Điểm chính THPT có 3 GV Tin học (Hiếu, Liên, Diễm) cho 14 lớp (tải nhẹ 10-14t/tuần). <b>Thầy Hiếu</b> (ĐM 18t - 4t kiêm nhiệm = 14t/w) hiện vẫn đang <b>thiếu {Math.abs(baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0)} tiết/năm</b>. Ngược lại, <b>Thầy Hậu</b> một mình gánh trọn 15 lớp Tân Kiều và <b>Cô Phướng</b> gánh 18 lớp DBK (vượt trần 200h luật định)!
-                </p>
-              </div>
-
-              <div className="bg-black/30 p-2.5 rounded-lg border border-white/5 space-y-1">
-                <div className="font-bold text-purple-300 flex items-center gap-1">
-                  <span>3. Nguy Cơ "Vỡ Quỹ Thời Gian" Khi Thêm Môn AI</span>
-                </div>
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Môn Trí Tuệ AI (12 tiết từ Tuần 19–30 x 53 lớp = <b>636 tiết toàn trường</b>). Nếu dồn tiếp cho GV Tin học cơ sở mà không tái cấu trúc, Điểm THCS Đốc Binh Kiều và Tân Kiều sẽ rơi vào tình trạng kiệt sức và vượt ngân sách chi trả phụ cấp thừa giờ!
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Four Strategic Pillars (4 Trụ cột hiến kế) */}
-          <div className="space-y-2.5">
-            <div className="text-xs font-black text-amber-300 uppercase tracking-wide flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-amber-400 fill-current" />
-              <span>4 Hiến Kế Chiến Lược Căn Cơ Đã Được Cụ Thể Hóa & Tính Toán:</span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              {/* Hiến Kế 1 */}
-              <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-xl border border-amber-400/30 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-amber-300 flex items-center gap-1.5 text-xs">
-                    <span className="w-5 h-5 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center font-black text-[11px]">1</span>
-                    "Giải Phóng Định Mức": Rút Kiêm Nhiệm Chủ Nhiệm Cho GV Tin Học
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
-                    Giảm ngay 140t/người
-                  </span>
-                </div>
-                <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
-                  <p>
-                    • <b>Hành động:</b> Rút vai trò GVCN lớp 6A3 của Cô Bùi Kim Phướng và lớp 8A9 của Thầy Lê Phước Hậu. Chuyển giao chủ nhiệm cho các thầy cô bộ môn đang <b>thiếu tiết nặng</b> như Thầy Trần Phi Hải, Thầy Nguyễn Thành Tín, Cô Châu Thị Kim Hà, Thầy Trương Văn Nghĩa.
-                  </p>
-                  <p className="text-amber-200">
-                    • <b>Hiệu quả kép:</b> Trả lại định mức chuẩn 20 tiết/tuần (theo TT 99/2026). Giảm ngay lập tức <b>140 tiết thừa giờ/người/năm</b> (tiết kiệm ngân sách tối thiểu 280-420 tiết). Đồng thời giáo viên nhận lớp chủ nhiệm cũng lập tức bù thêm tiết thiếu!
-                  </p>
-                </div>
-              </div>
-
-              {/* Hiến Kế 2 */}
-              <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-xl border border-blue-400/30 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-blue-300 flex items-center gap-1.5 text-xs">
-                    <span className="w-5 h-5 rounded-full bg-blue-400 text-slate-950 flex items-center justify-center font-black text-[11px]">2</span>
-                    "Dạy Chéo Cấp": Thầy Cô THPT Chi Viện Điểm THCS Tân Kiều
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 font-bold text-[10px]">
-                    Căn cứ TT 99/2026
-                  </span>
-                </div>
-                <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
-                  <p>
-                    • <b>Hành động:</b> Cử <b>Thầy Nguyễn Trung Hiếu</b> (Tổ phó Tin học THPT + CNTT 3t, đang thiếu {Math.abs(baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0)}t/năm) từ Điểm chính xuống hỗ trợ Điểm THCS Tân Kiều: nhận dạy chéo 8 lớp (Khối 8: 8A7-8A10 và Khối 9: 9A7-9A10).
-                  </p>
-                  <p className="text-blue-200">
-                    • <b>Sắp xếp TKB:</b> Bố trí toàn bộ các tiết của Thầy Hiếu tại Tân Kiều tập trung trọn vẹn trong <b>1 ngày (ví dụ Thứ Năm)</b> hoặc 2 buổi sáng. Thầy Hiếu bù đủ định mức 14t/tuần (18t - 4t), Thầy Hậu giảm tải từ 23t xuống 10.5t/tuần, chấm dứt kiệt sức!
-                  </p>
-                </div>
-              </div>
-
-              {/* Hiến Kế 3 */}
-              <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-xl border border-purple-400/30 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-purple-300 flex items-center gap-1.5 text-xs">
-                    <span className="w-5 h-5 rounded-full bg-purple-400 text-slate-950 flex items-center justify-center font-black text-[11px]">3</span>
-                    "Cân Bằng Nội Bộ 50/50" Tại Điểm Đốc Binh Kiều (Thầy Lộc & Cô Phướng)
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold text-[10px]">
-                    12 lớp - 12 lớp
-                  </span>
-                </div>
-                <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
-                  <p>
-                    • <b>Hành động:</b> Chia đều 24 lớp DBK:
-                    <br />- <b>Thầy Mai Phước Lộc:</b> Phụ trách Khối 7 (6 lớp) + nhận thêm Khối 8 (6 lớp) = 12 lớp Tin học & AI.
-                    <br />- <b>Cô Bùi Kim Phướng:</b> Phụ trách Khối 6 (6 lớp) + Khối 9 (6 lớp) = 12 lớp Tin học & AI.
-                  </p>
-                  <p className="text-purple-200">
-                    • <b>Hiệu quả:</b> Cả 2 thầy cô dạy đúng 18 tiết/tuần (dưới định mức 20t), không ai bị dồn việc, công bằng tuyệt đối.
-                  </p>
-                </div>
-              </div>
-
-              {/* Hiến Kế 4 */}
-              <div className="bg-white/10 backdrop-blur-xs p-3.5 rounded-xl border border-emerald-400/30 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-emerald-300 flex items-center gap-1.5 text-xs">
-                    <span className="w-5 h-5 rounded-full bg-emerald-400 text-slate-950 flex items-center justify-center font-black text-[11px]">4</span>
-                    Ban Giám Hiệu Trực Tiếp Tham Gia Giảng Dạy Môn AI (Thầy Trí - PHT)
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
-                    Chuẩn 3t/tuần
-                  </span>
-                </div>
-                <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
-                  <p>
-                    • <b>Hành động:</b> <b>Thầy Nguyễn Minh Trí (PHT)</b> trực tiếp nhận các lớp AI tại Điểm chính / THCS (bắt đầu từ Tuần 19).
-                  </p>
-                  <p className="text-emerald-200">
-                    • <b>Hiệu quả:</b> Hoàn thành xuất sắc nhiệm vụ giảng dạy thực tế 3t/tuần của PHT theo TT 99/2026, vừa giải phóng 24-36 tiết cho GV Tin học THPT để thầy cô có quỹ thời gian chi viện cho 2 điểm THCS.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Interactive Simulation Matrix (Bảng so sánh trước vs sau) */}
-          <div className="bg-white rounded-xl text-slate-900 overflow-hidden border border-amber-200 shadow-sm p-3.5 space-y-2">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-2">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-amber-600" />
-                <span className="font-black text-xs text-slate-900">
-                  Bảng Mô Phỏng Đối Soát: Tình Trạng Giáo Viên Tin Học & AI (TRƯỚC vs SAU KHI ÁP DỤNG HIẾN KẾ)
-                </span>
-              </div>
-              <span className="text-[11px] text-slate-500 font-medium">
-                (Số liệu đối chiếu chuẩn TT 99/2026 trên chu kỳ 35 tuần & 12 tuần môn AI từ T19–T30)
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px] border-b border-slate-300">
-                    <th className="py-2 px-3">Giáo Viên</th>
-                    <th className="py-2 px-3">Điểm Trường</th>
-                    <th className="py-2 px-3 text-center">Định Mức</th>
-                    <th className="py-2 px-3 text-center">Hiện Trạng (Tuần 13)</th>
-                    <th className="py-2 px-3 text-center text-rose-700 bg-rose-50">Trước Hiến Kế (Nguy cơ)</th>
-                    <th className="py-2 px-3 text-center text-emerald-800 bg-emerald-50">Sau Khi Áp Dụng Hiến Kế</th>
-                    <th className="py-2 px-3">Đánh Giá & Lợi Ích Mang Lại</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
-                  {/* Thầy Mai Phước Lộc */}
-                  <tr className="hover:bg-amber-50/50 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
-                      <GraduationCap className="w-4 h-4 text-amber-600 shrink-0" />
-                      <div>
-                        <span>Thầy Mai Phước Lộc</span>
-                        <div className="text-[10px] text-slate-500 font-normal">GVCN 7A2 • Dạy Tin học 7</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">THCS Đốc Binh Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">16t (CN) / 20t</td>
-                    <td className="py-2 px-3 text-center font-mono">9t/w (6 lớp)</td>
-                    <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-semibold text-[11px]">
-                      Thiếu giờ nghiêm trọng
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Nhận K7 + K8 (12 lớp AI = 144t)
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-slate-700">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold mr-1">Tối ưu</span>
-                      Dạy 18t/w (K7+K8), cân bằng 50/50 với Cô Phướng, không bị quá tải.
-                    </td>
-                  </tr>
-
-                  {/* Cô Bùi Kim Phướng */}
-                  <tr className="hover:bg-amber-50/50 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-pink-500 shrink-0" />
-                      <div>
-                        <span>Cô Bùi Kim Phướng</span>
-                        <div className="text-[10px] text-slate-500 font-normal">GVCN 6A3 • Dạy Tin học 6,8,9</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">THCS Đốc Binh Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">16t (CN) -&gt; 20t</td>
-                    <td className="py-2 px-3 text-center font-mono text-rose-600 font-bold">27t/w (18 lớp)</td>
-                    <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-black text-[11px]">
-                      Thừa rất cao (Vượt trần 200h)
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Rút CN + Còn 12 lớp (18t/w)
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-slate-700">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold mr-1">Thoát quá tải</span>
-                      Giảm 140t thừa do rút CN, Thầy Lộc chia sẻ K8, trở về mức an toàn chuẩn.
-                    </td>
-                  </tr>
-
-                  {/* Thầy Lê Phước Hậu */}
-                  <tr className="hover:bg-amber-50/50 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-cyan-500 shrink-0" />
-                      <div>
-                        <span>Thầy Lê Phước Hậu</span>
-                        <div className="text-[10px] text-slate-500 font-normal">GVCN 8A9 • Dạy toàn bộ TK</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">THCS Tân Kiều</td>
-                    <td className="py-2 px-3 text-center font-mono">16t (CN) -&gt; 20t</td>
-                    <td className="py-2 px-3 text-center font-mono text-rose-600 font-bold">23t/w (15 lớp)</td>
-                    <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-black text-[11px]">
-                      Thừa giờ cao (Gánh 1 mình)
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Rút CN + Còn 7 lớp K6-7 (10.5t)
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-slate-700">
-                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 font-bold mr-1">Cứu nguy</span>
-                      Thầy Hiếu THPT gánh hộ 8 lớp K8-K9, Thầy Hậu hồi phục sức khỏe giảng dạy.
-                    </td>
-                  </tr>
-
-                  {/* Thầy Nguyễn Trung Hiếu */}
-                  <tr className="hover:bg-amber-50/50 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-blue-500 shrink-0" />
-                      <div>
-                        <span>Thầy Nguyễn Trung Hiếu</span>
-                        <div className="text-[10px] text-slate-500 font-normal">Tổ phó + CNTT 3t THPT</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">THPT -&gt; Chi viện TK</td>
-                    <td className="py-2 px-3 text-center font-mono">14t/tuần (18-4)</td>
-                    <td className="py-2 px-3 text-center font-mono text-amber-600">~10t/w</td>
-                    <td className="py-2 px-3 text-center text-rose-700 bg-rose-50/60 font-semibold text-[11px]">
-                      Thiếu {baseWorkloadMap.get('tch-av-2')?.semesterBalance ?? 0}t/năm (Sâu)
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Chi viện 8 lớp TK (Dồn 1 ngày)
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-slate-700">
-                      <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 font-bold mr-1">Chi viện</span>
-                      Bù đủ 100% định mức, xóa hoàn toàn thiếu tiết, khẳng định vai trò Tổ phó.
-                    </td>
-                  </tr>
-
-                  {/* Thầy Nguyễn Minh Trí */}
-                  <tr className="hover:bg-amber-50/50 transition-colors bg-purple-50/40">
-                    <td className="py-2.5 px-3 font-bold text-purple-950 flex items-center gap-1.5">
-                      <UserCheck className="w-4 h-4 text-purple-700 shrink-0" />
-                      <div>
-                        <span>Thầy Nguyễn Minh Trí</span>
-                        <div className="text-[10px] text-purple-600 font-semibold">Phó Hiệu Trưởng (PHT)</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">Điểm chính THPT</td>
-                    <td className="py-2 px-3 text-center font-mono">3t/tuần</td>
-                    <td className="py-2 px-3 text-center font-mono">2t/w (HĐTN)</td>
-                    <td className="py-2 px-3 text-center text-amber-700 bg-amber-50/60 font-medium text-[11px]">
-                      {baseWorkloadMap.get('tch-bgh-2')?.semesterBalance ?? 0}t/năm
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Dạy 2 lớp AI (12CB4, 12CB5)
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-purple-950 font-semibold">
-                      <span className="px-1.5 py-0.5 rounded bg-purple-200 text-purple-900 font-bold mr-1">Gương mẫu</span>
-                      Đạt đủ chuẩn 3t/w theo TT 99/2026, giảm tải GV Tin THPT để thầy cô có thời gian chi viện THCS.
-                    </td>
-                  </tr>
-
-                  {/* Cô Liên & Diễm */}
-                  <tr className="hover:bg-amber-50/50 transition-colors">
-                    <td className="py-2.5 px-3 font-bold text-slate-900 flex items-center gap-1.5">
-                      <div className="w-2 h-2 rounded-full bg-purple-400 shrink-0" />
-                      <div>
-                        <span>Cô Liên & Cô Diễm</span>
-                        <div className="text-[10px] text-slate-500 font-normal">GV Tin học 11 & 10 (THPT)</div>
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-700">Điểm chính THPT</td>
-                    <td className="py-2 px-3 text-center font-mono">15t (CN)</td>
-                    <td className="py-2 px-3 text-center font-mono">12t/w</td>
-                    <td className="py-2 px-3 text-center text-slate-600 font-medium text-[11px]">
-                      Cân đối (TT 99/2026)
-                    </td>
-                    <td className="py-2 px-3 text-center text-emerald-800 bg-emerald-50/80 font-black text-[11px]">
-                      Dạy AI Khối 11 & Khối 10
-                    </td>
-                    <td className="py-2 px-3 text-[11px] text-slate-700">
-                      <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-900 font-bold mr-1">Ổn định</span>
-                      Giữ nguyên ổn định chuyên môn, sẵn sàng hỗ trợ chuyên đề cho cấp THCS.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Quick action bar inside table */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-              <span className="text-[11px] font-bold text-slate-700">
-                Lựa chọn phương án áp dụng nhanh:
-              </span>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={handleApplyComprehensiveStrategicPlan}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs rounded-lg shadow-xs transition-all flex items-center gap-1 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Áp Dụng Toàn Diện (Khuyên Dùng)
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handlePresetLocClasses([
-                      '7A1', '7A2', '7A3', '7A4', '7A5', '7A6',
-                      '8A1', '8A2', '8A3', '8A4', '8A5', '8A6',
-                    ])
-                  }
-                  className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-lg border border-slate-300 transition-all cursor-pointer"
-                >
-                  Chỉ Cân Bằng Đốc Binh Kiều (Thầy Lộc 12l - Cô Phướng 12l)
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    handlePresetHieuCrossCampus([
-                      '12CB1', '12CB2', '12CB3', '10CB5',
-                      '8A7', '8A8', '8A9', '8A10', '9A7', '9A8', '9A9', '9A10',
-                    ])
-                  }
-                  className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-lg border border-slate-300 transition-all cursor-pointer"
-                >
-                  Chỉ Thầy Hiếu Chi Viện Tân Kiều (8 lớp K8-K9)
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         {/* Panel Header */}
         <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -4573,7 +3817,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                So sánh trực tiếp giữa <b>Số Tiết Thực Dạy hiện hành</b> với <b>Bản Dự thảo mới (Tuần 11+)</b> • Thể hiện rõ ai tăng tiết, ai giảm tiết và chi tiết từng lớp điều chỉnh
+                So sánh trực tiếp giữa <b>Số Tiết Thực Dạy hiện hành</b> với <b>Bản Dự thảo mới (2 Mốc Tuần 19 &amp; Tuần 28)</b> • Thể hiện rõ ai tăng tiết, ai giảm tiết và chi tiết từng lớp điều chỉnh
               </p>
             </div>
           </div>
