@@ -226,6 +226,50 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
   'tch-t-7': 24,     // Võ Thị Ngọc Hương (Toán 12CB3 - 1 lớp × 24t)
 };
 
+/**
+ * Mức tối đa Ôn thi tốt nghiệp THPT trong Bản Dự Thảo (80 dòng / 2 mốc T19 & T28):
+ * - Rút Thầy Cao Văn Tùng khỏi danh sách TN (24t -> 0t)
+ * - Phân bổ tối đa quỹ TN cho 16 GV còn lại = 882 tiết (0/33 GV THPT thừa giờ)
+ */
+export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
+  'tch-khtn-5': 0,   // Cao Văn Tùng (rút khỏi TN, nhận 11CB1 Sinh ở Tuần 28)
+  'tch-ls-7': 68,    // Ngô Anh Tuấn
+  'tch-t-1': 62,     // Nguyễn Văn Tới
+  'tch-t-6': 60,     // Lê Văn Toàn
+  'tch-ls-5': 60,    // Trần Văn Rỡ
+  'tch-ls-6': 60,    // Trần Phước Hòa
+  'tch-ls-4': 60,    // Nguyễn Thị Bé Trang
+  'tch-v-1': 60,     // Tô Thị Lắm
+  'tch-v-5': 58,     // Lê Thị Mỹ Ny
+  'tch-t-7': 60,     // Võ Thị Ngọc Hương
+  'tch-v-6': 60,     // Trương Thị Mỹ Duyên
+  'tch-khtn-3': 60,  // Phạm Biên Thùy
+  'tch-av-2': 60,    // Nguyễn Trung Hiếu
+  'tch-ls-8': 60,    // Phạm Nguyễn Văn Trường
+  'tch-khtn-7': 36,  // Phan Thị Ngọc Thơ
+  'tch-ls-2': 34,    // Trịnh Văn Sơn
+  'tch-khtn-1': 24,  // Bùi Kim Huỳnh
+};
+
+export function applyDraftOptimizedTnPeriods(
+  baseMap: ExamProctoringPeriodsMap
+): ExamProctoringPeriodsMap {
+  const next: ExamProctoringPeriodsMap = {};
+  Object.entries(baseMap).forEach(([tId, rec]) => {
+    next[tId] = { ...rec };
+  });
+  Object.entries(DRAFT_OPTIMIZED_TN_PERIODS).forEach(([tId, tnVal]) => {
+    const existing = next[tId] ? { ...next[tId] } : {};
+    if (tnVal > 0) {
+      existing.tn = tnVal;
+    } else {
+      delete existing.tn;
+    }
+    next[tId] = existing;
+  });
+  return next;
+}
+
 export function getDefaultExamProctoringPeriods(): ExamProctoringPeriodsMap {
   const map: ExamProctoringPeriodsMap = {};
   Object.entries(OFFICIAL_GK1_PROCTORING_PERIODS).forEach(([teacherId, gk1]) => {

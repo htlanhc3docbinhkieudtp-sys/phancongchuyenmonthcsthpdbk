@@ -704,7 +704,8 @@ export function adjustThptHistorySlotsForWeek(
  */
 export function adjustTeacherAssignmentsForWeek(
   slots: TimetableSlot[],
-  weekNumber: number
+  weekNumber: number,
+  isDraftContext = false
 ): TimetableSlot[] {
   const isTienAtHome = THAY_TIEN_AT_HOME_WEEKS.has(weekNumber);
 
@@ -753,6 +754,16 @@ export function adjustTeacherAssignmentsForWeek(
       slot.subjectName?.includes('Hoạt động trải nghiệm');
 
     if (isHdtn) {
+      // Trong Dự thảo (từ Tuần 28+), bảo toàn phân công HĐTNHN của 8A9 (Cô Phượng) & 8A10 (Thầy Nhuận)
+      const is8A9Or8A10 =
+        slot.className === '8A9' ||
+        slot.classId === 'cls-8a9' ||
+        slot.className === '8A10' ||
+        slot.classId === 'cls-8a10';
+      if (isDraftContext && is8A9Or8A10 && weekNumber >= 28) {
+        return slot;
+      }
+
       // Từ tuần 4 trở đi, Thầy Tiến chính thức nhận 4 lớp HĐTNHN (8A7, 8A8, 8A9, 8A10)
       if (weekNumber >= 4) {
         if (isTienAtHome) {
@@ -930,8 +941,8 @@ export function adjustOfficialAiSlotsForWeek(
   };
 
   const nonAiSlots = baseSlots.filter((s) => !isAiSlot(s));
-  // Môn Trí tuệ nhân tạo (AI): 12 tiết/năm/lớp, dạy 1 tiết/tuần từ Tuần 15 đến Tuần 26 (Tuần 13-14 chưa dạy)
-  if (weekNumber < 15 || weekNumber > 26) {
+  // Môn Trí tuệ nhân tạo (AI): 12 tiết/năm/lớp, dạy 1 tiết/tuần từ Tuần 19 đến Tuần 30 (Tuần 13-18 chưa dạy)
+  if (weekNumber < 19 || weekNumber > 30) {
     return nonAiSlots;
   }
 
@@ -1217,7 +1228,7 @@ export function getSlotsForWeek(
   const cnAdjusted = adjustCongNgheSlotsForWeek(khtnAdjusted, weekNumber);
   const lsdlAdjusted = adjustLsdlSlotsForWeek(cnAdjusted, weekNumber);
   const suThptAdjusted = adjustThptHistorySlotsForWeek(lsdlAdjusted, weekNumber);
-  return adjustTeacherAssignmentsForWeek(suThptAdjusted, weekNumber);
+  return adjustTeacherAssignmentsForWeek(suThptAdjusted, weekNumber, isDraftContext);
 }
 
 /**

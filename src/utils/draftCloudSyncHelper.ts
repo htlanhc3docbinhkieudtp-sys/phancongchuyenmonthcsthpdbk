@@ -14,8 +14,8 @@ export const DRAFT_COLLECTION_NAME = 'draft_assignments';
 export const DRAFT_ACTIVE_DOC_ID = 'draft_active_plan';
 export const OFFICIAL_GDDP_AI_DOC_ID = 'official_gddp_ai_plan';
 export const DRAFT_WEEK_BATCHES_SUBCOLLECTION = 'week_batches';
-export const DRAFT_CLOUD_VERSION = 18;
-export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v18';
+export const DRAFT_CLOUD_VERSION = 19;
+export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v19';
 
 export interface KeptIndexRange {
   s: number;
@@ -456,7 +456,7 @@ export function reconstructDraftFromCloudPayload(
       weekSlots = baseW10Slots.map((s) => ({ ...s }));
     }
 
-    if (w < 15) {
+    if (w < 19 || w > 30) {
       weekSlots = weekSlots.filter(
         (s) => s.subjectId !== 'sub-ai' && !s.subjectName?.toLowerCase().includes('trí tuệ')
       );
@@ -476,7 +476,7 @@ export function reconstructDraftFromCloudPayload(
 }
 
 /**
- * Publish GDĐP (T11+), AI (T15+) & Địa lí (Tuần 13+) class-teacher assignments from Draft Sandbox directly into Official "Số tiết thực dạy"
+ * Publish GDĐP (T11+), AI (T19+) & Địa lí (Tuần 13+) class-teacher assignments from Draft Sandbox directly into Official "Số tiết thực dạy"
  * Stores locally for instant recalculation and syncs cleanly to Cloud Firestore (~3 KB document).
  */
 export async function publishGddpAiToOfficialCloud(

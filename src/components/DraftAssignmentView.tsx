@@ -84,6 +84,7 @@ import {
   buildProjected3RoundsProctoringMap,
   summarizeProjected3RoundsByCampus,
   getDefaultExamProctoringPeriods,
+  applyDraftOptimizedTnPeriods,
   roundPeriods,
   formatPeriodNumber,
 } from '../utils/examProctoringPeriodsHelper';
@@ -109,8 +110,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v18_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v18_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v19_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v19_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -574,12 +575,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return out;
   };
 
-  // Helper to build AI slots for a week (12 tiết/năm/lớp, 1 tiết/tuần từ Tuần 15 đến Tuần 26)
+  // Helper to build AI slots for a week (12 tiết/năm/lớp, 1 tiết/tuần từ Tuần 19 đến Tuần 30)
   const buildAiSlotsForWeek = (
     w: number,
     activeAiMap: Record<string, string>
   ): TimetableSlot[] => {
-    if (w < 15 || w > 26) return [];
+    if (w < 19 || w > 30) return [];
 
     const tLookup = new Map(teachers.map((t) => [t.id, t]));
     const out: TimetableSlot[] = [];
@@ -686,7 +687,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
       // 2. Gắn GDĐP (W11-W27: 2t/tuần, W28: 1t/tuần = đủ 35t)
       const gddpSlots = buildGddpSlotsForWeek(w, defaultGddpMap, 'FROM_WEEK_11_2T');
-      // 3. Gắn AI (W15-W26: 1t/tuần = đủ 12t)
+      // 3. Gắn AI (W19-W30: 1t/tuần = đủ 12t)
       const aiSlots = buildAiSlotsForWeek(w, defaultAiMap);
 
       plan[w] = {
@@ -736,7 +737,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // Helper to create the balanced 47-row Draft Plan (built on top of current live Số tiết thực dạy)
+  // Helper to create the balanced 80-row Draft Plan (2 milestones T19 & T28, built on live Số tiết thực dạy)
   const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
     const cleanDraft = createCleanDraftFromActual();
     return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
@@ -754,12 +755,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v18 cache or balanced 47-row plan)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v19 cache or balanced 80-row plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v18',
+        'docbinhkieu_draft_sandbox_v18_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v17',
         'docbinhkieu_draft_sandbox_v17_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v16',
@@ -855,7 +858,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     ) {
       return cached.draftProctoringPeriods;
     }
-    const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
+    const baseSrc = applyDraftOptimizedTnPeriods(
+      proctoringPeriods ?? getDefaultExamProctoringPeriods()
+    );
     const balancedDraft = createBalancedReassignmentDraftPlan();
     const preBalancedWls = calculateAllActualWorkloads(
       13,
@@ -982,11 +987,13 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v18: persist balanced 47-row draft + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v19: persist balanced 80-row draft (2 mốc T19 & T28) + 882t TN + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
-            const baseSrc = proctoringPeriods ?? getDefaultExamProctoringPeriods();
+            const baseSrc = applyDraftOptimizedTnPeriods(
+              proctoringPeriods ?? getDefaultExamProctoringPeriods()
+            );
             const preBalancedWls = calculateAllActualWorkloads(
               13,
               teachers,
@@ -1009,7 +1016,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ & 3 đợt Coi KT)',
+              'Áp dụng phương án Dự thảo cân đối 80 dòng (2 mốc Tuần 19 & Tuần 28, AI T19–T30, TN 882t)',
               projected
             );
           }
@@ -1148,7 +1155,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       setActionBannerMessage({
         type: 'success',
         title: 'Đã áp dụng chính thức phân công GDĐP, Trí tuệ AI & Địa lí sang tab Số Tiết Thực Dạy!',
-        detail: `Môn Giáo dục địa phương (T11–27: 2t/tuần, T28: 1t = 35t/lớp), môn Trí tuệ nhân tạo AI (T15–26: 1t/tuần = 12t/lớp) và chuyển đổi môn Địa lí từ Tuần 13 (Thầy Tuấn +7A2–7A4, Cô Đỉnh -7A2–7A4 +9A2–9A4, Cô Lý -9A2–9A4) đã được cập nhật chính thức vào bảng Số Tiết Thực Dạy${res.cloudSynced ? ' và đồng bộ lên Đám Mây Firestore.' : '.'}`,
+        detail: `Môn Giáo dục địa phương (T11–27: 2t/tuần, T28: 1t = 35t/lớp), môn Trí tuệ nhân tạo AI (T19–30: 1t/tuần = 12t/lớp) và chuyển đổi môn Địa lí từ Tuần 13 (Thầy Tuấn +7A2–7A4, Cô Đỉnh -7A2–7A4 +9A2–9A4, Cô Lý -9A2–9A4) đã được cập nhật chính thức vào bảng Số Tiết Thực Dạy${res.cloudSynced ? ' và đồng bộ lên Đám Mây Firestore.' : '.'}`,
       });
       if (onShowToast) {
         onShowToast('✓ Đã chuyển phân công GDĐP, Trí tuệ AI & Địa lí từ Dự thảo sang tab Số Tiết Thực Dạy!');
@@ -1219,9 +1226,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án Điều Chỉnh Dự Thảo (47 Dòng + 35t HĐTNHN Chào Cờ & 3 Đợt Coi KT)',
+    title: 'Đã Cập Nhật Phương Án Chốt 80 Dòng (2 Mốc Tuần 19 & Tuần 28 • AI T19–T30 • TN 882t)',
     detail:
-      'Đã bổ sung 35t HĐTNHN (Chào cờ) điểm chính (Cường +10t, Trí +23t, Rạng +1t, Trường +1t) cho cả Thực dạy & Dự thảo; áp dụng 47 dòng điều chuyển trong Dự thảo (giữ nguyên 11CB1 Sinh của Cô Huỳnh, không giao lớp 11/12 cho Thầy Phi, Thầy Tùng, Cô Nhung) và cân bằng lại 3 đợt Coi KT. Thầy có thể chỉnh sửa tay trực tiếp trên bản Dự thảo này.',
+      'Gom gọn toàn trường theo đúng 2 mốc Tuần 19 (52 dòng, gồm 12CB3 HĐTNHN sang Thầy Lê Cao Toàn) & Tuần 28 (28 dòng); rút Thầy Cao Văn Tùng khỏi Ôn thi TN (nhận 11CB1 Sinh); tối ưu 16 GV TN = 882t (0/33 GV THPT thừa giờ), giữ quỹ âm 3 GV Anh dự phòng hộ sản và đảm bảo đúng chuyên môn Sử–Địa–GDCD tại THCS ĐBK.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1242,13 +1249,13 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return getBalancedDraftAiMap();
   });
 
-  // Check if AI slots are currently active in the draft (weeks 15-26)
+  // Check if AI slots are currently active in the draft (weeks 19-30)
   const isAiCurrentlyInDraft = useMemo(() => {
-    const w15 = draftWeeklyTimetables[15]?.slots || [];
     const w19 = draftWeeklyTimetables[19]?.slots || [];
+    const w20 = draftWeeklyTimetables[20]?.slots || [];
     return (
-      w15.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ')) ||
-      w19.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ'))
+      w19.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ')) ||
+      w20.some((s) => s.subjectId === 'sub-ai' || s.subjectName?.toLowerCase().includes('trí tuệ'))
     );
   }, [draftWeeklyTimetables]);
 
@@ -1384,7 +1391,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             newTeacherCode: draftSlot.teacherCode || '',
             reason:
               draftSlot.subjectId === 'sub-ai'
-                ? 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 15 đến Tuần 26)'
+                ? 'Môn AI - 12 tiết/năm (1t/tuần từ Tuần 19 đến Tuần 30)'
                 : 'Môn GDĐP - 35 tiết/năm (2t/tuần T11-T27, 1t T28)',
           });
           return;
@@ -1398,7 +1405,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
           const matchedRule = BALANCED_DRAFT_TRANSFER_RULES.find(
             (r) =>
               r.className === clsName &&
-              r.fromTeacherId === base.teacherId &&
+              (r.fromTeacherId === base.teacherId ||
+                (r.altFromTeacherIds?.includes(base.teacherId) ?? false)) &&
               r.toTeacherId === draftSlot.teacherId &&
               w >= r.startWeek
           );
@@ -1867,9 +1875,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã nạp lại toàn bộ Dự thảo (GDĐP T11+, Đổi Địa lí T13+, AI T15+)!',
+      title: 'Đã nạp lại toàn bộ Dự thảo (GDĐP T11+, Đổi Địa lí T13+, AI T19+)!',
       detail:
-        'Tuần 1–12 giữ nguyên Địa lí gốc; từ Tuần 13+: áp dụng định mức TT 99/2026 & đổi Địa lí 7A2-7A4 sang Thầy Tuấn, 9A2-9A4 sang Cô Đỉnh (Cô Lý giảm 9A2-9A4); GDĐP 2t/tuần T11-T27 & 1t T28 (= 35t); AI 1t/tuần T15-T26 (= 12t).',
+        'Tuần 1–12 giữ nguyên Địa lí gốc; từ Tuần 13+: áp dụng định mức TT 99/2026 & đổi Địa lí 7A2-7A4 sang Thầy Tuấn, 9A2-9A4 sang Cô Đỉnh (Cô Lý giảm 9A2-9A4); GDĐP 2t/tuần T11-T27 & 1t T28 (= 35t); AI 1t/tuần T19-T30 (= 12t).',
     });
 
     if (onShowToast) {
@@ -1879,11 +1887,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
   const handleResetToOfficialWeek8 = handleSyncFromActualWith3Rounds;
 
-  // 2c. ACTION: Restore the 47-row balanced plan + 3 rounds of proctoring
+  // 2c. ACTION: Restore the 80-row balanced plan (2 mốc T19 & T28) + 882t TN + 3 rounds of proctoring
   const handleResetToBalancedPlan = () => {
     const balancedDraft = createBalancedReassignmentDraftPlan();
     const balancedGddp = getBalancedDraftGddpMap();
     const balancedAi = getBalancedDraftAiMap();
+    const balancedBaseProctoring = applyDraftOptimizedTnPeriods(liveProctoringBase);
     const preBalancedWls = calculateAllActualWorkloads(
       13,
       teachers,
@@ -1897,9 +1906,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       {},
       1,
       35,
-      liveProctoringBase
+      balancedBaseProctoring
     );
-    const projected = buildProjected3RoundsProctoringMap(preBalancedWls, liveProctoringBase);
+    const projected = buildProjected3RoundsProctoringMap(preBalancedWls, balancedBaseProctoring);
     setGddpCustomClassTeacherMap(balancedGddp);
     setAiCustomClassTeacherMap(balancedAi);
     setDraftProctoringPeriods(projected);
@@ -1907,17 +1916,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo chốt 80 dòng (2 mốc T19 & T28, AI T19–T30, TN 882t & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Đúng Phương Án Dự Thảo Cân Đối 47 Dòng & 3 Đợt Coi KT!',
+      title: 'Đã Khôi Phục Đúng Phương Án Chốt 80 Dòng (2 Mốc T19 & T28) & 882t Ôn Thi TN!',
       detail:
-        'Toàn bộ 47 dòng điều chuyển (gồm phương án mới của Thầy Trí, không giao 11/12 cho Thầy Phi/Thầy Tùng/Cô Nhung, và cộng 35t HĐTNHN Chào cờ điểm chính) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 80 dòng điều chuyển (Tuần 19: 52 dòng gồm 12CB3 sang Thầy Lê Cao Toàn; Tuần 28: 28 dòng gồm 11CB1 Sinh sang Thầy Tùng; giữ quỹ âm 3 GV Anh dự phòng hộ sản; TN 16 GV = 882t) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
-      onShowToast('✓ Đã nạp lại phương án Dự thảo cân đối 47 dòng!');
+      onShowToast('✓ Đã nạp lại phương án Dự thảo chốt 80 dòng (2 mốc Tuần 19 & Tuần 28)!');
     }
   };
 
@@ -1982,7 +1991,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     };
   }, [classes, aiCustomClassTeacherMap]);
 
-  // 2.5. ACTION: Apply / Update Pilot AI Subject Assignments (12 tiết/năm/lớp, 1t/tuần từ Tuần 15 đến Tuần 26)
+  // 2.5. ACTION: Apply / Update Pilot AI Subject Assignments (12 tiết/năm/lớp, 1t/tuần từ Tuần 19 đến Tuần 30)
   const handleApplyAiAssignment = (customAssignments?: Record<string, string>) => {
     const activeMap = customAssignments || aiCustomClassTeacherMap;
     const nextDraft: Record<number, SchoolTimetable> = {};
@@ -1998,8 +2007,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         (s) => s.subjectId !== 'sub-ai' && !s.subjectName?.toLowerCase().includes('trí tuệ')
       );
 
-      // Tuần 15 đến Tuần 26 (12 tuần): 1 tiết/tuần => Đủ 12 tiết/năm/lớp
-      if (w >= 15 && w <= 26) {
+      // Tuần 19 đến Tuần 30 (12 tuần): 1 tiết/tuần => Đủ 12 tiết/năm/lớp
+      if (w >= 19 && w <= 30) {
         const aiSlotsToAdd = buildAiSlotsForWeek(w, activeMap);
         nextDraft[w] = {
           id: `draft-tkb-week-${w}`,
@@ -2021,17 +2030,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       }
     }
 
-    persistDraft(nextDraft, gddpCustomClassTeacherMap, activeMap, 'Cập nhật phân công môn AI (Tuần 15-26)');
+    persistDraft(nextDraft, gddpCustomClassTeacherMap, activeMap, 'Cập nhật phân công môn AI (Tuần 19-30)');
     setIsDiffDrawerOpen(true);
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã cập nhật phân công môn Trí tuệ nhân tạo (AI) từ Tuần 15 đến Tuần 26!',
-      detail: `Áp dụng 12 tiết/năm/lớp (1 tiết/tuần trong 12 tuần: Tuần 15 ➔ Tuần 26) cho toàn bộ 53 lớp theo đúng bảng Excel dự thảo.`,
+      title: 'Đã cập nhật phân công môn Trí tuệ nhân tạo (AI) từ Tuần 19 đến Tuần 30!',
+      detail: `Áp dụng 12 tiết/năm/lớp (1 tiết/tuần trong 12 tuần: Tuần 19 ➔ Tuần 30) cho toàn bộ 53 lớp theo phương án Dự thảo.`,
     });
 
     if (onShowToast) {
       onShowToast(
-        `✓ Đã cập nhật phân công môn AI (1t/tuần từ Tuần 15 - 26 = 12t/lớp)!`
+        `✓ Đã cập nhật phân công môn AI (1t/tuần từ Tuần 19 - 30 = 12t/lớp)!`
       );
     }
   };
@@ -2639,7 +2648,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               Dự Thảo Phân Công Mới • Định Mức TT 99/2026 (Từ Tuần 13)
             </h2>
             <p className="text-xs text-purple-200/90 max-w-3xl leading-relaxed">
-              Áp dụng <b>Thông tư 99/2026</b> từ Tuần 13 (THCS 20t, THPT 18t, PHT 3t, Cô Lý 6t, Thầy Văn 12t, Thầy Hiếu CNTT 3t), đổi Địa lí từ <b>Tuần 13</b>, môn <b>GDĐP</b> (2t/tuần T11–T27, 1t T28 = 35t) và môn <b>AI</b> (1t/tuần T15–T26 = 12t). Đồng bộ Đám Mây Firestore ổn định trên mọi thiết bị.
+              Áp dụng <b>Thông tư 99/2026</b> từ Tuần 13 (THCS 20t, THPT 18t, PHT 3t, Cô Lý 6t, Thầy Văn 12t, Thầy Hiếu CNTT 3t), đổi Địa lí từ <b>Tuần 13</b>, môn <b>GDĐP</b> (2t/tuần T11–T27, 1t T28 = 35t) và môn <b>AI</b> (1t/tuần T19–T30 = 12t) theo đúng 2 mốc Tuần 19 &amp; Tuần 28. Đồng bộ Đám Mây Firestore ổn định trên mọi thiết bị.
             </p>
           </div>
 
@@ -2695,7 +2704,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               )}
             </button>
 
-            {/* Tool 3: Thêm môn Trí tuệ nhân tạo AI (12t từ Tuần 15) */}
+            {/* Tool 3: Thêm môn Trí tuệ nhân tạo AI (12t từ Tuần 19) */}
             <button
               onClick={() => {
                 setIsAiAssignmentDrawerOpen(!isAiAssignmentDrawerOpen);
@@ -2710,17 +2719,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   ? 'bg-purple-600/90 hover:bg-purple-700 text-white border border-purple-400/50'
                   : 'bg-white/10 hover:bg-white/20 text-purple-200 hover:text-white border border-purple-400/40'
               }`}
-              title="3/ Phân công môn Trí tuệ nhân tạo (AI) 1t/tuần từ Tuần 15 - 26 = 12t/lớp"
+              title="3/ Phân công môn Trí tuệ nhân tạo (AI) 1t/tuần từ Tuần 19 - 30 = 12t/lớp"
             >
               <Cpu className="w-4 h-4 text-purple-200" />
-              <span>3/ Môn Trí Tuệ AI (T15: 12t)</span>
+              <span>3/ Môn Trí Tuệ AI (T19: 12t)</span>
               {isAiCurrentlyInDraft ? (
                 <span className="px-1.5 py-0.2 bg-emerald-400 text-slate-950 rounded-full text-[10px] font-black">
                   Đang Bật
                 </span>
               ) : (
                 <span className="px-1.5 py-0.2 bg-white/20 text-white rounded-full text-[10px]">
-                  T15-T26
+                  T19-T30
                 </span>
               )}
             </button>
@@ -2764,20 +2773,20 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               onClick={handlePublishGddpAiToOfficial}
               disabled={isPublishingOfficial}
               className="px-3.5 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95 disabled:opacity-60"
-              title="Áp dụng phân công mới môn Giáo dục địa phương (T11+), Địa lí (T13+) & Trí tuệ AI (T15+) từ Dự thảo sang tab Số Tiết Thực Dạy"
+              title="Áp dụng phân công mới môn Giáo dục địa phương (T11+), Địa lí (T13+) & Trí tuệ AI (T19+) từ Dự thảo sang tab Số Tiết Thực Dạy"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Restore 47-row balanced draft plan */}
+            {/* Restore 80-row balanced draft plan */}
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án cân đối 47 dòng (Kèm 35t HĐTNHN Chào cờ và tự động cân bằng 3 đợt Coi KT)"
+              title="Áp dụng lại toàn bộ phương án chốt 80 dòng theo 2 mốc Tuần 19 & Tuần 28 (kèm 882t Ôn thi TN & 3 đợt Coi KT)"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Phương Án 47 Dòng</span>
+              <span>Nạp Phương Án 80 Dòng</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
@@ -3550,12 +3559,12 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-base font-black tracking-tight text-white flex items-center gap-2">
-                    Phân Công Môn Trí Tuệ Nhân Tạo (AI) - 12 Tiết / Năm / Lớp (Từ Tuần 15)
+                    Phân Công Môn Trí Tuệ Nhân Tạo (AI) - 12 Tiết / Năm / Lớp (Từ Tuần 19)
                   </h3>
                   {isAiCurrentlyInDraft ? (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center gap-1 shadow-2xs">
                       <CheckCircle2 className="w-3.5 h-3.5" />
-                      Đang áp dụng (1t/tuần từ Tuần 15 đến Tuần 26 = 12t)
+                      Đang áp dụng (1t/tuần từ Tuần 19 đến Tuần 30 = 12t)
                     </span>
                   ) : (
                     <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-medium text-xs">
@@ -3564,7 +3573,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   )}
                 </div>
                 <p className="text-xs text-purple-200/90 mt-1 max-w-3xl leading-relaxed">
-                  • <b>Thời lượng:</b> <b>12 tiết/năm/lớp</b>, dạy <b>1 tiết/tuần</b> bắt đầu từ <b>Tuần 15 đến Tuần 26</b> (đủ 12 tuần).<br />
+                  • <b>Thời lượng:</b> <b>12 tiết/năm/lớp</b>, dạy <b>1 tiết/tuần</b> bắt đầu từ <b>Tuần 19 đến Tuần 30</b> (đủ 12 tuần).<br />
                   • <b>Phân công theo file Excel:</b> Đủ 53/53 lớp (14 giáo viên tham gia giảng dạy).
                 </p>
               </div>
@@ -3596,7 +3605,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   className="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-slate-950 text-xs font-black rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
                 >
                   <Zap className="w-4 h-4 fill-current" />
-                  Áp Dụng Môn AI (Từ Tuần 15)
+                  Áp Dụng Môn AI (Từ Tuần 19)
                 </button>
               )}
               <button
@@ -3984,7 +3993,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                               : 'THCS Tân Kiều'}
                           </td>
                           <td className="py-2 px-3 text-center font-mono text-slate-700">
-                            1t/w T15-26 (12t)
+                            1t/w T19-30 (12t)
                           </td>
                           <td className="py-2 px-3">
                             <select
@@ -4119,7 +4128,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                   <span>3. Nguy Cơ "Vỡ Quỹ Thời Gian" Khi Thêm Môn AI</span>
                 </div>
                 <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Môn Trí Tuệ AI (12 tiết từ Tuần 15–26 x 53 lớp = <b>636 tiết toàn trường</b>). Nếu dồn tiếp cho GV Tin học cơ sở mà không tái cấu trúc, Điểm THCS Đốc Binh Kiều và Tân Kiều sẽ rơi vào tình trạng kiệt sức và vượt ngân sách chi trả phụ cấp thừa giờ!
+                  Môn Trí Tuệ AI (12 tiết từ Tuần 19–30 x 53 lớp = <b>636 tiết toàn trường</b>). Nếu dồn tiếp cho GV Tin học cơ sở mà không tái cấu trúc, Điểm THCS Đốc Binh Kiều và Tân Kiều sẽ rơi vào tình trạng kiệt sức và vượt ngân sách chi trả phụ cấp thừa giờ!
                 </p>
               </div>
             </div>
@@ -4211,7 +4220,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 </div>
                 <div className="text-slate-200 text-[11px] space-y-1 leading-relaxed">
                   <p>
-                    • <b>Hành động:</b> <b>Thầy Nguyễn Minh Trí (PHT)</b> trực tiếp nhận các lớp AI tại Điểm chính / THCS (bắt đầu từ Tuần 15).
+                    • <b>Hành động:</b> <b>Thầy Nguyễn Minh Trí (PHT)</b> trực tiếp nhận các lớp AI tại Điểm chính / THCS (bắt đầu từ Tuần 19).
                   </p>
                   <p className="text-emerald-200">
                     • <b>Hiệu quả:</b> Hoàn thành xuất sắc nhiệm vụ giảng dạy thực tế 3t/tuần của PHT theo TT 99/2026, vừa giải phóng 24-36 tiết cho GV Tin học THPT để thầy cô có quỹ thời gian chi viện cho 2 điểm THCS.
@@ -4231,7 +4240,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 </span>
               </div>
               <span className="text-[11px] text-slate-500 font-medium">
-                (Số liệu đối chiếu chuẩn TT 99/2026 trên chu kỳ 35 tuần & 12 tuần môn AI từ T15–T26)
+                (Số liệu đối chiếu chuẩn TT 99/2026 trên chu kỳ 35 tuần & 12 tuần môn AI từ T19–T30)
               </span>
             </div>
 
