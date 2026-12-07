@@ -12,6 +12,7 @@ import {
   applyBalancedReassignmentRulesToDraftWeeks,
 } from '../data/balancedDraftReassignmentPlan';
 import {
+  DRAFT_CLOUD_VERSION,
   DraftCloudPayload,
   loadDraftLocalCache,
   reconstructDraftFromCloudPayload,
@@ -267,7 +268,7 @@ export function resolveDraftWeeklyTimetablesForSummary(
   const payload = cloudPayload ?? loadDraftLocalCache();
   if (
     payload &&
-    (payload.version || 0) >= 19 &&
+    (payload.version || 0) >= DRAFT_CLOUD_VERSION &&
     Array.isArray(payload.week10Slots) &&
     payload.week10Slots.length > 0
   ) {

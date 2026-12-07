@@ -754,13 +754,13 @@ export function adjustTeacherAssignmentsForWeek(
       slot.subjectName?.includes('Hoạt động trải nghiệm');
 
     if (isHdtn) {
-      // Trong Dự thảo (từ Tuần 28+), bảo toàn phân công HĐTNHN của 8A9 (Cô Phượng) & 8A10 (Thầy Nhuận)
-      const is8A9Or8A10 =
-        slot.className === '8A9' ||
-        slot.classId === 'cls-8a9' ||
+      // Trong Dự thảo (từ Tuần 28+), bảo toàn phân công HĐTNHN của 8A8 (Cô Phượng) & 8A10 (Thầy Nhuận)
+      const is8A8Or8A10 =
+        slot.className === '8A8' ||
+        slot.classId === 'cls-8a8' ||
         slot.className === '8A10' ||
         slot.classId === 'cls-8a10';
-      if (isDraftContext && is8A9Or8A10 && weekNumber >= 28) {
+      if (isDraftContext && is8A8Or8A10 && weekNumber >= 28) {
         return slot;
       }
 
