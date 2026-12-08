@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v20_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v20_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v21_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v21_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -573,6 +573,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v20',
+        'docbinhkieu_draft_sandbox_v20_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v19',
         'docbinhkieu_draft_sandbox_v19_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v18',
@@ -801,7 +803,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v19: persist balanced 80-row draft (2 mốc T19 & T28) + 882t TN + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v21: persist balanced 80-row draft (2 mốc T19 & T28) + 852t TN + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
@@ -830,7 +832,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo cân đối 80 dòng (2 mốc Tuần 19 & Tuần 28, AI T19–T30, TN 882t)',
+              'Áp dụng phương án Dự thảo cân đối 80 dòng (2 mốc Tuần 19 & Tuần 28, AI T19–T30, TN 852t)',
               projected
             );
           }
@@ -1035,9 +1037,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án Chốt 80 Dòng (2 Mốc Tuần 19 & Tuần 28 • AI T19–T30 • TN 882t)',
+    title: 'Đã Cập Nhật Phương Án Chốt 80 Dòng (2 Mốc Tuần 19 & Tuần 28 • AI T19–T30 • TN 852t)',
     detail:
-      'Gom gọn toàn trường theo đúng 2 mốc Tuần 19 (52 dòng, gồm 12CB3 HĐTNHN sang Thầy Lê Cao Toàn) & Tuần 28 (28 dòng); rút Thầy Cao Văn Tùng khỏi Ôn thi TN (nhận 11CB1 Sinh); tối ưu 16 GV TN = 882t (0/33 GV THPT thừa giờ), giữ quỹ âm 3 GV Anh dự phòng hộ sản và đảm bảo đúng chuyên môn Sử–Địa–GDCD tại THCS ĐBK.',
+      'Gom gọn toàn trường theo đúng 2 mốc Tuần 19 (52 dòng, gồm 12CB3 HĐTNHN sang Thầy Lê Cao Toàn) & Tuần 28 (28 dòng); rút Thầy Cao Văn Tùng khỏi Ôn thi TN (nhận 11CB1 Sinh); chan hòa TN Toán (72/72/36) & Ngữ văn Mức A (60/60/30) = 852t (0/33 GV THPT thừa giờ), giữ quỹ âm 3 GV Anh dự phòng hộ sản và đảm bảo đúng chuyên môn Sử–Địa–GDCD tại THCS ĐBK.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1645,7 +1647,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     }
   };
 
-  // 2c. ACTION: Restore the 80-row balanced plan (2 mốc T19 & T28) + 882t TN + 3 rounds of proctoring
+  // 2c. ACTION: Restore the 80-row balanced plan (2 mốc T19 & T28) + 852t TN + 3 rounds of proctoring
   const handleResetToBalancedPlan = () => {
     const balancedDraft = createBalancedReassignmentDraftPlan();
     const balancedGddp = getBalancedDraftGddpMap();
@@ -1674,14 +1676,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo chốt 80 dòng (2 mốc T19 & T28, AI T19–T30, TN 882t & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo chốt 80 dòng (2 mốc T19 & T28, AI T19–T30, TN 852t & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Đúng Phương Án Chốt 80 Dòng (2 Mốc T19 & T28) & 882t Ôn Thi TN!',
+      title: 'Đã Khôi Phục Đúng Phương Án Chốt 80 Dòng (2 Mốc T19 & T28) & 852t Ôn Thi TN!',
       detail:
-        'Toàn bộ 80 dòng điều chuyển (Tuần 19: 52 dòng gồm 12CB3 sang Thầy Lê Cao Toàn; Tuần 28: 28 dòng gồm 11CB1 Sinh sang Thầy Tùng; giữ quỹ âm 3 GV Anh dự phòng hộ sản; TN 16 GV = 882t) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 80 dòng điều chuyển (Tuần 19: 52 dòng gồm 12CB3 sang Thầy Lê Cao Toàn; Tuần 28: 28 dòng gồm 11CB1 Sinh sang Thầy Tùng; giữ quỹ âm 3 GV Anh dự phòng hộ sản; TN 16 GV = 852t) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
       onShowToast('✓ Đã nạp lại phương án Dự thảo chốt 80 dòng (2 mốc Tuần 19 & Tuần 28)!');
@@ -2527,7 +2529,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án chốt 80 dòng theo 2 mốc Tuần 19 & Tuần 28 (kèm 882t Ôn thi TN & 3 đợt Coi KT)"
+              title="Áp dụng lại toàn bộ phương án chốt 80 dòng theo 2 mốc Tuần 19 & Tuần 28 (kèm 852t Ôn thi TN & 3 đợt Coi KT)"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Nạp Phương Án 80 Dòng</span>
@@ -4645,7 +4647,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
                   </h3>
                   <p className="text-[11px] text-blue-200">
-                    Gom theo từng Giáo viên • Đầy đủ lớp bàn giao/nhận mới, AI T19–T30, Ôn thi TN (882t) & Quỹ dự phòng hộ sản Tiếng Anh
+                    Gom theo từng Giáo viên • Đầy đủ lớp bàn giao/nhận mới, AI T19–T30, Ôn thi TN (852t) & Quỹ dự phòng hộ sản Tiếng Anh
                   </p>
                 </div>
               </div>
@@ -4689,7 +4691,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               </div>
               <div className="text-[11px] font-semibold text-slate-600">
                 Tổng mục đổi lớp: <b className="text-blue-700">{schoolWideComparisonReport.transfers.length}</b> • Ôn TN:{' '}
-                <b className="text-purple-700">882t / 16 GV</b>
+                <b className="text-purple-700">852t / 16 GV</b>
               </div>
             </div>
 

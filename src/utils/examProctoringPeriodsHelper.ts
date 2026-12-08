@@ -229,20 +229,21 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
 /**
  * Mức tối đa Ôn thi tốt nghiệp THPT trong Bản Dự Thảo (80 dòng / 2 mốc T19 & T28):
  * - Rút Thầy Cao Văn Tùng khỏi danh sách TN (24t -> 0t)
- * - Phân bổ tối đa quỹ TN cho 16 GV còn lại = 882 tiết (0/33 GV THPT thừa giờ)
+ * - Chan hòa theo tỉ lệ số lớp 12 cho Toán (72/72/36 = 180t) và Ngữ văn Mức A (60/60/30 = 150t)
+ * - Phân bổ quỹ TN cho 16 GV còn lại = 852 tiết (0/33 GV THPT thừa giờ)
  */
 export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
   'tch-khtn-5': 0,   // Cao Văn Tùng (rút khỏi TN, nhận 11CB1 Sinh ở Tuần 28)
   'tch-ls-7': 68,    // Ngô Anh Tuấn
-  'tch-t-1': 62,     // Nguyễn Văn Tới
-  'tch-t-6': 60,     // Lê Văn Toàn
+  'tch-t-1': 72,     // Nguyễn Văn Tới (2 lớp 12 -> +24t)
+  'tch-t-6': 72,     // Lê Văn Toàn (2 lớp 12 -> +24t)
   'tch-ls-5': 60,    // Trần Văn Rỡ
   'tch-ls-6': 60,    // Trần Phước Hòa
   'tch-ls-4': 60,    // Nguyễn Thị Bé Trang
-  'tch-v-1': 60,     // Tô Thị Lắm
-  'tch-v-5': 58,     // Lê Thị Mỹ Ny
-  'tch-t-7': 60,     // Võ Thị Ngọc Hương
-  'tch-v-6': 60,     // Trương Thị Mỹ Duyên
+  'tch-v-1': 60,     // Tô Thị Lắm (2 lớp 12 -> +12t)
+  'tch-v-5': 60,     // Lê Thị Mỹ Ny (2 lớp 12 -> +12t)
+  'tch-t-7': 36,     // Võ Thị Ngọc Hương (1 lớp 12 -> +12t)
+  'tch-v-6': 30,     // Trương Thị Mỹ Duyên (1 lớp 12 -> +6t)
   'tch-khtn-3': 60,  // Phạm Biên Thùy
   'tch-av-2': 60,    // Nguyễn Trung Hiếu
   'tch-ls-8': 60,    // Phạm Nguyễn Văn Trường

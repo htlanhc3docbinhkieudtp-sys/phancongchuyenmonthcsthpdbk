@@ -773,7 +773,7 @@ export async function exportSchoolWideComparisonExcel(
   ws1.getRow(1).height = 28;
 
   ws1.mergeCells('A2:O2');
-  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Áp dụng 02 Đợt: Tuần 19 & Tuần 28 | AI dời Tuần 19–30 (12t/lớp) | Ôn thi TN: 882t (16 GV, rút Thầy Tùng) | Dự phòng hộ sản Tiếng Anh (123,3t)`;
+  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Áp dụng 02 Đợt: Tuần 19 & Tuần 28 | AI dời Tuần 19–30 (12t/lớp) | Ôn thi TN: 852t (16 GV, rút Thầy Tùng) | Dự phòng hộ sản Tiếng Anh (123,3t)`;
   ws1.getCell('A2').font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1E293B' } };
   ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
   ws1.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1017,7 +1017,7 @@ export async function exportSchoolWideComparisonExcel(
   ws3.getRow(1).height = 28;
 
   ws3.mergeCells('A3:J3');
-  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC ÔN THI TỐT NGHIỆP THPT (16 GV ÔN THI = 882 TIẾT; RÚT THẦY CAO VĂN TÙNG VỀ 0 TIẾT)';
+  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC ÔN THI TỐT NGHIỆP THPT (16 GV ÔN THI = 852 TIẾT; RÚT THẦY CAO VĂN TÙNG VỀ 0 TIẾT)';
   ws3.getCell('A3').font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF4C1D95' } };
   ws3.getRow(3).height = 22;
 
