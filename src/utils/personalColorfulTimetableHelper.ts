@@ -557,11 +557,36 @@ export function buildTeacherPrintItems(
     });
   });
 
+  const CAMPUS_SORT_RANK: Record<'THPT' | 'DBK' | 'TK', number> = {
+    THPT: 0,
+    DBK: 1,
+    TK: 2
+  };
+
+  const getGivenAndFullName = (rawName: string): { given: string; full: string } => {
+    const cleaned = rawName.replace(/\s+/g, ' ').trim();
+    if (!cleaned) return { given: '', full: '' };
+    const parts = cleaned.split(' ');
+    return {
+      given: parts[parts.length - 1] || cleaned,
+      full: cleaned
+    };
+  };
+
   items.sort((a, b) => {
     const orderA = deptMap.get(a.teacher.departmentId)?.order ?? 99;
     const orderB = deptMap.get(b.teacher.departmentId)?.order ?? 99;
     if (orderA !== orderB) return orderA - orderB;
-    return a.teacher.name.localeCompare(b.teacher.name, 'vi');
+
+    const campDiff = CAMPUS_SORT_RANK[a.campusCode] - CAMPUS_SORT_RANK[b.campusCode];
+    if (campDiff !== 0) return campDiff;
+
+    const nameA = getGivenAndFullName(a.cleanName || a.teacher.name);
+    const nameB = getGivenAndFullName(b.cleanName || b.teacher.name);
+    const givenDiff = nameA.given.localeCompare(nameB.given, 'vi');
+    if (givenDiff !== 0) return givenDiff;
+
+    return nameA.full.localeCompare(nameB.full, 'vi');
   });
 
   return items;

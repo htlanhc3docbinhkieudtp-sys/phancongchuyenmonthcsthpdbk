@@ -442,7 +442,7 @@ function drawQuickIndexPages(
         highlightName: targetLabel,
         subtitle:
           targetType === 'TEACHER'
-            ? 'Nhấn trực tiếp vào tên Thầy/Cô bên dưới để nhảy ngay đến trang Thời khóa biểu cá nhân'
+            ? 'Xếp theo từng Tổ chuyên môn (Điểm chính THPT → THCS Đốc Binh Kiều → THCS Tân Kiều · Tên A → Z) · Bấm 1 lần tới TKB'
             : 'Nhấn trực tiếp vào tên Lớp hoặc tên GVCN bên dưới để nhảy ngay đến trang Thời khóa biểu của lớp',
         weekNumber,
         dateRangeText,
@@ -457,9 +457,11 @@ function drawQuickIndexPages(
 
       setTextHex(doc, '#334155');
       doc.setFont('NotoSans', 'normal');
-      doc.setFontSize(7.4);
+      doc.setFontSize(7.2);
       doc.text(
-        'Mẹo sử dụng: Bấm 1 lần vào ô tên để mở trang TKB · Trên mỗi trang TKB có nút "« Mục lục" ở góc trên phải để quay lại trang này.',
+        targetType === 'TEACHER'
+          ? 'Quy luật trong tổ: Viền Xanh dương (THPT) → Xanh ngọc (ĐBK) → Vàng cam (Tân Kiều), Tên A→Z · Bấm ô tên để tới TKB.'
+          : 'Mẹo sử dụng: Bấm 1 lần vào ô tên lớp để mở trang TKB · Trên mỗi trang TKB có nút "« Mục lục" để quay lại trang này.',
         marginX + 3,
         29.4
       );
