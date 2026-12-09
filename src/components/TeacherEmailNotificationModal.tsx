@@ -17,7 +17,12 @@ import {
   Check,
 } from 'lucide-react';
 import { Teacher } from '../types';
-import { FocusedExamSubjectItem, YearExamProposalMap } from '../utils/examProposerHelper';
+import {
+  FocusedExamSubjectItem,
+  YearExamProposalMap,
+  ExamPeriodKey,
+  EXAM_PERIOD_CONFIGS,
+} from '../utils/examProposerHelper';
 import {
   MID_TERM_1_PLAN_CONFIG,
   generateTeacherAssignmentEmailContent,
@@ -29,6 +34,7 @@ interface TeacherEmailNotificationModalProps {
   items: FocusedExamSubjectItem[];
   proposals: YearExamProposalMap;
   teachers: Teacher[];
+  periodKey?: ExamPeriodKey;
   onUpdateTeacherEmail?: (teacherId: string, email: string) => void;
   onShowToast?: (msg: string) => void;
 }
@@ -39,9 +45,11 @@ export const TeacherEmailNotificationModal: React.FC<TeacherEmailNotificationMod
   items,
   proposals,
   teachers,
+  periodKey = 'gk1',
   onUpdateTeacherEmail,
   onShowToast,
 }) => {
+  const periodMeta = EXAM_PERIOD_CONFIGS[periodKey] || EXAM_PERIOD_CONFIGS.gk1;
   const [activeTab, setActiveTab] = useState<'LIST' | 'PREVIEW' | 'IMPORT'>('LIST');
   const [selectedItemId, setSelectedItemId] = useState<string>('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -50,13 +58,13 @@ export const TeacherEmailNotificationModal: React.FC<TeacherEmailNotificationMod
 
   const teacherMap = useMemo(() => new Map(teachers.map(t => [t.id, t])), [teachers]);
 
-  // Aggregate assigned items for GK1
+  // Aggregate assigned items for selected period
   const assignedList = useMemo(() => {
     return items
       .map(item => {
         const prop = proposals[item.id];
-        const teacherId = prop?.gk1TeacherId;
-        const teacherName = prop?.gk1TeacherName;
+        const teacherId = prop?.[`${periodKey}TeacherId`];
+        const teacherName = prop?.[`${periodKey}TeacherName`];
         const teacher = teacherId ? teacherMap.get(teacherId) : undefined;
         const duration = prop?.durationMinutes || item.defaultDuration;
         const format = prop?.examFormat || item.defaultFormat;
@@ -106,8 +114,10 @@ export const TeacherEmailNotificationModal: React.FC<TeacherEmailNotificationMod
       level: currentItem.level,
       durationMinutes: currentItem.durationMinutes,
       examFormat: currentItem.examFormat,
+      periodLabel: periodMeta.fullLabel,
+      deadlineText: periodKey === 'gk1' ? undefined : periodMeta.defaultOptions.submissionDeadlineText,
     });
-  }, [currentItem]);
+  }, [currentItem, periodKey, periodMeta]);
 
   if (!isOpen) return null;
 
@@ -174,11 +184,11 @@ export const TeacherEmailNotificationModal: React.FC<TeacherEmailNotificationMod
 
           <h2 className="text-lg sm:text-xl font-black mt-1 text-white flex items-center gap-2">
             <Mail className="w-5 h-5 text-amber-400 shrink-0" />
-            <span>Gửi Email Phân Công Ra Đề Kiểm Tra Giữa HK1</span>
+            <span>Gửi Email Phân Công Ra Đề Kiểm Tra {periodMeta.label}</span>
           </h2>
 
           <p className="text-xs sm:text-sm text-slate-300 mt-1 max-w-3xl leading-relaxed">
-            Hệ thống gửi thư điện tử riêng biệt đến từng Thầy/Cô. Mỗi người chỉ nhận đúng phân công của mình, bảo đảm tuyệt đối tính chất <strong>MẬT</strong> theo Kế hoạch số 50/KH-THCS&THPTĐBK.
+            Hệ thống gửi thư điện tử riêng biệt đến từng Thầy/Cô đợt <strong>{periodMeta.fullLabel}</strong>. Mỗi người chỉ nhận đúng phân công của mình, bảo đảm tuyệt đối tính chất <strong>MẬT</strong>.
           </p>
 
           {/* Sub Navigation */}
@@ -404,7 +414,7 @@ export const TeacherEmailNotificationModal: React.FC<TeacherEmailNotificationMod
 
         {/* Modal Footer */}
         <div className="bg-slate-50 p-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-          <span>Kế hoạch 50/KH: Hạn nộp đề trước 17h00 ngày 25/10/2026 cho PHT Nguyễn Minh Trí</span>
+          <span>{periodMeta.defaultOptions.submissionDeadlineText}</span>
           <button
             onClick={onClose}
             className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold transition-colors cursor-pointer"

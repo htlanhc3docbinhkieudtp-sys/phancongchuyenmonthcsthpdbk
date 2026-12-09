@@ -197,27 +197,46 @@ export function generateTeacherAssignmentEmailContent(params: {
   level: string;
   durationMinutes: number;
   examFormat: string;
+  periodLabel?: string;
+  deadlineText?: string;
 }): {
   subject: string;
   htmlBody: string;
   plainText: string;
 } {
-  const { teacherName, subjectName, gradeLabel, level, durationMinutes, examFormat } = params;
+  const {
+    teacherName,
+    subjectName,
+    gradeLabel,
+    level,
+    durationMinutes,
+    examFormat,
+    periodLabel = 'Giữa Học kỳ I',
+    deadlineText,
+  } = params;
   const cfg = MID_TERM_1_PLAN_CONFIG;
+  const isGK1 = periodLabel === 'Giữa Học kỳ I';
+  const effectiveDeadline = deadlineText || (isGK1 ? cfg.examSubmission.deadlineText : `Trước kỳ kiểm tra ${periodLabel} theo thông báo chuyên môn`);
+  const basisLinePlain = isGK1
+    ? `Căn cứ Kế hoạch số 50/KH-THCS&THPTĐBK ngày 16/10/2026 của Trường THCS và THPT Đốc Binh Kiều về việc tổ chức kiểm tra, đánh giá giữa học kỳ I năm học 2026 - 2027;`
+    : `Căn cứ Kế hoạch kiểm tra, đánh giá ${periodLabel} năm học ${cfg.academicYear} của Trường THCS và THPT Đốc Binh Kiều;`;
+  const basisLineHtml = isGK1
+    ? `Căn cứ Kế hoạch số <strong>50/KH-THCS&THPTĐBK</strong> ngày 16/10/2026 của Trường THCS và THPT Đốc Binh Kiều về việc tổ chức kiểm tra, đánh giá giữa học kỳ I năm học 2026 - 2027; Ban Giám hiệu nhà trường trân trọng thông báo phân công Thầy/Cô thực hiện nhiệm vụ biên soạn đề kiểm tra định kỳ với các nội dung chi tiết như sau:`
+    : `Căn cứ Kế hoạch kiểm tra, đánh giá <strong>${periodLabel}</strong> năm học <strong>${cfg.academicYear}</strong> của Trường THCS và THPT Đốc Binh Kiều; Ban Giám hiệu nhà trường trân trọng thông báo phân công Thầy/Cô thực hiện nhiệm vụ biên soạn đề kiểm tra định kỳ với các nội dung chi tiết như sau:`;
 
-  const emailSubject = `[MẬT] Phân công ra đề kiểm tra Giữa Học kỳ I (Năm học 2026 - 2027) - Môn ${subjectName} ${gradeLabel}`;
+  const emailSubject = `[MẬT] Phân công ra đề kiểm tra ${periodLabel} (Năm học ${cfg.academicYear}) - Môn ${subjectName} ${gradeLabel}`;
 
   const plainText = `
 KÍNH GỬI: Thầy/Cô ${teacherName}
 
-Căn cứ Kế hoạch số 50/KH-THCS&THPTĐBK ngày 16/10/2026 của Trường THCS và THPT Đốc Binh Kiều về việc tổ chức kiểm tra, đánh giá giữa học kỳ I năm học 2026 - 2027;
+${basisLinePlain}
 Ban Giám hiệu nhà trường thông báo phân công Thầy/Cô thực hiện nhiệm vụ biên soạn đề kiểm tra như sau:
 
 1. THÔNG TIN PHÂN CÔNG:
 - Họ và tên giáo viên ra đề: Thầy/Cô ${teacherName}
 - Môn kiểm tra: ${subjectName}
 - Cấp học & Khối: ${level} - ${gradeLabel}
-- Đợt kiểm tra: GIỮA HỌC KỲ I (Năm học 2026 - 2027)
+- Đợt kiểm tra: ${periodLabel.toUpperCase()} (Năm học ${cfg.academicYear})
 - Thời lượng làm bài: ${durationMinutes} phút
 - Hình thức đề: ${examFormat}
 
@@ -230,7 +249,7 @@ Ban Giám hiệu nhà trường thông báo phân công Thầy/Cô thực hiện
 - Tỷ lệ các mức độ đánh giá: Nhận biết 40%; Thông hiểu 30%; Vận dụng 30%. Riêng khối 12 bám sát mức độ đề thi tốt nghiệp THPT năm 2025.
 
 3. THỜI HẠN VÀ ĐỊA CHỈ NỘP ĐỀ:
-- Thời hạn hoàn thành và nộp đề: Chậm nhất trước 17h00 ngày 25/10/2026.
+- Thời hạn hoàn thành và nộp đề: ${effectiveDeadline}.
 - Người tiếp nhận và phê duyệt: ${cfg.examSubmission.recipientName}
 - Email nhận file bảo mật: ${cfg.vicePrincipalChuyenMon.receiveExamEmail}
 
@@ -252,13 +271,13 @@ Phó Hiệu trưởng phụ trách Chuyên môn: ${cfg.vicePrincipalChuyenMon.na
       TÀI LIỆU BẢO MẬT
     </div>
     <h1 style="margin: 12px 0 4px; font-size: 18px; font-weight: 800; color: #fbbf24;">THÔNG BÁO PHÂN CÔNG RA ĐỀ KIỂM TRA</h1>
-    <p style="margin: 0; font-size: 13px; opacity: 0.95;">Giữa Học kỳ I — Năm học 2026 - 2027</p>
+    <p style="margin: 0; font-size: 13px; opacity: 0.95;">${periodLabel} — Năm học ${cfg.academicYear}</p>
   </div>
 
   <div style="padding: 24px;">
     <p style="font-size: 15px; margin-top: 0;">Kính gửi: <strong>Thầy/Cô ${teacherName}</strong>,</p>
     <p style="font-size: 13.5px; color: #475569; text-align: justify;">
-      Căn cứ Kế hoạch số <strong>50/KH-THCS&THPTĐBK</strong> ngày 16/10/2026 của Trường THCS và THPT Đốc Binh Kiều về việc tổ chức kiểm tra, đánh giá giữa học kỳ I năm học 2026 - 2027; Ban Giám hiệu nhà trường trân trọng thông báo phân công Thầy/Cô thực hiện nhiệm vụ biên soạn đề kiểm tra định kỳ với các nội dung chi tiết như sau:
+      ${basisLineHtml}
     </p>
 
     <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #2563eb; border-radius: 8px; padding: 16px; margin: 18px 0;">
@@ -307,7 +326,7 @@ Phó Hiệu trưởng phụ trách Chuyên môn: ${cfg.vicePrincipalChuyenMon.na
         <span style="color: #dc2626; font-weight: 800; font-size: 13.5px;">⏰ THỜI HẠN VÀ ĐỊA CHỈ NỘP ĐỀ:</span>
       </div>
       <p style="margin: 0 0 6px; font-size: 13.5px; color: #991b1b;">
-        Hạn chót: <strong>Trước 17h00 ngày 25/10/2026</strong>.
+        Hạn chót: <strong>${effectiveDeadline}</strong>.
       </p>
       <p style="margin: 0; font-size: 13px; color: #7f1d1d;">
         Gửi bảo mật trực tiếp cho: <strong>${cfg.examSubmission.recipientName}</strong><br/>

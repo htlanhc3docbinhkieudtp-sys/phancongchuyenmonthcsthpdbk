@@ -1,6 +1,11 @@
 import ExcelJS from 'exceljs';
 import { Teacher, Department } from '../types';
-import { FocusedExamSubjectItem, YearExamProposalMap } from './examProposerHelper';
+import {
+  FocusedExamSubjectItem,
+  YearExamProposalMap,
+  ExamPeriodKey,
+  EXAM_PERIOD_CONFIGS,
+} from './examProposerHelper';
 
 export interface AdministrativeExportOptions {
   decisionNumber?: string;
@@ -10,13 +15,11 @@ export interface AdministrativeExportOptions {
   locationDateText?: string;
 }
 
-const DEFAULT_OPTIONS: Required<AdministrativeExportOptions> = {
-  decisionNumber: '50/KH-THCS&THPTĐBK',
-  decisionDateText: 'ngày 16 tháng 10 năm 2026',
-  examDaysText: 'Tuần 9: Từ 02/11/2026 đến 06/11/2026',
-  submissionDeadlineText: 'Trước 17h00 ngày 25/10/2026 (nộp cho PHT Nguyễn Minh Trí)',
-  locationDateText: 'Đồng Tháp, ngày 16 tháng 10 năm 2026',
-};
+export function getDefaultAdminOptionsForPeriod(periodKey: ExamPeriodKey): Required<AdministrativeExportOptions> {
+  return { ...EXAM_PERIOD_CONFIGS[periodKey].defaultOptions };
+}
+
+const DEFAULT_OPTIONS: Required<AdministrativeExportOptions> = getDefaultAdminOptionsForPeriod('gk1');
 
 // Chuẩn đường viền bảng
 const thinBorder: Partial<ExcelJS.Borders> = {
@@ -215,15 +218,17 @@ function appendAdministrativeSignatures(
 }
 
 /**
- * Xuất Bảng Phân Công COI KIỂM TRA Giữa Học Kỳ I (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
+ * Xuất Bảng Phân Công COI KIỂM TRA theo đợt (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
  */
-export async function exportMidTerm1ExamInvigilationExcel(
+export async function exportExamInvigilationExcelByPeriod(
   teachers: Teacher[],
   departments: Department[],
   academicYear: string,
+  periodKey: ExamPeriodKey = 'gk1',
   userOptions?: AdministrativeExportOptions
 ): Promise<void> {
-  const options = { ...DEFAULT_OPTIONS, ...userOptions };
+  const periodMeta = EXAM_PERIOD_CONFIGS[periodKey] || EXAM_PERIOD_CONFIGS.gk1;
+  const options = { ...getDefaultAdminOptionsForPeriod(periodKey), ...userOptions };
   const deptMap = new Map(departments.map(d => [d.id, d.name]));
 
   const wb = new ExcelJS.Workbook();
@@ -232,7 +237,7 @@ export async function exportMidTerm1ExamInvigilationExcel(
   wb.created = new Date();
 
   // Khổ giấy A4 Portrait, căn lề chuẩn Nghị định 30 (2.0 - 1.5 - 2.0 - 2.0 cm)
-  const ws = wb.addWorksheet('Phan_Cong_Coi_KT_Giua_HK1', {
+  const ws = wb.addWorksheet(`Phan_Cong_Coi_KT_${periodMeta.sheetSlug}`, {
     pageSetup: {
       paperSize: 9, // A4
       orientation: 'portrait',
@@ -270,7 +275,7 @@ export async function exportMidTerm1ExamInvigilationExcel(
   // 1. Header hành chính
   appendAdministrativeHeader(
     ws,
-    'BẢNG PHÂN CÔNG CÁN BỘ, GIÁO VIÊN COI KIỂM TRA GIỮA HỌC KỲ I',
+    `BẢNG PHÂN CÔNG CÁN BỘ, GIÁO VIÊN COI KIỂM TRA ${periodMeta.fullLabel.toUpperCase()}`,
     academicYear,
     options,
     TOTAL_COLS,
@@ -387,20 +392,34 @@ export async function exportMidTerm1ExamInvigilationExcel(
   appendAdministrativeSignatures(ws, endDataRow, TOTAL_COLS);
 
   // 6. Tải file về máy người dùng
-  const fileName = `Bang_Phan_Cong_Coi_Kiem_Tra_Giua_HK1_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
+  const fileName = `Bang_Phan_Cong_Coi_Kiem_Tra_${periodMeta.fileSlug}_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
   await downloadWorkbook(wb, fileName);
 }
 
 /**
- * Xuất Bảng Phân Công RA ĐỀ KIỂM TRA Giữa Học Kỳ I (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
+ * Xuất Bảng Phân Công COI KIỂM TRA Giữa Học Kỳ I (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
  */
-export async function exportMidTerm1ExamMakerExcel(
-  items: FocusedExamSubjectItem[],
-  proposals: YearExamProposalMap,
+export async function exportMidTerm1ExamInvigilationExcel(
+  teachers: Teacher[],
+  departments: Department[],
   academicYear: string,
   userOptions?: AdministrativeExportOptions
 ): Promise<void> {
-  const options = { ...DEFAULT_OPTIONS, ...userOptions };
+  return exportExamInvigilationExcelByPeriod(teachers, departments, academicYear, 'gk1', userOptions);
+}
+
+/**
+ * Xuất Bảng Phân Công RA ĐỀ KIỂM TRA theo đợt (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
+ */
+export async function exportExamMakerExcelByPeriod(
+  items: FocusedExamSubjectItem[],
+  proposals: YearExamProposalMap,
+  academicYear: string,
+  periodKey: ExamPeriodKey = 'gk1',
+  userOptions?: AdministrativeExportOptions
+): Promise<void> {
+  const periodMeta = EXAM_PERIOD_CONFIGS[periodKey] || EXAM_PERIOD_CONFIGS.gk1;
+  const options = { ...getDefaultAdminOptionsForPeriod(periodKey), ...userOptions };
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'THCS và THPT Đốc Binh Kiều';
@@ -408,7 +427,7 @@ export async function exportMidTerm1ExamMakerExcel(
   wb.created = new Date();
 
   // Khổ giấy A4 Portrait, căn lề chuẩn
-  const ws = wb.addWorksheet('Phan_Cong_Ra_De_Giua_HK1', {
+  const ws = wb.addWorksheet(`Phan_Cong_Ra_De_${periodMeta.sheetSlug}`, {
     pageSetup: {
       paperSize: 9, // A4
       orientation: 'portrait',
@@ -447,7 +466,7 @@ export async function exportMidTerm1ExamMakerExcel(
   // 1. Header hành chính
   appendAdministrativeHeader(
     ws,
-    'BẢNG PHÂN CÔNG GIÁO VIÊN RA ĐỀ KIỂM TRA GIỮA HỌC KỲ I',
+    `BẢNG PHÂN CÔNG GIÁO VIÊN RA ĐỀ KIỂM TRA ${periodMeta.fullLabel.toUpperCase()}`,
     academicYear,
     options,
     TOTAL_COLS,
@@ -497,7 +516,8 @@ export async function exportMidTerm1ExamMakerExcel(
       fgColor: { argb: isEven ? 'FFFBFDFE' : 'FFFFFFFF' },
     };
 
-    const teacherName = prop?.gk1TeacherName || '(Chưa chỉ định)';
+    const assignedTeacherName = prop?.[`${periodKey}TeacherName`];
+    const teacherName = assignedTeacherName || '(Chưa chỉ định)';
     const duration = prop?.durationMinutes || item.defaultDuration;
     const format = prop?.examFormat || item.defaultFormat;
 
@@ -522,7 +542,7 @@ export async function exportMidTerm1ExamMakerExcel(
         cell.font = { name: 'Times New Roman', size: 10, bold: true };
       } else if (c === 6) {
         cell.alignment = { horizontal: 'left', vertical: 'middle' };
-        if (prop?.gk1TeacherName) {
+        if (assignedTeacherName) {
           cell.font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
         } else {
           cell.font = { name: 'Times New Roman', size: 10, italic: true, color: { argb: 'FF94A3B8' } };
@@ -540,22 +560,36 @@ export async function exportMidTerm1ExamMakerExcel(
   appendAdministrativeSignatures(ws, endDataRow, TOTAL_COLS);
 
   // 5. Tải file về máy người dùng
-  const fileName = `Bang_Phan_Cong_Ra_De_Giua_HK1_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
+  const fileName = `Bang_Phan_Cong_Ra_De_${periodMeta.fileSlug}_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
   await downloadWorkbook(wb, fileName);
 }
 
 /**
- * Xuất trọn bộ HỒ SƠ BAN RA ĐỀ & COI KIỂM TRA GIỮA HỌC KỲ I (gồm cả 2 sheet chuẩn A4 trong 1 file Excel)
+ * Xuất Bảng Phân Công RA ĐỀ KIỂM TRA Giữa Học Kỳ I (Chuẩn A4, Nghị định 30/2020/NĐ-CP)
  */
-export async function exportFullMidTerm1DossierExcel(
+export async function exportMidTerm1ExamMakerExcel(
+  items: FocusedExamSubjectItem[],
+  proposals: YearExamProposalMap,
+  academicYear: string,
+  userOptions?: AdministrativeExportOptions
+): Promise<void> {
+  return exportExamMakerExcelByPeriod(items, proposals, academicYear, 'gk1', userOptions);
+}
+
+/**
+ * Xuất trọn bộ HỒ SƠ BAN RA ĐỀ & COI KIỂM TRA theo đợt (gồm cả 2 sheet chuẩn A4 trong 1 file Excel)
+ */
+export async function exportFullExamDossierExcelByPeriod(
   items: FocusedExamSubjectItem[],
   proposals: YearExamProposalMap,
   teachers: Teacher[],
   departments: Department[],
   academicYear: string,
+  periodKey: ExamPeriodKey = 'gk1',
   userOptions?: AdministrativeExportOptions
 ): Promise<void> {
-  const options = { ...DEFAULT_OPTIONS, ...userOptions };
+  const periodMeta = EXAM_PERIOD_CONFIGS[periodKey] || EXAM_PERIOD_CONFIGS.gk1;
+  const options = { ...getDefaultAdminOptionsForPeriod(periodKey), ...userOptions };
   const deptMap = new Map(departments.map(d => [d.id, d.name]));
 
   const wb = new ExcelJS.Workbook();
@@ -593,7 +627,7 @@ export async function exportFullMidTerm1DossierExcel(
 
   appendAdministrativeHeader(
     wsCoi,
-    'BẢNG PHÂN CÔNG CÁN BỘ, GIÁO VIÊN COI KIỂM TRA GIỮA HỌC KỲ I',
+    `BẢNG PHÂN CÔNG CÁN BỘ, GIÁO VIÊN COI KIỂM TRA ${periodMeta.fullLabel.toUpperCase()}`,
     academicYear,
     options,
     COI_COLS,
@@ -716,7 +750,7 @@ export async function exportFullMidTerm1DossierExcel(
 
   appendAdministrativeHeader(
     wsDe,
-    'BẢNG PHÂN CÔNG GIÁO VIÊN RA ĐỀ KIỂM TRA GIỮA HỌC KỲ I',
+    `BẢNG PHÂN CÔNG GIÁO VIÊN RA ĐỀ KIỂM TRA ${periodMeta.fullLabel.toUpperCase()}`,
     academicYear,
     options,
     DE_COLS,
@@ -756,7 +790,8 @@ export async function exportFullMidTerm1DossierExcel(
       fgColor: { argb: isEven ? 'FFFBFDFE' : 'FFFFFFFF' },
     };
 
-    const teacherName = prop?.gk1TeacherName || '(Chưa chỉ định)';
+    const assignedTeacherName = prop?.[`${periodKey}TeacherName`];
+    const teacherName = assignedTeacherName || '(Chưa chỉ định)';
     const duration = prop?.durationMinutes || item.defaultDuration;
     const format = prop?.examFormat || item.defaultFormat;
 
@@ -781,7 +816,7 @@ export async function exportFullMidTerm1DossierExcel(
         cell.font = { name: 'Times New Roman', size: 10, bold: true };
       } else if (c === 6) {
         cell.alignment = { horizontal: 'left', vertical: 'middle' };
-        if (prop?.gk1TeacherName) {
+        if (assignedTeacherName) {
           cell.font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
         } else {
           cell.font = { name: 'Times New Roman', size: 10, italic: true, color: { argb: 'FF94A3B8' } };
@@ -797,8 +832,22 @@ export async function exportFullMidTerm1DossierExcel(
   appendAdministrativeSignatures(wsDe, 11 + items.length, DE_COLS);
 
   // 3. Tải file trọn bộ
-  const fileName = `Ho_So_Ban_Ra_De_Coi_Kiem_Tra_Giua_HK1_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
+  const fileName = `Ho_So_Ban_Ra_De_Coi_Kiem_Tra_${periodMeta.fileSlug}_${academicYear.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
   await downloadWorkbook(wb, fileName);
+}
+
+/**
+ * Xuất trọn bộ HỒ SƠ BAN RA ĐỀ & COI KIỂM TRA GIỮA HỌC KỲ I (gồm cả 2 sheet chuẩn A4 trong 1 file Excel)
+ */
+export async function exportFullMidTerm1DossierExcel(
+  items: FocusedExamSubjectItem[],
+  proposals: YearExamProposalMap,
+  teachers: Teacher[],
+  departments: Department[],
+  academicYear: string,
+  userOptions?: AdministrativeExportOptions
+): Promise<void> {
+  return exportFullExamDossierExcelByPeriod(items, proposals, teachers, departments, academicYear, 'gk1', userOptions);
 }
 
 /**

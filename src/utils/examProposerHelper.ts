@@ -70,6 +70,104 @@ export interface FocusedExamSubjectItem {
   defaultFormat: string;
 }
 
+export type ExamPeriodKey = 'gk1' | 'ck1' | 'gk2' | 'ck2';
+
+export interface ExamPeriodConfig {
+  key: ExamPeriodKey;
+  shortCode: string;
+  shortLabel: string;
+  label: string;
+  fullLabel: string;
+  fileSlug: string;
+  sheetSlug: string;
+  deadlineHint: string;
+  defaultOptions: {
+    decisionNumber: string;
+    decisionDateText: string;
+    examDaysText: string;
+    submissionDeadlineText: string;
+    locationDateText: string;
+  };
+}
+
+export const EXAM_PERIOD_LIST: ExamPeriodConfig[] = [
+  {
+    key: 'gk1',
+    shortCode: 'GHK1',
+    shortLabel: 'G.HK1',
+    label: 'Giữa HK1',
+    fullLabel: 'Giữa Học kỳ I',
+    fileSlug: 'Giua_HK1',
+    sheetSlug: 'Giua_HK1',
+    deadlineHint: 'Hạn nộp đề GHK1: 17h00 ngày 25/10',
+    defaultOptions: {
+      decisionNumber: '50/KH-THCS&THPTĐBK',
+      decisionDateText: 'ngày 16 tháng 10 năm 2026',
+      examDaysText: 'Tuần 9: Từ 02/11/2026 đến 06/11/2026',
+      submissionDeadlineText: 'Trước 17h00 ngày 25/10/2026 (nộp cho PHT Nguyễn Minh Trí)',
+      locationDateText: 'Đồng Tháp, ngày 16 tháng 10 năm 2026',
+    },
+  },
+  {
+    key: 'ck1',
+    shortCode: 'CHK1',
+    shortLabel: 'C.HK1',
+    label: 'Cuối HK1',
+    fullLabel: 'Cuối Học kỳ I',
+    fileSlug: 'Cuoi_HK1',
+    sheetSlug: 'Cuoi_HK1',
+    deadlineHint: 'Đợt kiểm tra Cuối Học kỳ I (Học kỳ 1)',
+    defaultOptions: {
+      decisionNumber: '....../KH-THCS&THPTĐBK',
+      decisionDateText: 'ngày ..... tháng 12 năm 2026',
+      examDaysText: 'Theo lịch kiểm tra Cuối Học kỳ I năm học 2026 - 2027',
+      submissionDeadlineText: 'Nộp bảo mật cho PHT Nguyễn Minh Trí trước kỳ kiểm tra Cuối HK1',
+      locationDateText: 'Đồng Tháp, ngày ..... tháng 12 năm 2026',
+    },
+  },
+  {
+    key: 'gk2',
+    shortCode: 'GHK2',
+    shortLabel: 'G.HK2',
+    label: 'Giữa HK2',
+    fullLabel: 'Giữa Học kỳ II',
+    fileSlug: 'Giua_HK2',
+    sheetSlug: 'Giua_HK2',
+    deadlineHint: 'Đợt kiểm tra Giữa Học kỳ II',
+    defaultOptions: {
+      decisionNumber: '....../KH-THCS&THPTĐBK',
+      decisionDateText: 'ngày ..... tháng ..... năm 2027',
+      examDaysText: 'Theo lịch kiểm tra Giữa Học kỳ II năm học 2026 - 2027',
+      submissionDeadlineText: 'Nộp bảo mật cho PHT Nguyễn Minh Trí trước kỳ kiểm tra Giữa HK2',
+      locationDateText: 'Đồng Tháp, ngày ..... tháng ..... năm 2027',
+    },
+  },
+  {
+    key: 'ck2',
+    shortCode: 'CHK2',
+    shortLabel: 'C.HK2',
+    label: 'Cuối HK2',
+    fullLabel: 'Cuối Học kỳ II',
+    fileSlug: 'Cuoi_HK2',
+    sheetSlug: 'Cuoi_HK2',
+    deadlineHint: 'Đợt kiểm tra Cuối Học kỳ II (Học kỳ 2)',
+    defaultOptions: {
+      decisionNumber: '....../KH-THCS&THPTĐBK',
+      decisionDateText: 'ngày ..... tháng ..... năm 2027',
+      examDaysText: 'Theo lịch kiểm tra Cuối Học kỳ II năm học 2026 - 2027',
+      submissionDeadlineText: 'Nộp bảo mật cho PHT Nguyễn Minh Trí trước kỳ kiểm tra Cuối HK2',
+      locationDateText: 'Đồng Tháp, ngày ..... tháng ..... năm 2027',
+    },
+  },
+];
+
+export const EXAM_PERIOD_CONFIGS: Record<ExamPeriodKey, ExamPeriodConfig> = {
+  gk1: EXAM_PERIOD_LIST[0],
+  ck1: EXAM_PERIOD_LIST[1],
+  gk2: EXAM_PERIOD_LIST[2],
+  ck2: EXAM_PERIOD_LIST[3],
+};
+
 export interface YearExamProposalRecord {
   gk1TeacherId?: string;
   gk1TeacherName?: string;
@@ -86,6 +184,50 @@ export interface YearExamProposalRecord {
 }
 
 export type YearExamProposalMap = Record<string, YearExamProposalRecord>;
+
+/**
+ * Strip all undefined values recursively so Firestore setDoc never rejects
+ * with "Unsupported field value: undefined" and cleared fields are cleanly removed.
+ */
+export function sanitizeYearExamProposalsMap(map: YearExamProposalMap): YearExamProposalMap {
+  const cleanMap: YearExamProposalMap = {};
+  if (!map || typeof map !== 'object') return cleanMap;
+
+  Object.entries(map).forEach(([itemId, rec]) => {
+    if (!rec || typeof rec !== 'object') return;
+    const cleanRec: YearExamProposalRecord = {
+      durationMinutes: typeof rec.durationMinutes === 'number' && !Number.isNaN(rec.durationMinutes) ? rec.durationMinutes : 45,
+      examFormat: typeof rec.examFormat === 'string' && rec.examFormat.trim() ? rec.examFormat : 'Trắc nghiệm + Tự luận',
+    };
+
+    if (rec.gk1TeacherId && rec.gk1TeacherName) {
+      cleanRec.gk1TeacherId = rec.gk1TeacherId;
+      cleanRec.gk1TeacherName = rec.gk1TeacherName;
+    }
+    if (rec.ck1TeacherId && rec.ck1TeacherName) {
+      cleanRec.ck1TeacherId = rec.ck1TeacherId;
+      cleanRec.ck1TeacherName = rec.ck1TeacherName;
+    }
+    if (rec.gk2TeacherId && rec.gk2TeacherName) {
+      cleanRec.gk2TeacherId = rec.gk2TeacherId;
+      cleanRec.gk2TeacherName = rec.gk2TeacherName;
+    }
+    if (rec.ck2TeacherId && rec.ck2TeacherName) {
+      cleanRec.ck2TeacherId = rec.ck2TeacherId;
+      cleanRec.ck2TeacherName = rec.ck2TeacherName;
+    }
+    if (typeof rec.notes === 'string' && rec.notes.length > 0) {
+      cleanRec.notes = rec.notes;
+    }
+    if (typeof rec.updatedAt === 'number' && !Number.isNaN(rec.updatedAt)) {
+      cleanRec.updatedAt = rec.updatedAt;
+    }
+
+    cleanMap[itemId] = cleanRec;
+  });
+
+  return cleanMap;
+}
 
 /**
  * Builds all focused exam subject items by level and grade, aggregating teacher assignments
@@ -378,8 +520,8 @@ export function subscribeYearExamProposals(
     (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.data();
-        const proposals = (data.proposals || {}) as YearExamProposalMap;
-        onUpdate(proposals, data.updatedAt, data.lastUpdatedBy);
+        const rawProposals = (data.proposals || {}) as YearExamProposalMap;
+        onUpdate(sanitizeYearExamProposalsMap(rawProposals), data.updatedAt, data.lastUpdatedBy);
       } else {
         // Document doesn't exist yet on cloud
         onUpdate({}, undefined, undefined);
@@ -408,7 +550,7 @@ export async function fetchYearExamProposalsFromCloud(academicYear: string): Pro
     const snap = await getDoc(docRef);
     if (snap.exists()) {
       const data = snap.data();
-      return (data.proposals || {}) as YearExamProposalMap;
+      return sanitizeYearExamProposalsMap((data.proposals || {}) as YearExamProposalMap);
     }
     return null;
   } catch (error) {
@@ -432,20 +574,20 @@ export async function saveYearExamProposalsToCloud(
 ): Promise<boolean> {
   const docId = getExamProposalsDocId(academicYear);
   const path = `exam_proposals/${docId}`;
+  const sanitizedMap = sanitizeYearExamProposalsMap(map);
+  // Instant offline cache update first so local state is never lost
+  saveYearExamProposals(academicYear, sanitizedMap);
+
   try {
     const docRef = doc(db, 'exam_proposals', docId);
-    await setDoc(
-      docRef,
-      {
-        academicYear,
-        proposals: map,
-        updatedAt: Date.now(),
-        lastUpdatedBy,
-      },
-      { merge: true }
-    );
-    // Also save to localStorage as instant offline cache
-    saveYearExamProposals(academicYear, map);
+    // Replace document cleanly (without { merge: true }) so cleared/deleted teacher fields
+    // are removed from Firestore instead of persisting as stale nested keys.
+    await setDoc(docRef, {
+      academicYear,
+      proposals: sanitizedMap,
+      updatedAt: Date.now(),
+      lastUpdatedBy,
+    });
     return true;
   } catch (error) {
     console.error('[Firestore] Failed to save exam proposals to cloud:', error);
@@ -469,7 +611,7 @@ export function loadYearExamProposals(academicYear: string): YearExamProposalMap
     const key = getYearExamProposalsStorageKey(academicYear);
     const data = localStorage.getItem(key);
     if (data) {
-      return JSON.parse(data);
+      return sanitizeYearExamProposalsMap(JSON.parse(data));
     }
 
     // Migration fallback: check old GK1 key
@@ -488,7 +630,7 @@ export function loadYearExamProposals(academicYear: string): YearExamProposalMap
           updatedAt: Date.now(),
         };
       });
-      return migrated;
+      return sanitizeYearExamProposalsMap(migrated);
     }
   } catch (e) {
     console.error('Failed to load year exam proposals', e);
@@ -505,36 +647,77 @@ export function saveYearExamProposals(academicYear: string, map: YearExamProposa
   }
   try {
     const key = getYearExamProposalsStorageKey(academicYear);
-    localStorage.setItem(key, JSON.stringify(map));
+    localStorage.setItem(key, JSON.stringify(sanitizeYearExamProposalsMap(map)));
   } catch (e) {
     console.error('Failed to save year exam proposals', e);
   }
 }
 
+/**
+ * Auto propose exam makers for any exam period (rotates across teachers in the grade if earlier periods exist)
+ */
+export function generateAutoExamProposalsForPeriod(
+  items: FocusedExamSubjectItem[],
+  periodKey: ExamPeriodKey,
+  existingProposals: YearExamProposalMap = {},
+  overwriteExisting = false
+): YearExamProposalMap {
+  const result: YearExamProposalMap = sanitizeYearExamProposalsMap(existingProposals);
+  const periodIdx = EXAM_PERIOD_LIST.findIndex(p => p.key === periodKey);
 
+  items.forEach(item => {
+    if (item.teachers.length === 0) return;
+
+    const existing = result[item.id] || {
+      durationMinutes: item.defaultDuration,
+      examFormat: item.defaultFormat,
+    };
+
+    const currentAssignedId = existing[`${periodKey}TeacherId`];
+    const currentAssignedName = existing[`${periodKey}TeacherName`];
+    if (!overwriteExisting && currentAssignedId && currentAssignedName) {
+      return;
+    }
+
+    // Rotate among grade teachers when multiple teachers teach this grade
+    let chosen = item.teachers[0];
+    if (item.teachers.length > 1 && periodIdx > 0) {
+      const priorTeacherIds = new Set<string>();
+      for (let i = 0; i < periodIdx; i++) {
+        const pk = EXAM_PERIOD_LIST[i].key;
+        const pid = existing[`${pk}TeacherId`];
+        if (pid) priorTeacherIds.add(pid);
+      }
+      const freshCandidate = item.teachers.find(t => !priorTeacherIds.has(t.teacherId));
+      if (freshCandidate) {
+        chosen = freshCandidate;
+      } else {
+        chosen = item.teachers[periodIdx % item.teachers.length];
+      }
+    }
+
+    const updatedRecord: YearExamProposalRecord = {
+      ...existing,
+      [`${periodKey}TeacherId`]: chosen.teacherId,
+      [`${periodKey}TeacherName`]: chosen.teacherName,
+      durationMinutes: existing.durationMinutes || item.defaultDuration,
+      examFormat: existing.examFormat || item.defaultFormat,
+      updatedAt: Date.now(),
+    };
+    if (!updatedRecord.notes) {
+      updatedRecord.notes = `Gợi ý theo số lớp phụ trách (${chosen.classCount}/${item.totalClassesInGrade} lớp)`;
+    }
+    result[item.id] = updatedRecord;
+  });
+
+  return sanitizeYearExamProposalsMap(result);
+}
 
 /**
  * Auto propose exam makers for Giữa HK1 (based on highest teaching load in the grade)
  */
 export function generateAutoExamProposalsForGK1(items: FocusedExamSubjectItem[]): YearExamProposalMap {
-  const proposals: YearExamProposalMap = {};
-
-  items.forEach(item => {
-    if (item.teachers.length > 0) {
-      const primary = item.teachers[0];
-
-      proposals[item.id] = {
-        gk1TeacherId: primary.teacherId,
-        gk1TeacherName: primary.teacherName,
-        durationMinutes: item.defaultDuration,
-        examFormat: item.defaultFormat,
-        notes: `Gợi ý theo số lớp phụ trách (${primary.classCount}/${item.totalClassesInGrade} lớp)`,
-        updatedAt: Date.now(),
-      };
-    }
-  });
-
-  return proposals;
+  return generateAutoExamProposalsForPeriod(items, 'gk1', {}, true);
 }
 
 /**
@@ -551,10 +734,10 @@ export async function exportYearExamProposalsToExcel(
 
   // Header Title
   rows.push(['SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐỒNG THÁP', '', '', '', '', '', '', '', '', '', '']);
-  rows.push(['TRƯỜNG THPT ĐỐC BINH KIỀU', '', '', '', '', '', '', '', '', '', '']);
+  rows.push(['TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU', '', '', '', '', '', '', '', '', '', '']);
   rows.push([]);
   rows.push([`BẢNG ĐỀ XUẤT PHÂN CÔNG NGƯỜI RA ĐỀ KIỂM TRA TẬP TRUNG NĂM HỌC ${academicYear}`]);
-  rows.push([`Các đợt: Giữa Học kỳ 1, Học kỳ 1, Giữa Học kỳ 2, Học kỳ 2`]);
+  rows.push([`Các đợt: Giữa Học kỳ 1, Cuối Học kỳ 1, Giữa Học kỳ 2, Cuối Học kỳ 2`]);
   rows.push([`Ngày xuất: ${new Date().toLocaleDateString('vi-VN')} | Tài liệu mật nội bộ Ban Giám Hiệu`]);
   rows.push([]);
 

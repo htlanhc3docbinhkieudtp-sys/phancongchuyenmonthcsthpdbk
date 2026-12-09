@@ -45,18 +45,24 @@ import { initialDepartments } from '../data/initialData';
 import {
   FocusedExamSubjectItem,
   YearExamProposalMap,
+  YearExamProposalRecord,
+  ExamPeriodKey,
+  EXAM_PERIOD_LIST,
+  EXAM_PERIOD_CONFIGS,
   buildFocusedExamItems,
   loadYearExamProposals,
   saveYearExamProposals,
-  generateAutoExamProposalsForGK1,
+  sanitizeYearExamProposalsMap,
+  generateAutoExamProposalsForPeriod,
   exportYearExamProposalsToExcel,
   subscribeYearExamProposals,
   saveYearExamProposalsToCloud
 } from '../utils/examProposerHelper';
 import {
-  exportMidTerm1ExamInvigilationExcel,
-  exportMidTerm1ExamMakerExcel,
-  exportFullMidTerm1DossierExcel,
+  exportExamInvigilationExcelByPeriod,
+  exportExamMakerExcelByPeriod,
+  exportFullExamDossierExcelByPeriod,
+  getDefaultAdminOptionsForPeriod,
   AdministrativeExportOptions
 } from '../utils/examAdministrativeExportHelper';
 import { MidTermPlanModal } from './MidTermPlanModal';
@@ -138,10 +144,27 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     return loadYearExamProposals(academicYear);
   });
 
+  // Active exam period selector ('gk1' | 'ck1' | 'gk2' | 'ck2')
+  // Automatically focuses Cuối HK1 when in late HK1 (week >= 11) or when GK1 is already completed and CK1 is pending
+  const [activePeriod, setActivePeriod] = useState<ExamPeriodKey>(() => {
+    if (currentWeek >= 28) return 'ck2';
+    if (currentWeek >= 19) return 'gk2';
+    if (currentWeek >= 11) return 'ck1';
+    const initialMap = loadYearExamProposals(academicYear);
+    const entries = Object.values(initialMap);
+    const gk1Done = entries.filter(r => r.gk1TeacherId && r.gk1TeacherName).length;
+    const ck1Done = entries.filter(r => r.ck1TeacherId && r.ck1TeacherName).length;
+    if (gk1Done >= 40 && ck1Done < gk1Done) return 'ck1';
+    return 'gk1';
+  });
+
+  const activePeriodMeta = EXAM_PERIOD_CONFIGS[activePeriod];
+
   // Cloud Synchronization state
   const [cloudSyncStatus, setCloudSyncStatus] = useState<'synced' | 'syncing' | 'offline' | 'error'>('syncing');
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [lastSyncedBy, setLastSyncedBy] = useState<string>('Quản trị viên');
+  const lastLocalWriteAtRef = useRef<number>(0);
 
   // Real-time listener: syncs across all devices & computers instantly
   useEffect(() => {
@@ -150,6 +173,13 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
       academicYear,
       (cloudProposals, updatedAt, updatedBy) => {
         const hasCloudKeys = Object.keys(cloudProposals).length > 0;
+        const msSinceLocalWrite = Date.now() - lastLocalWriteAtRef.current;
+
+        // Protect optimistic local edits from stale snapshot echoes during active write
+        if (msSinceLocalWrite < 3500 && updatedAt && updatedAt < lastLocalWriteAtRef.current) {
+          return;
+        }
+
         if (hasCloudKeys) {
           setProposals(cloudProposals);
           saveYearExamProposals(academicYear, cloudProposals); // Keep local cache in sync
@@ -190,58 +220,90 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [activeModule, setActiveModule] = useState<'PROPOSAL' | 'PERIOD_AUDIT'>('PROPOSAL');
 
-  // Fast teacher map
+  // Fast lookups
   const teacherMap = useMemo(() => new Map(teachers.map(t => [t.id, t])), [teachers]);
+  const examItemMap = useMemo(() => new Map(allExamItems.map(i => [i.id, i])), [allExamItems]);
 
   // Update proposal handler for any period (gk1, ck1, gk2, ck2)
-  const handleUpdatePeriodTeacher = (itemId: string, periodKey: 'gk1' | 'ck1' | 'gk2' | 'ck2', teacherId: string) => {
+  const handleUpdatePeriodTeacher = (itemId: string, periodKey: ExamPeriodKey, teacherId: string) => {
+    const itemMeta = examItemMap.get(itemId);
+    const tch = teacherId ? teacherMap.get(teacherId) : undefined;
+    const teacherName = tch?.name || '';
+    const periodLabel = EXAM_PERIOD_CONFIGS[periodKey].label;
+
+    lastLocalWriteAtRef.current = Date.now();
     setCloudSyncStatus('syncing');
+
     setProposals(prev => {
-      const existing = prev[itemId] || {
-        durationMinutes: 45,
-        examFormat: 'Trắc nghiệm + Tự luận',
+      const existing: YearExamProposalRecord = prev[itemId] || {
+        durationMinutes: itemMeta?.defaultDuration || 45,
+        examFormat: itemMeta?.defaultFormat || 'Trắc nghiệm + Tự luận',
       };
 
-      const tch = teacherMap.get(teacherId);
-      const teacherName = tch?.name || '';
-
-      const updated = {
+      const updated: YearExamProposalRecord = {
         ...existing,
-        [`${periodKey}TeacherId`]: teacherId || undefined,
-        [`${periodKey}TeacherName`]: teacherName || undefined,
         updatedAt: Date.now(),
       };
 
-      const next = { ...prev, [itemId]: updated };
-      
+      if (teacherId && teacherName) {
+        updated[`${periodKey}TeacherId`] = teacherId;
+        updated[`${periodKey}TeacherName`] = teacherName;
+      } else {
+        delete updated[`${periodKey}TeacherId`];
+        delete updated[`${periodKey}TeacherName`];
+      }
+
+      const next = sanitizeYearExamProposalsMap({ ...prev, [itemId]: updated });
+
       // 1. Instant local persistence
       saveYearExamProposals(academicYear, next);
 
       // 2. Realtime cloud persistence to Firestore (syncs to other computers)
       saveYearExamProposalsToCloud(academicYear, next, 'Quản trị viên').then((ok) => {
         setCloudSyncStatus(ok ? 'synced' : 'offline');
-        if (ok) setLastSyncedAt(Date.now());
+        if (ok) {
+          setLastSyncedAt(Date.now());
+        } else {
+          onShowToast?.('⚠️ Đã lưu trên máy. Không thể đồng bộ đám mây lúc này.');
+        }
       });
 
       return next;
     });
+
+    if (teacherId && teacherName) {
+      onShowToast?.(
+        `Đã lưu ${periodLabel}: ${itemMeta ? `${itemMeta.subjectName} (${itemMeta.gradeLabel})` : itemId} — ${teacherName}`
+      );
+    } else {
+      onShowToast?.(
+        `Đã bỏ chọn người ra đề ${periodLabel}${itemMeta ? `: ${itemMeta.subjectName} (${itemMeta.gradeLabel})` : ''}`
+      );
+    }
   };
 
-  const handleUpdateField = (itemId: string, field: string, value: any) => {
+  const handleUpdateField = (itemId: string, field: 'durationMinutes' | 'examFormat' | 'notes', value: any) => {
+    const itemMeta = examItemMap.get(itemId);
+    lastLocalWriteAtRef.current = Date.now();
     setCloudSyncStatus('syncing');
     setProposals(prev => {
-      const existing = prev[itemId] || {
-        durationMinutes: 45,
-        examFormat: 'Trắc nghiệm + Tự luận',
+      const existing: YearExamProposalRecord = prev[itemId] || {
+        durationMinutes: itemMeta?.defaultDuration || 45,
+        examFormat: itemMeta?.defaultFormat || 'Trắc nghiệm + Tự luận',
       };
 
-      const updated = {
+      const updated: YearExamProposalRecord = {
         ...existing,
-        [field]: value,
         updatedAt: Date.now(),
       };
 
-      const next = { ...prev, [itemId]: updated };
+      if (field === 'notes' && !value) {
+        delete updated.notes;
+      } else {
+        (updated as any)[field] = value;
+      }
+
+      const next = sanitizeYearExamProposalsMap({ ...prev, [itemId]: updated });
       saveYearExamProposals(academicYear, next);
       saveYearExamProposalsToCloud(academicYear, next, 'Quản trị viên').then((ok) => {
         setCloudSyncStatus(ok ? 'synced' : 'offline');
@@ -251,36 +313,45 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     });
   };
 
-  // Auto-propose action for Giữa HK1 (based on teacher with most classes in that grade)
-  const handleAutoProposeGK1 = () => {
+  // Auto-propose action for the active period (fills unassigned slots without overwriting manual picks unless requested)
+  const handleAutoProposeActivePeriod = () => {
+    const unassignedCount = allExamItems.filter(item => {
+      const prop = proposals[item.id];
+      return !(prop?.[`${activePeriod}TeacherId`] && prop?.[`${activePeriod}TeacherName`]);
+    }).length;
+
+    let overwrite = false;
+    if (unassignedCount === 0) {
+      const confirmed = window.confirm(
+        `Đợt ${activePeriodMeta.label} đã phân công đủ 100% môn-khối. Bạn có muốn hệ thống gợi ý lại toàn bộ cho đợt ${activePeriodMeta.label} không?`
+      );
+      if (!confirmed) return;
+      overwrite = true;
+    }
+
+    lastLocalWriteAtRef.current = Date.now();
     setCloudSyncStatus('syncing');
-    const auto = generateAutoExamProposalsForGK1(allExamItems);
     setProposals(prev => {
-      const merged: YearExamProposalMap = { ...prev };
-      Object.keys(auto).forEach(k => {
-        merged[k] = {
-          ...merged[k],
-          gk1TeacherId: auto[k].gk1TeacherId,
-          gk1TeacherName: auto[k].gk1TeacherName,
-          durationMinutes: merged[k]?.durationMinutes || auto[k].durationMinutes,
-          examFormat: merged[k]?.examFormat || auto[k].examFormat,
-          notes: merged[k]?.notes || auto[k].notes,
-          updatedAt: Date.now(),
-        };
-      });
+      const merged = generateAutoExamProposalsForPeriod(allExamItems, activePeriod, prev, overwrite);
       saveYearExamProposals(academicYear, merged);
-      saveYearExamProposalsToCloud(academicYear, merged, 'Quản trị viên (Gợi ý tự động)').then((ok) => {
+      saveYearExamProposalsToCloud(academicYear, merged, `Quản trị viên (Gợi ý ${activePeriodMeta.label})`).then((ok) => {
         setCloudSyncStatus(ok ? 'synced' : 'offline');
         if (ok) setLastSyncedAt(Date.now());
       });
       return merged;
     });
-    onShowToast?.(`Đã tự động đề xuất và lưu lên đám mây Firestore cho ${Object.keys(auto).length} môn/khối!`);
+
+    onShowToast?.(
+      overwrite
+        ? `Đã đề xuất lại toàn bộ đợt ${activePeriodMeta.label} và lưu đồng bộ!`
+        : `Đã tự động điền ${unassignedCount} môn-khối còn trống cho đợt ${activePeriodMeta.label} và lưu đồng bộ!`
+    );
   };
 
   // Reset proposals
   const handleResetProposals = () => {
     if (window.confirm('Bạn có chắc chắn muốn xóa toàn bộ danh sách đề xuất người ra đề trên máy chủ đám mây của năm học này?')) {
+      lastLocalWriteAtRef.current = Date.now();
       setCloudSyncStatus('syncing');
       setProposals({});
       saveYearExamProposals(academicYear, {});
@@ -294,6 +365,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
 
   // Manual cloud force sync
   const handleManualSyncCloud = async () => {
+    lastLocalWriteAtRef.current = Date.now();
     setCloudSyncStatus('syncing');
     const ok = await saveYearExamProposalsToCloud(academicYear, proposals, 'Quản trị viên (Đồng bộ thủ công)');
     setCloudSyncStatus(ok ? 'synced' : 'offline');
@@ -311,13 +383,22 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
   const [isPlanModalOpen, setIsPlanModalOpen] = useState(false);
   const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
 
-  const [adminExportOptions, setAdminExportOptions] = useState<AdministrativeExportOptions>({
-    decisionNumber: '50/KH-THCS&THPTĐBK',
-    decisionDateText: 'ngày 16 tháng 10 năm 2026',
-    examDaysText: 'Tuần 9: Từ 02/11/2026 đến 06/11/2026',
-    submissionDeadlineText: 'Trước 17h00 ngày 25/10/2026 (nộp cho PHT Nguyễn Minh Trí)',
-    locationDateText: 'Đồng Tháp, ngày 16 tháng 10 năm 2026',
-  });
+  const [adminOptionsByPeriod, setAdminOptionsByPeriod] = useState<Record<ExamPeriodKey, AdministrativeExportOptions>>(() => ({
+    gk1: getDefaultAdminOptionsForPeriod('gk1'),
+    ck1: getDefaultAdminOptionsForPeriod('ck1'),
+    gk2: getDefaultAdminOptionsForPeriod('gk2'),
+    ck2: getDefaultAdminOptionsForPeriod('ck2'),
+  }));
+  const adminExportOptions = adminOptionsByPeriod[activePeriod];
+  const updateActiveAdminExportOption = (field: keyof AdministrativeExportOptions, value: string) => {
+    setAdminOptionsByPeriod(prev => ({
+      ...prev,
+      [activePeriod]: {
+        ...prev[activePeriod],
+        [field]: value,
+      },
+    }));
+  };
 
   // Export Excel action (Full Year 4 periods)
   const [isExporting, setIsExporting] = useState(false);
@@ -334,12 +415,12 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     }
   };
 
-  // Export 1: Phân công COI KIỂM TRA Giữa HK1 (Chuẩn A4, Nghị định 30)
+  // Export 1: Phân công COI KIỂM TRA theo đợt (Chuẩn A4, Nghị định 30)
   const handleExportInvigilation = async () => {
     try {
       setIsExporting(true);
-      await exportMidTerm1ExamInvigilationExcel(teachers, departments, academicYear, adminExportOptions);
-      onShowToast?.('📋 Đã xuất thành công file Excel Bảng phân công coi kiểm tra Giữa HK1 (Khổ A4)!');
+      await exportExamInvigilationExcelByPeriod(teachers, departments, academicYear, activePeriod, adminExportOptions);
+      onShowToast?.(`📋 Đã xuất thành công file Excel Bảng phân công coi kiểm tra ${activePeriodMeta.label} (Khổ A4)!`);
     } catch (err) {
       console.error(err);
       onShowToast?.('Có lỗi khi xuất file Excel phân công coi kiểm tra');
@@ -348,12 +429,12 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     }
   };
 
-  // Export 2: Phân công RA ĐỀ Giữa HK1 (Chuẩn A4, Nghị định 30)
+  // Export 2: Phân công RA ĐỀ theo đợt (Chuẩn A4, Nghị định 30)
   const handleExportExamMaker = async () => {
     try {
       setIsExporting(true);
-      await exportMidTerm1ExamMakerExcel(filteredItems, proposals, academicYear, adminExportOptions);
-      onShowToast?.('📄 Đã xuất thành công file Excel Bảng phân công ra đề Giữa HK1 (Khổ A4)!');
+      await exportExamMakerExcelByPeriod(filteredItems, proposals, academicYear, activePeriod, adminExportOptions);
+      onShowToast?.(`📄 Đã xuất thành công file Excel Bảng phân công ra đề ${activePeriodMeta.label} (Khổ A4)!`);
     } catch (err) {
       console.error(err);
       onShowToast?.('Có lỗi khi xuất file Excel phân công ra đề');
@@ -362,12 +443,20 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     }
   };
 
-  // Export 3: Trọn bộ Hồ sơ Ban Ra đề & Coi thi Giữa HK1 (2 sheet A4)
+  // Export 3: Trọn bộ Hồ sơ Ban Ra đề & Coi thi theo đợt (2 sheet A4)
   const handleExportFullDossier = async () => {
     try {
       setIsExporting(true);
-      await exportFullMidTerm1DossierExcel(filteredItems, proposals, teachers, departments, academicYear, adminExportOptions);
-      onShowToast?.('📑 Đã xuất trọn bộ Hồ sơ Ban ra đề & Coi kiểm tra Giữa HK1 (2 Sheet A4)!');
+      await exportFullExamDossierExcelByPeriod(
+        filteredItems,
+        proposals,
+        teachers,
+        departments,
+        academicYear,
+        activePeriod,
+        adminExportOptions
+      );
+      onShowToast?.(`📑 Đã xuất trọn bộ Hồ sơ Ban ra đề & Coi kiểm tra ${activePeriodMeta.label} (2 Sheet A4)!`);
     } catch (err) {
       console.error(err);
       onShowToast?.('Có lỗi khi xuất trọn bộ hồ sơ');
@@ -377,7 +466,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
   };
 
 
-  // Filtered items
+  // Filtered items (status filter evaluates the currently active exam period)
   const filteredItems = useMemo(() => {
     return allExamItems.filter(item => {
       if (levelFilter !== 'ALL' && item.level !== levelFilter) return false;
@@ -385,9 +474,11 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
       if (subjectFilter !== 'ALL' && item.subjectKey !== subjectFilter) return false;
 
       const prop = proposals[item.id];
-      const isAssignedGK1 = Boolean(prop?.gk1TeacherId && prop?.gk1TeacherName);
-      if (statusFilter === 'ASSIGNED' && !isAssignedGK1) return false;
-      if (statusFilter === 'UNASSIGNED' && isAssignedGK1) return false;
+      const isAssignedActive = Boolean(
+        prop?.[`${activePeriod}TeacherId`] && prop?.[`${activePeriod}TeacherName`]
+      );
+      if (statusFilter === 'ASSIGNED' && !isAssignedActive) return false;
+      if (statusFilter === 'UNASSIGNED' && isAssignedActive) return false;
 
       if (searchTerm.trim()) {
         const q = searchTerm.toLowerCase();
@@ -406,36 +497,41 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
 
       return true;
     });
-  }, [allExamItems, levelFilter, gradeFilter, subjectFilter, statusFilter, searchTerm, proposals]);
+  }, [allExamItems, levelFilter, gradeFilter, subjectFilter, statusFilter, searchTerm, proposals, activePeriod]);
 
-  // KPI Stats for Giữa HK1 (and overall)
+  // KPI Stats across all 4 periods and for activePeriod
   const kpiStats = useMemo(() => {
     const totalItems = allExamItems.length;
-    let gk1Count = 0;
-    let ck1Count = 0;
-    let gk2Count = 0;
-    let ck2Count = 0;
+    const counts: Record<ExamPeriodKey, number> = {
+      gk1: 0,
+      ck1: 0,
+      gk2: 0,
+      ck2: 0,
+    };
 
     allExamItems.forEach(item => {
       const prop = proposals[item.id];
-      if (prop?.gk1TeacherId && prop?.gk1TeacherName) gk1Count++;
-      if (prop?.ck1TeacherId && prop?.ck1TeacherName) ck1Count++;
-      if (prop?.gk2TeacherId && prop?.gk2TeacherName) gk2Count++;
-      if (prop?.ck2TeacherId && prop?.ck2TeacherName) ck2Count++;
+      if (prop?.gk1TeacherId && prop?.gk1TeacherName) counts.gk1++;
+      if (prop?.ck1TeacherId && prop?.ck1TeacherName) counts.ck1++;
+      if (prop?.gk2TeacherId && prop?.gk2TeacherName) counts.gk2++;
+      if (prop?.ck2TeacherId && prop?.ck2TeacherName) counts.ck2++;
     });
 
-    const completionRateGK1 = totalItems > 0 ? Math.round((gk1Count / totalItems) * 100) : 0;
+    const activeCount = counts[activePeriod];
+    const activeCompletionRate = totalItems > 0 ? Math.round((activeCount / totalItems) * 100) : 0;
 
     return {
       totalItems,
-      gk1Count,
-      ck1Count,
-      gk2Count,
-      ck2Count,
-      unassignedGK1: totalItems - gk1Count,
-      completionRateGK1,
+      counts,
+      gk1Count: counts.gk1,
+      ck1Count: counts.ck1,
+      gk2Count: counts.gk2,
+      ck2Count: counts.ck2,
+      activeCount,
+      unassignedActive: totalItems - activeCount,
+      activeCompletionRate,
     };
-  }, [allExamItems, proposals]);
+  }, [allExamItems, proposals, activePeriod]);
 
   // Unique subject list for filter dropdown
   const uniqueSubjects = useMemo(() => {
@@ -592,30 +688,30 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             {/* Phân cách nhẹ */}
             <div className="h-6 w-px bg-slate-200 mx-0.5 hidden sm:block" />
 
-            {/* Nhóm 2: Xuất bản Excel A4 chuẩn Nghị định 30 */}
+            {/* Nhóm 2: Xuất bản Excel A4 chuẩn Nghị định 30 theo đợt đang chọn */}
             <button
               onClick={handleExportInvigilation}
               disabled={isExporting}
-              title="Xuất file Excel Phân công coi kiểm tra Giữa HK1 (Khổ A4)"
+              title={`Xuất file Excel Phân công coi kiểm tra ${activePeriodMeta.label} (Khổ A4)`}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50"
             >
               <ClipboardCheck className="w-3.5 h-3.5" />
-              <span>Coi Thi (A4)</span>
+              <span>Coi Thi {activePeriodMeta.shortLabel} (A4)</span>
             </button>
 
             <button
               onClick={handleExportExamMaker}
               disabled={isExporting}
-              title="Xuất file Excel Phân công giáo viên ra đề Giữa HK1 (Khổ A4)"
+              title={`Xuất file Excel Phân công giáo viên ra đề ${activePeriodMeta.label} (Khổ A4)`}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>Ra Đề (A4)</span>
+              <span>Ra Đề {activePeriodMeta.shortLabel} (A4)</span>
             </button>
 
             <button
               onClick={() => setIsExportModalOpen(true)}
-              title="Tùy chọn trích yếu, số quyết định & xuất trọn bộ hồ sơ A4"
+              title={`Tùy chọn trích yếu, xuất trọn bộ hồ sơ ${activePeriodMeta.label} (A4) & Bảng 4 đợt`}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all cursor-pointer"
             >
               <Settings2 className="w-3.5 h-3.5 text-slate-500" />
@@ -627,12 +723,12 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
 
             {/* Nhóm 3: Công cụ thao tác nhanh */}
             <button
-              onClick={handleAutoProposeGK1}
-              title="Gợi ý tự động: chọn người dạy nhiều lớp nhất khối cho Giữa HK1"
+              onClick={handleAutoProposeActivePeriod}
+              title={`Gợi ý tự động cho đợt ${activePeriodMeta.label} (ưu tiên xoay vòng GV trong khối)`}
               className="inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-bold rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-all cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              <span className="hidden md:inline">Gợi ý</span>
+              <span className="hidden md:inline">Gợi ý {activePeriodMeta.shortLabel}</span>
             </button>
 
             <button
@@ -663,8 +759,56 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
           </div>
         </div>
 
-        {/* 2. Dải Tiến Độ & Tổng Quan Tinh Gọn (Gộp KPI & Tiến Độ vào 1 dải ngang hài hòa) */}
-        <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs print:hidden">
+        {/* 1B. Thanh Chọn Đợt Kiểm Tra Đang Thao Tác (Giữa HK1 / Cuối HK1 / Giữa HK2 / Cuối HK2) */}
+        <div className="mt-3.5 pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs print:hidden">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-slate-600 flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Đợt kiểm tra đang chọn & xuất file:</span>
+            </span>
+            <div className="inline-flex flex-wrap gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+              {EXAM_PERIOD_LIST.map((p, idx) => {
+                const count = kpiStats.counts[p.key];
+                const isSelected = activePeriod === p.key;
+                const isFull = kpiStats.totalItems > 0 && count === kpiStats.totalItems;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setActivePeriod(p.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      isSelected
+                        ? 'bg-indigo-600 text-white shadow-xs ring-1 ring-indigo-300'
+                        : 'text-slate-600 hover:text-slate-900 hover:bg-white/80'
+                    }`}
+                  >
+                    <span>{idx + 1}. {p.label}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-md text-[10px] font-extrabold ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : isFull
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200/80 text-slate-700'
+                      }`}
+                    >
+                      {count}/{kpiStats.totalItems}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-rose-700 bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 font-semibold">
+              ⏰ {activePeriodMeta.deadlineHint}
+            </span>
+          </div>
+        </div>
+
+        {/* 2. Dải Tiến Độ & Tổng Quan Tinh Gọn (Theo Đợt Đang Chọn) */}
+        <div className="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs print:hidden">
           {/* Cụm KPI chính */}
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5">
@@ -676,44 +820,26 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             <div className="h-3.5 w-px bg-slate-200 hidden sm:block" />
 
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">Đã chọn Giữa HK1:</span>
+              <span className="text-slate-500 font-medium">Đã chọn {activePeriodMeta.label}:</span>
               <span className="px-2 py-0.5 rounded-md bg-emerald-100/90 text-emerald-800 font-black">
-                {kpiStats.gk1Count}/{kpiStats.totalItems} ({kpiStats.completionRateGK1}%)
+                {kpiStats.activeCount}/{kpiStats.totalItems} ({kpiStats.activeCompletionRate}%)
               </span>
             </div>
 
             <div className="h-3.5 w-px bg-slate-200 hidden sm:block" />
 
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">Chưa chọn:</span>
+              <span className="text-slate-500 font-medium">Chưa chọn ({activePeriodMeta.shortLabel}):</span>
               <span className={`px-2 py-0.5 rounded-md font-bold ${
-                kpiStats.unassignedGK1 === 0 ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-800'
+                kpiStats.unassignedActive === 0 ? 'bg-slate-100 text-slate-600' : 'bg-amber-100 text-amber-800'
               }`}>
-                {kpiStats.unassignedGK1 === 0 ? '0 (Đã hoàn tất 100%)' : `${kpiStats.unassignedGK1} môn`}
+                {kpiStats.unassignedActive === 0 ? '0 (Đã hoàn tất 100%)' : `${kpiStats.unassignedActive} môn`}
               </span>
             </div>
           </div>
 
-          {/* Cụm Tiến độ 4 đợt & Hạn chót */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-slate-400 font-medium">4 đợt cả năm:</span>
-            <div className="flex items-center gap-1">
-              <span className="px-2 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 font-bold text-[11px]">
-                G.HK1: {kpiStats.gk1Count}/{kpiStats.totalItems}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[11px]">
-                C.HK1: {kpiStats.ck1Count}/{kpiStats.totalItems}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[11px]">
-                G.HK2: {kpiStats.gk2Count}/{kpiStats.totalItems}
-              </span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium text-[11px]">
-                C.HK2: {kpiStats.ck2Count}/{kpiStats.totalItems}
-              </span>
-            </div>
-            <span className="text-[11px] text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 font-medium">
-              ⏰ Hạn nộp đề GHK1: 17h00 ngày 25/10
-            </span>
+          <div className="text-[11px] text-slate-500 italic">
+            Mọi lựa chọn ở cả 4 đợt tự động lưu ngay lên máy & đám mây Firestore.
           </div>
         </div>
       </div>
@@ -801,15 +927,15 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             ))}
           </select>
 
-          {/* Chọn Tình trạng Giữa HK1 */}
+          {/* Chọn Tình trạng theo đợt đang chọn */}
           <select
             value={statusFilter}
             onChange={e => setStatusFilter(e.target.value as any)}
             className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none"
           >
-            <option value="ALL">Tất cả tình trạng</option>
-            <option value="ASSIGNED">Đã có người ra đề</option>
-            <option value="UNASSIGNED">Chưa có người ra đề</option>
+            <option value="ALL">Tất cả ({activePeriodMeta.shortLabel})</option>
+            <option value="ASSIGNED">Đã chọn {activePeriodMeta.shortLabel}</option>
+            <option value="UNASSIGNED">Chưa chọn {activePeriodMeta.shortLabel}</option>
           </select>
 
           {(gradeFilter !== 'ALL' || subjectFilter !== 'ALL' || statusFilter !== 'ALL' || levelFilter !== 'ALL' || searchTerm) && (
@@ -836,12 +962,12 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
 
       {/* 4. Print Header (Visible only on print) */}
       <div className="hidden print:block text-center space-y-1 mb-4">
-        <div className="text-xs uppercase font-bold text-slate-700">SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐỒNG THÁP — TRƯỜNG THPT ĐỐC BINH KIỀU</div>
+        <div className="text-xs uppercase font-bold text-slate-700">SỞ GIÁO DỤC VÀ ĐÀO TẠO ĐỒNG THÁP — TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU</div>
         <h2 className="text-lg font-black uppercase text-slate-900">
-          BẢNG ĐỀ XUẤT PHÂN CÔNG NGƯỜI RA ĐỀ KIỂM TRA TẬP TRUNG
+          BẢNG ĐỀ XUẤT PHÂN CÔNG NGƯỜI RA ĐỀ KIỂM TRA {activePeriodMeta.fullLabel.toUpperCase()}
         </h2>
         <div className="text-xs text-slate-600">
-          NĂM HỌC: {academicYear} • BỐ TRÍ 4 ĐỢT: GIỮA HK1, HỌC KỲ 1, GIỮA HK2, HỌC KỲ 2
+          NĂM HỌC: {academicYear} • BỐ TRÍ 4 ĐỢT: GIỮA HK1, CUỐI HK1, GIỮA HK2, CUỐI HK2
         </div>
       </div>
 
@@ -858,7 +984,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                 <th className="py-3 px-3 min-w-[240px]">
                   Thống kê GV đang dạy & Số lớp
                   <span className="block text-[10px] font-normal text-slate-500 lowercase">
-                    (bấm thẻ để gán nhanh Giữa HK1)
+                    (bấm thẻ để gán nhanh {activePeriodMeta.label})
                   </span>
                 </th>
                 
@@ -870,11 +996,11 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                       <span className="font-black text-slate-900">Người ra đề 4 đợt kiểm tra</span>
                     </div>
                     <span className="text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200">
-                      GHK1 • HK1 • GHK2 • HK2
+                      GHK1 • CHK1 • GHK2 • CHK2
                     </span>
                   </div>
                   <span className="block text-[9px] font-normal text-slate-500 mt-0.5">
-                    Đang chọn trước đợt ⭐ <strong>Giữa HK1</strong>; 3 đợt còn lại sẽ chọn khi đến hạn
+                    Đang thao tác đợt ⭐ <strong>{activePeriodMeta.label}</strong>; chọn ở cả 4 ô đều tự lưu ngay
                   </span>
                 </th>
 
@@ -897,7 +1023,9 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     examFormat: item.defaultFormat,
                   };
 
-                  const isGK1Assigned = Boolean(prop.gk1TeacherId && prop.gk1TeacherName);
+                  const isActiveAssigned = Boolean(
+                    prop[`${activePeriod}TeacherId`] && prop[`${activePeriod}TeacherName`]
+                  );
 
                   // Compact Dropdown strictly listing teachers of this subject
                   const renderCompactTeacherSelect = (
@@ -960,7 +1088,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     <tr
                       key={item.id}
                       className={`hover:bg-slate-50/70 transition-colors ${
-                        isGK1Assigned ? 'bg-white' : 'bg-amber-50/15'
+                        isActiveAssigned ? 'bg-white' : 'bg-amber-50/15'
                       }`}
                     >
                       {/* STT */}
@@ -1010,27 +1138,39 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                         ) : (
                           <div className="flex flex-wrap gap-1.5">
                             {item.teachers.map(t => {
-                              const isGK1 = prop.gk1TeacherId === t.teacherId;
+                              const isActiveTeacher = prop[`${activePeriod}TeacherId`] === t.teacherId;
+                              const otherAssignedBadges = EXAM_PERIOD_LIST
+                                .filter(p => p.key !== activePeriod && prop[`${p.key}TeacherId`] === t.teacherId)
+                                .map(p => p.shortCode);
                               const classListStr = t.classes.map(c => c.className).join(', ');
 
                               return (
                                 <div
                                   key={t.teacherId}
                                   className={`group relative flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs transition-all ${
-                                    isGK1
+                                    isActiveTeacher
                                       ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-bold ring-1 ring-indigo-400'
                                       : 'bg-slate-50 hover:bg-slate-100/90 border-slate-200 text-slate-700'
                                   }`}
                                   title={`${t.teacherName} dạy ${t.classCount} lớp: ${classListStr}`}
                                 >
                                   <div className="flex flex-col">
-                                    <div className="flex items-center gap-1">
+                                    <div className="flex flex-wrap items-center gap-1">
                                       <span className="font-bold text-[11px]">{t.teacherName}</span>
-                                      {isGK1 && (
+                                      {isActiveTeacher && (
                                         <span className="text-[9px] px-1 py-0.1 bg-indigo-600 text-white rounded-xs font-black">
-                                          GHK1
+                                          {activePeriodMeta.shortCode}
                                         </span>
                                       )}
+                                      {otherAssignedBadges.map(code => (
+                                        <span
+                                          key={code}
+                                          className="text-[9px] px-1 py-0.1 bg-slate-200 text-slate-600 rounded-xs font-bold"
+                                          title={`Đã ra đề đợt ${code}`}
+                                        >
+                                          {code}
+                                        </span>
+                                      ))}
                                     </div>
                                     <span className="text-[10px] text-slate-500">
                                       <strong className="text-slate-700 font-bold">{t.classCount} lớp:</strong>{' '}
@@ -1038,15 +1178,15 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                                     </span>
                                   </div>
 
-                                  {/* Quick assign button to Giữa HK1 */}
-                                  {!isGK1 && (
+                                  {/* Quick assign button to currently active exam period */}
+                                  {!isActiveTeacher && (
                                     <button
                                       type="button"
-                                      onClick={() => handleUpdatePeriodTeacher(item.id, 'gk1', t.teacherId)}
-                                      title="Gán nhanh làm người ra đề Giữa HK1"
+                                      onClick={() => handleUpdatePeriodTeacher(item.id, activePeriod, t.teacherId)}
+                                      title={`Gán nhanh làm người ra đề ${activePeriodMeta.label}`}
                                       className="hidden group-hover:inline-flex p-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-[10px] font-bold cursor-pointer shrink-0 print:hidden"
                                     >
-                                      + GHK1
+                                      + {activePeriodMeta.shortCode}
                                     </button>
                                   )}
                                 </div>
@@ -1060,96 +1200,58 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                       <td className="py-2.5 px-3 bg-indigo-50/15 border-x border-indigo-100">
                         {/* Display on Web: Compact 2x2 Grid */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 print:hidden">
-                          {/* 1. Giữa HK1 (Đợt hiện tại - Nổi bật) */}
-                          <div
-                            className={`p-1.5 rounded-lg border transition-all ${
-                              prop.gk1TeacherId
-                                ? 'bg-indigo-50/80 border-indigo-300 shadow-2xs'
-                                : 'bg-amber-50/50 border-amber-300 shadow-2xs'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px] font-extrabold mb-1">
-                              <span className="flex items-center gap-1 text-indigo-950">
-                                <Star className="w-2.5 h-2.5 text-amber-500 fill-amber-500" />
-                                <span>Giữa HK1:</span>
-                              </span>
-                              {prop.gk1TeacherName ? (
-                                <span className="text-[9px] px-1 bg-emerald-100 text-emerald-800 rounded-xs font-bold">
-                                  Đã chọn
-                                </span>
-                              ) : (
-                                <span className="text-[9px] px-1 bg-amber-100 text-amber-800 rounded-xs font-bold animate-pulse">
-                                  Cần chọn
-                                </span>
-                              )}
-                            </div>
-                            {renderCompactTeacherSelect('gk1', prop.gk1TeacherId, prop.gk1TeacherName, true)}
-                          </div>
+                          {EXAM_PERIOD_LIST.map(periodCfg => {
+                            const pKey = periodCfg.key;
+                            const pTeacherId = prop[`${pKey}TeacherId`];
+                            const pTeacherName = prop[`${pKey}TeacherName`];
+                            const isCurrent = pKey === activePeriod;
 
-                          {/* 2. Học kỳ 1 (Cuối HK1) */}
-                          <div
-                            className={`p-1.5 rounded-lg border transition-all ${
-                              prop.ck1TeacherId
-                                ? 'bg-slate-50 border-emerald-300'
-                                : 'bg-slate-50/60 border-slate-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 mb-1">
-                              <span>Học kỳ 1:</span>
-                              {prop.ck1TeacherName && (
-                                <span className="text-[9px] px-1 bg-emerald-100 text-emerald-800 rounded-xs font-bold">
-                                  Đã chọn
-                                </span>
-                              )}
-                            </div>
-                            {renderCompactTeacherSelect('ck1', prop.ck1TeacherId, prop.ck1TeacherName, false)}
-                          </div>
-
-                          {/* 3. Giữa HK2 */}
-                          <div
-                            className={`p-1.5 rounded-lg border transition-all ${
-                              prop.gk2TeacherId
-                                ? 'bg-slate-50 border-emerald-300'
-                                : 'bg-slate-50/60 border-slate-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 mb-1">
-                              <span>Giữa HK2:</span>
-                              {prop.gk2TeacherName && (
-                                <span className="text-[9px] px-1 bg-emerald-100 text-emerald-800 rounded-xs font-bold">
-                                  Đã chọn
-                                </span>
-                              )}
-                            </div>
-                            {renderCompactTeacherSelect('gk2', prop.gk2TeacherId, prop.gk2TeacherName, false)}
-                          </div>
-
-                          {/* 4. Học kỳ 2 (Cuối HK2) */}
-                          <div
-                            className={`p-1.5 rounded-lg border transition-all ${
-                              prop.ck2TeacherId
-                                ? 'bg-slate-50 border-emerald-300'
-                                : 'bg-slate-50/60 border-slate-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between text-[10px] font-bold text-slate-700 mb-1">
-                              <span>Học kỳ 2:</span>
-                              {prop.ck2TeacherName && (
-                                <span className="text-[9px] px-1 bg-emerald-100 text-emerald-800 rounded-xs font-bold">
-                                  Đã chọn
-                                </span>
-                              )}
-                            </div>
-                            {renderCompactTeacherSelect('ck2', prop.ck2TeacherId, prop.ck2TeacherName, false)}
-                          </div>
+                            return (
+                              <div
+                                key={pKey}
+                                className={`p-1.5 rounded-lg border transition-all ${
+                                  isCurrent
+                                    ? pTeacherId
+                                      ? 'bg-indigo-50/80 border-indigo-300 shadow-2xs ring-1 ring-indigo-200'
+                                      : 'bg-amber-50/60 border-amber-300 shadow-2xs ring-1 ring-amber-200'
+                                    : pTeacherId
+                                    ? 'bg-slate-50 border-emerald-300'
+                                    : 'bg-slate-50/60 border-slate-200'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between text-[10px] font-bold mb-1">
+                                  <span
+                                    className={`flex items-center gap-1 ${
+                                      isCurrent ? 'text-indigo-950 font-extrabold' : 'text-slate-700'
+                                    }`}
+                                  >
+                                    {isCurrent && (
+                                      <Star className="w-2.5 h-2.5 text-amber-500 fill-amber-500 shrink-0" />
+                                    )}
+                                    <span>{periodCfg.label}:</span>
+                                  </span>
+                                  {pTeacherName ? (
+                                    <span className="text-[9px] px-1 bg-emerald-100 text-emerald-800 rounded-xs font-bold">
+                                      Đã chọn
+                                    </span>
+                                  ) : isCurrent ? (
+                                    <span className="text-[9px] px-1 bg-amber-100 text-amber-800 rounded-xs font-bold">
+                                      Cần chọn
+                                    </span>
+                                  ) : null}
+                                </div>
+                                {renderCompactTeacherSelect(pKey, pTeacherId, pTeacherName, isCurrent)}
+                              </div>
+                            );
+                          })}
                         </div>
 
                         {/* Display on Print (Clean text layout) */}
                         <div className="hidden print:block text-[10px] space-y-0.5">
                           <div><strong>GHK1:</strong> {prop.gk1TeacherName || '---'}</div>
-                          <div><strong>HK1:</strong> {prop.ck1TeacherName || '---'}</div>
+                          <div><strong>CHK1:</strong> {prop.ck1TeacherName || '---'}</div>
                           <div><strong>GHK2:</strong> {prop.gk2TeacherName || '---'}</div>
-                          <div><strong>HK2:</strong> {prop.ck2TeacherName || '---'}</div>
+                          <div><strong>CHK2:</strong> {prop.ck2TeacherName || '---'}</div>
                         </div>
                       </td>
 
@@ -1216,10 +1318,10 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
         </div>
       </div>
 
-      {/* 7. Modal: Tùy Chọn & Xuất File Excel Hồ Sơ Ban Ra Đề - Coi Kiểm Tra Giữa HK1 (Khổ A4) */}
+      {/* 7. Modal: Tùy Chọn & Xuất File Excel Hồ Sơ Ban Ra Đề - Coi Kiểm Tra theo Đợt (Khổ A4) */}
       {isExportModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-6 my-8 animate-in fade-in zoom-in duration-200">
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-3xl w-full p-6 sm:p-7 space-y-5 my-8 animate-in fade-in zoom-in duration-200">
             {/* Header */}
             <div className="flex items-start justify-between border-b border-slate-100 pb-4">
               <div className="space-y-1">
@@ -1228,7 +1330,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     <ClipboardCheck className="w-5 h-5" />
                   </span>
                   <h3 className="text-lg sm:text-xl font-black text-slate-900">
-                    Xuất File Excel Hồ Sơ Ban Ra Đề & Coi Kiểm Tra Giữa HK1
+                    Xuất File Excel Hồ Sơ Ban Ra Đề & Coi Kiểm Tra {activePeriodMeta.label}
                   </h3>
                 </div>
                 <p className="text-xs text-slate-500">
@@ -1243,21 +1345,42 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
               </button>
             </div>
 
+            {/* Chọn nhanh đợt xuất hồ sơ ngay trong modal */}
+            <div className="flex flex-wrap items-center gap-2 bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 text-xs">
+              <span className="font-bold text-indigo-950">Đợt kiểm tra xuất file:</span>
+              <div className="inline-flex flex-wrap gap-1">
+                {EXAM_PERIOD_LIST.map(p => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setActivePeriod(p.key)}
+                    className={`px-2.5 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                      activePeriod === p.key
+                        ? 'bg-indigo-600 text-white shadow-2xs'
+                        : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200'
+                    }`}
+                  >
+                    {p.label} ({kpiStats.counts[p.key]}/{kpiStats.totalItems})
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Thông số thể thức hành chính tùy chỉnh */}
             <div className="bg-slate-50/80 rounded-2xl border border-slate-200/80 p-4 space-y-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
                 <Settings2 className="w-4 h-4 text-indigo-600" />
-                <span>Thông tin thể thức trên văn bản (Có thể điều chỉnh trước khi in):</span>
+                <span>Thông tin thể thức văn bản đợt {activePeriodMeta.label} (Có thể điều chỉnh trước khi xuất):</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-semibold text-slate-600 mb-1">Số Quyết định thành lập ban:</label>
+                  <label className="block font-semibold text-slate-600 mb-1">Số Quyết định / Kế hoạch:</label>
                   <input
                     type="text"
-                    value={adminExportOptions.decisionNumber}
-                    onChange={e => setAdminExportOptions(prev => ({ ...prev, decisionNumber: e.target.value }))}
-                    placeholder="       /QĐ-THCS&THPTĐBK"
+                    value={adminExportOptions.decisionNumber || ''}
+                    onChange={e => updateActiveAdminExportOption('decisionNumber', e.target.value)}
+                    placeholder="....../KH-THCS&THPTĐBK"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-medium text-slate-800"
                   />
                 </div>
@@ -1266,9 +1389,9 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   <label className="block font-semibold text-slate-600 mb-1">Ngày ký Quyết định:</label>
                   <input
                     type="text"
-                    value={adminExportOptions.decisionDateText}
-                    onChange={e => setAdminExportOptions(prev => ({ ...prev, decisionDateText: e.target.value }))}
-                    placeholder="ngày 20 tháng 10 năm 2026"
+                    value={adminExportOptions.decisionDateText || ''}
+                    onChange={e => updateActiveAdminExportOption('decisionDateText', e.target.value)}
+                    placeholder="ngày ..... tháng ..... năm 2026"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-medium text-slate-800"
                   />
                 </div>
@@ -1277,9 +1400,9 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   <label className="block font-semibold text-slate-600 mb-1">Thời gian kiểm tra tập trung:</label>
                   <input
                     type="text"
-                    value={adminExportOptions.examDaysText}
-                    onChange={e => setAdminExportOptions(prev => ({ ...prev, examDaysText: e.target.value }))}
-                    placeholder="Từ ngày 27/10/2026 đến ngày 31/10/2026"
+                    value={adminExportOptions.examDaysText || ''}
+                    onChange={e => updateActiveAdminExportOption('examDaysText', e.target.value)}
+                    placeholder="Theo lịch kiểm tra của trường"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-medium text-slate-800"
                   />
                 </div>
@@ -1288,9 +1411,9 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   <label className="block font-semibold text-slate-600 mb-1">Hạn chót nộp đề niêm phong:</label>
                   <input
                     type="text"
-                    value={adminExportOptions.submissionDeadlineText}
-                    onChange={e => setAdminExportOptions(prev => ({ ...prev, submissionDeadlineText: e.target.value }))}
-                    placeholder="16h00 ngày 24/10/2026"
+                    value={adminExportOptions.submissionDeadlineText || ''}
+                    onChange={e => updateActiveAdminExportOption('submissionDeadlineText', e.target.value)}
+                    placeholder="Nộp cho PHT Nguyễn Minh Trí"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-medium text-slate-800"
                   />
                 </div>
@@ -1299,9 +1422,9 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   <label className="block font-semibold text-slate-600 mb-1">Địa danh & ngày tháng ban hành:</label>
                   <input
                     type="text"
-                    value={adminExportOptions.locationDateText}
-                    onChange={e => setAdminExportOptions(prev => ({ ...prev, locationDateText: e.target.value }))}
-                    placeholder="Tháp Mười, ngày 20 tháng 10 năm 2026"
+                    value={adminExportOptions.locationDateText || ''}
+                    onChange={e => updateActiveAdminExportOption('locationDateText', e.target.value)}
+                    placeholder="Đồng Tháp, ngày ..... tháng ..... năm 2026"
                     className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-medium text-slate-800"
                   />
                 </div>
@@ -1334,7 +1457,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     <span>1. Phân Công Coi Kiểm Tra</span>
                   </div>
                   <h4 className="text-sm font-black text-slate-900">
-                    Bảng Phân Công Coi Kiểm Tra Giữa HK1
+                    Bảng Phân Công Coi Kiểm Tra {activePeriodMeta.label}
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed">
                     Phân công toàn bộ <strong>{teachers.length} cán bộ, giáo viên</strong> trong trường làm nhiệm vụ Trưởng ban, Phó ban, Thư ký, Giám thị coi thi sáng/chiều, phòng thi, có cột ký nhận nhiệm vụ.
@@ -1349,7 +1472,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   className="w-full py-2.5 px-3 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Tải Bảng Coi Thi (Khổ A4)</span>
+                  <span>Tải Bảng Coi Thi {activePeriodMeta.shortLabel} (A4)</span>
                 </button>
               </div>
 
@@ -1361,10 +1484,10 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     <span>2. Phân Công Ra Đề</span>
                   </div>
                   <h4 className="text-sm font-black text-slate-900">
-                    Bảng Phân Công Ra Đề Giữa HK1
+                    Bảng Phân Công Ra Đề {activePeriodMeta.label}
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Gồm <strong>{filteredItems.length} môn-khối</strong> kiểm tra tập trung, tên giáo viên ra đề được chỉ định, thời lượng, hình thức, hạn nộp đề, có cột ký bàn giao đề niêm phong.
+                    Gồm <strong>{filteredItems.length} môn-khối</strong> kiểm tra tập trung đợt <strong>{activePeriodMeta.label}</strong>, tên giáo viên ra đề đã chọn, thời lượng, hình thức, có cột ký bàn giao đề niêm phong.
                   </p>
                 </div>
                 <button
@@ -1376,7 +1499,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   className="w-full py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Tải Bảng Ra Đề (Khổ A4)</span>
+                  <span>Tải Bảng Ra Đề {activePeriodMeta.shortLabel} (A4)</span>
                 </button>
               </div>
 
@@ -1388,10 +1511,10 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     <span>3. Trọn Bộ Hồ Sơ Ban (2 Sheet)</span>
                   </div>
                   <h4 className="text-sm font-black text-slate-900">
-                    Hồ Sơ Ban Ra Đề & Coi Kiểm Tra
+                    Hồ Sơ Ban Ra Đề & Coi Thi {activePeriodMeta.label}
                   </h4>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Gộp cả <strong>2 bảng Coi thi & Ra đề</strong> vào cùng 1 file Excel (2 sheet A4 riêng biệt) để in ấn trọn bộ lưu vào hồ sơ kiểm tra.
+                    Gộp cả <strong>2 bảng Coi thi & Ra đề {activePeriodMeta.label}</strong> vào cùng 1 file Excel (2 sheet A4 riêng biệt) để in ấn trọn bộ lưu hồ sơ.
                   </p>
                 </div>
                 <button
@@ -1403,7 +1526,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                   className="w-full py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
-                  <span>Tải Trọn Bộ 2 Sheet (Khổ A4)</span>
+                  <span>Tải Trọn Bộ {activePeriodMeta.shortLabel} (2 Sheet A4)</span>
                 </button>
               </div>
 
@@ -1463,6 +1586,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
         items={filteredItems}
         proposals={proposals}
         teachers={teachers}
+        periodKey={activePeriod}
         onUpdateTeacherEmail={onUpdateTeacherEmail}
         onShowToast={onShowToast}
       />
