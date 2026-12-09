@@ -103,6 +103,7 @@ export const PersonalColorfulTimetableModal: React.FC<PersonalColorfulTimetableM
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
   const [showSecondaryDetail, setShowSecondaryDetail] = useState<boolean>(true);
   const [showSummaryLegend, setShowSummaryLegend] = useState<boolean>(true);
+  const [includeQuickIndex, setIncludeQuickIndex] = useState<boolean>(true);
   const [locationName, setLocationName] = useState<string>('Đốc Binh Kiều');
   const [creatorName, setCreatorName] = useState<string>('Nguyễn Minh Trí');
   const [previewIndex, setPreviewIndex] = useState<number>(0);
@@ -221,9 +222,14 @@ export const PersonalColorfulTimetableModal: React.FC<PersonalColorfulTimetableM
         showSecondaryDetail,
         showSummaryLegend,
         locationName,
-        creatorName
+        creatorName,
+        includeQuickIndex
       });
-      const msg = `Đã tải file ${res.fileName} (${res.pageCount} trang A4 ngang · ~${res.approxKb} KB)`;
+      const indexNote =
+        res.indexPageCount > 0
+          ? ` · gồm ${res.indexPageCount} trang Mục lục bấm nhảy trang`
+          : '';
+      const msg = `Đã tải file ${res.fileName} (${res.pageCount} trang A4 ngang${indexNote} · ~${res.approxKb} KB)`;
       setLastExportInfo(msg);
       onShowToast?.(msg);
     } catch (err: unknown) {
@@ -641,6 +647,21 @@ export const PersonalColorfulTimetableModal: React.FC<PersonalColorfulTimetableM
                 />
                 <span>Tổng hợp tiết cuối trang</span>
               </label>
+
+              {totalSheets > 1 && (
+                <label
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50/70 border border-indigo-200 cursor-pointer font-bold text-indigo-800 select-none"
+                  title="Tạo Mục lục ở đầu file PDF và nút quay lại Mục lục trên từng trang để Thầy/Cô & GVCN bấm 1 lần tới ngay trang của mình"
+                >
+                  <input
+                    type="checkbox"
+                    checked={includeQuickIndex}
+                    onChange={e => setIncludeQuickIndex(e.target.checked)}
+                    className="w-3.5 h-3.5 rounded text-indigo-600 cursor-pointer"
+                  />
+                  <span>Mục lục bấm nhảy trang (PDF)</span>
+                </label>
+              )}
 
               <div className="flex items-center gap-1">
                 <span className="font-bold text-slate-700 whitespace-nowrap">Cỡ chữ:</span>
@@ -1354,7 +1375,9 @@ export const PersonalColorfulTimetableModal: React.FC<PersonalColorfulTimetableM
         {/* Bottom Export Bar */}
         <div className="bg-white border-t border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 shrink-0 print:hidden">
           <div className="font-medium text-slate-700">
-            Xuất trực tiếp bằng bộ tạo PDF vector nhẹ (khổ A4 ngang rộng rãi, tự căn vừa khít 1 trang).
+            {totalSheets > 1 && includeQuickIndex
+              ? 'PDF vector nhẹ (A4 ngang) · Có sẵn Mục lục đầu trang & dấu trang (Bookmarks) giúp bấm 1 cái tới ngay tên GV / Lớp / GVCN.'
+              : 'Xuất trực tiếp bằng bộ tạo PDF vector nhẹ (khổ A4 ngang rộng rãi, tự căn vừa khít 1 trang).'}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

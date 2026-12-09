@@ -155,12 +155,540 @@ export interface ExportPersonalVectorPdfOptions {
   showSummaryLegend: boolean;
   locationName: string;
   creatorName?: string;
+  includeQuickIndex?: boolean;
+  skipSave?: boolean;
 }
 
 export interface ExportPersonalVectorPdfResult {
   fileName: string;
   pageCount: number;
+  indexPageCount: number;
   approxKb: number;
+}
+
+function toPdfUtf16BeString(text: string): string {
+  let out = '\xFE\xFF';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out += String.fromCharCode((code >> 8) & 0xff, code & 0xff);
+  }
+  return out;
+}
+
+function drawFittedSingleLineText(
+  doc: jsPDF,
+  text: string,
+  x: number,
+  y: number,
+  maxW: number,
+  initialFs: number,
+  minFs: number
+): void {
+  let fs = initialFs;
+  doc.setFontSize(fs);
+  while (doc.getTextWidth(text) > maxW && fs > minFs) {
+    fs = Math.max(minFs, Number((fs - 0.3).toFixed(2)));
+    doc.setFontSize(fs);
+  }
+  let display = text;
+  if (doc.getTextWidth(display) > maxW) {
+    while (display.length > 1 && doc.getTextWidth(`${display}…`) > maxW) {
+      display = display.slice(0, -1);
+    }
+    display = `${display.trimEnd()}…`;
+  }
+  doc.text(display, x, y);
+}
+
+interface QuickIndexCardEntry {
+  itemIdx: number;
+  title: string;
+  subtitle: string;
+  highlightTag?: string;
+  accentHex: string;
+}
+
+interface QuickIndexGroup {
+  groupTitle: string;
+  countLabel: string;
+  entries: QuickIndexCardEntry[];
+}
+
+interface PlannedIndexBlock {
+  groupTitle: string;
+  countLabel: string;
+  entries: QuickIndexCardEntry[];
+  headerY: number;
+  cardsStartY: number;
+  rowCount: number;
+}
+
+interface PlannedIndexPage {
+  blocks: PlannedIndexBlock[];
+}
+
+const INDEX_GRID_COLS = 4;
+const INDEX_COL_GAP = 2.4;
+const INDEX_CARD_H = 8.4;
+const INDEX_ROW_GAP = 1.3;
+const INDEX_ROW_PITCH = INDEX_CARD_H + INDEX_ROW_GAP;
+const INDEX_GROUP_HEADER_H = 5.6;
+const INDEX_AFTER_HEADER_GAP = 1.2;
+const INDEX_GROUP_BOTTOM_GAP = 2.0;
+
+function getCampusAccentHex(code: 'THPT' | 'DBK' | 'TK'): string {
+  if (code === 'THPT') return '#2563EB';
+  if (code === 'DBK') return '#0D9488';
+  return '#D97706';
+}
+
+function getGradeAccentHex(grade: string): string {
+  if (grade === '6' || grade === '10') return '#2563EB';
+  if (grade === '7' || grade === '11') return '#0D9488';
+  if (grade === '8' || grade === '12') return '#4F46E5';
+  return '#7C3AED';
+}
+
+function buildTeacherIndexGroups(teacherItems: TeacherPrintItem[]): QuickIndexGroup[] {
+  const groups: QuickIndexGroup[] = [];
+  const byDept = new Map<string, QuickIndexCardEntry[]>();
+
+  teacherItems.forEach((item, idx) => {
+    const dept = item.departmentName || 'Chuyên môn';
+    const arr = byDept.get(dept) || [];
+    const campusLabel =
+      item.campusCode === 'THPT' ? 'THPT' : item.campusCode === 'DBK' ? 'ĐBK' : 'Tân Kiều';
+    arr.push({
+      itemIdx: idx,
+      title: item.cleanName,
+      subtitle: `${campusLabel} · ${item.totalPeriods}t`,
+      highlightTag: item.homeroomClassName ? `CN ${item.homeroomClassName}` : undefined,
+      accentHex: getCampusAccentHex(item.campusCode)
+    });
+    byDept.set(dept, arr);
+  });
+
+  byDept.forEach((entries, deptTitle) => {
+    groups.push({
+      groupTitle: deptTitle.toUpperCase(),
+      countLabel: `${entries.length} GV`,
+      entries
+    });
+  });
+
+  return groups;
+}
+
+function buildClassIndexGroups(classItems: ClassPrintItem[]): QuickIndexGroup[] {
+  const groups: QuickIndexGroup[] = [];
+  const byCampus = new Map<string, { title: string; entries: QuickIndexCardEntry[] }>();
+
+  classItems.forEach((item, idx) => {
+    const key = item.campusCode;
+    const groupTitle =
+      key === 'THPT'
+        ? 'ĐIỂM TRƯỜNG CHÍNH (KHỐI THPT)'
+        : key === 'DBK'
+        ? 'ĐIỂM TRƯỜNG THCS ĐỐC BINH KIỀU'
+        : 'ĐIỂM TRƯỜNG THCS TÂN KIỀU';
+    const existing = byCampus.get(key) || { title: groupTitle, entries: [] };
+    existing.entries.push({
+      itemIdx: idx,
+      title: `Lớp ${item.classGroup.name}`,
+      subtitle: `Buổi ${item.primarySession === 'SANG' ? 'Sáng' : 'Chiều'}`,
+      highlightTag: `CN: ${item.homeroomName}`,
+      accentHex: getGradeAccentHex(item.classGroup.grade)
+    });
+    byCampus.set(key, existing);
+  });
+
+  byCampus.forEach(group => {
+    groups.push({
+      groupTitle: group.title,
+      countLabel: `${group.entries.length} lớp`,
+      entries: group.entries
+    });
+  });
+
+  return groups;
+}
+
+function planQuickIndexPages(groups: QuickIndexGroup[]): PlannedIndexPage[] {
+  const page1StartY = 33.5;
+  const nextPageStartY = 18.0;
+  const contentMaxY = 201.5;
+
+  const pages: PlannedIndexPage[] = [{ blocks: [] }];
+  let cursorY = page1StartY;
+
+  const startNewPage = () => {
+    pages.push({ blocks: [] });
+    cursorY = nextPageStartY;
+  };
+
+  groups.forEach(group => {
+    let offset = 0;
+    let isContinuation = false;
+
+    while (offset < group.entries.length) {
+      const remainingEntries = group.entries.length - offset;
+      const totalRowsRemaining = Math.ceil(remainingEntries / INDEX_GRID_COLS);
+      const headerHeight = INDEX_GROUP_HEADER_H + INDEX_AFTER_HEADER_GAP;
+      const minNeededForOneRow = headerHeight + INDEX_CARD_H;
+
+      if (cursorY + minNeededForOneRow > contentMaxY) {
+        startNewPage();
+      }
+
+      const availableH = contentMaxY - cursorY - headerHeight;
+      const maxRowsThatFit = Math.max(
+        1,
+        Math.floor((availableH + INDEX_ROW_GAP) / INDEX_ROW_PITCH)
+      );
+
+      // Keep small groups together on next page instead of splitting into tiny 1-row fragments
+      if (
+        totalRowsRemaining <= 4 &&
+        maxRowsThatFit < totalRowsRemaining &&
+        pages[pages.length - 1].blocks.length > 0
+      ) {
+        startNewPage();
+        continue;
+      }
+
+      const rowsHere = Math.min(totalRowsRemaining, maxRowsThatFit);
+      const takeCount = Math.min(remainingEntries, rowsHere * INDEX_GRID_COLS);
+      const sliceEntries = group.entries.slice(offset, offset + takeCount);
+
+      const headerY = cursorY;
+      const cardsStartY = headerY + headerHeight;
+
+      pages[pages.length - 1].blocks.push({
+        groupTitle: isContinuation ? `${group.groupTitle} (tiếp theo)` : group.groupTitle,
+        countLabel: group.countLabel,
+        entries: sliceEntries,
+        headerY,
+        cardsStartY,
+        rowCount: rowsHere
+      });
+
+      cursorY =
+        cardsStartY +
+        rowsHere * INDEX_CARD_H +
+        Math.max(0, rowsHere - 1) * INDEX_ROW_GAP +
+        INDEX_GROUP_BOTTOM_GAP;
+
+      offset += takeCount;
+      isContinuation = true;
+
+      if (offset < group.entries.length) {
+        startNewPage();
+      }
+    }
+  });
+
+  return pages.filter(p => p.blocks.length > 0);
+}
+
+function drawQuickIndexPages(
+  doc: jsPDF,
+  plannedPages: PlannedIndexPage[],
+  opts: {
+    targetType: PersonalPdfTargetType;
+    totalItemsCount: number;
+    marginX: number;
+    usableW: number;
+    preset: HeaderColorPreset;
+    logoDataUrl: string | null;
+    schoolName: string;
+    weekNumber: number;
+    dateRangeText: string;
+    academicYear: string;
+  }
+): void {
+  const {
+    targetType,
+    totalItemsCount,
+    marginX,
+    usableW,
+    preset,
+    logoDataUrl,
+    schoolName,
+    weekNumber,
+    dateRangeText,
+    academicYear
+  } = opts;
+
+  const indexPageCount = plannedPages.length;
+  const cardW = (usableW - (INDEX_GRID_COLS - 1) * INDEX_COL_GAP) / INDEX_GRID_COLS;
+  const targetLabel =
+    targetType === 'TEACHER' ? `${totalItemsCount} GIÁO VIÊN` : `${totalItemsCount} LỚP HỌC`;
+
+  plannedPages.forEach((page, pIdx) => {
+    if (pIdx > 0) {
+      doc.addPage('a4', 'landscape');
+    }
+
+    if (pIdx === 0) {
+      drawBannerHeader(doc, {
+        x: marginX,
+        y: 6.5,
+        w: usableW,
+        h: 17,
+        preset,
+        logoDataUrl,
+        schoolName,
+        titlePrefix: 'MỤC LỤC TRA CỨU NHANH:',
+        highlightName: targetLabel,
+        subtitle:
+          targetType === 'TEACHER'
+            ? 'Nhấn trực tiếp vào tên Thầy/Cô bên dưới để nhảy ngay đến trang Thời khóa biểu cá nhân'
+            : 'Nhấn trực tiếp vào tên Lớp hoặc tên GVCN bên dưới để nhảy ngay đến trang Thời khóa biểu của lớp',
+        weekNumber,
+        dateRangeText,
+        academicYear
+      });
+
+      // Tip & page strip
+      setFillHex(doc, '#F8FAFC');
+      setDrawHex(doc, '#CBD5E1');
+      doc.setLineWidth(0.22);
+      doc.roundedRect(marginX, 25.2, usableW, 6.4, 1.3, 1.3, 'FD');
+
+      setTextHex(doc, '#334155');
+      doc.setFont('NotoSans', 'normal');
+      doc.setFontSize(7.4);
+      doc.text(
+        'Mẹo sử dụng: Bấm 1 lần vào ô tên để mở trang TKB · Trên mỗi trang TKB có nút "« Mục lục" ở góc trên phải để quay lại trang này.',
+        marginX + 3,
+        29.4
+      );
+
+      setTextHex(doc, preset.bannerBg);
+      doc.setFont('NotoSans', 'bold');
+      doc.setFontSize(7.4);
+      doc.text(
+        `Mục lục ${pIdx + 1}/${indexPageCount} · Tổng ${indexPageCount + totalItemsCount} trang`,
+        marginX + usableW - 3,
+        29.4,
+        { align: 'right' }
+      );
+    } else {
+      setFillHex(doc, preset.bannerBg);
+      doc.roundedRect(marginX, 6.5, usableW, 9.2, 1.5, 1.5, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('NotoSans', 'bold');
+      doc.setFontSize(9.2);
+      doc.text(
+        `MỤC LỤC TRA CỨU NHANH — ${targetLabel} (TUẦN ${weekNumber})`,
+        marginX + 3.5,
+        12.4
+      );
+
+      setFillHex(doc, preset.badgeBg);
+      doc.roundedRect(marginX + usableW - 34, 8.1, 31, 6, 1.2, 1.2, 'F');
+      setTextHex(doc, preset.badgeText);
+      doc.setFontSize(7.4);
+      doc.text(
+        `Mục lục ${pIdx + 1}/${indexPageCount}`,
+        marginX + usableW - 18.5,
+        12.1,
+        { align: 'center' }
+      );
+    }
+
+    page.blocks.forEach(block => {
+      // Section header bar
+      setFillHex(doc, '#EEF2FF');
+      setDrawHex(doc, '#C7D2FE');
+      doc.setLineWidth(0.2);
+      doc.roundedRect(marginX, block.headerY, usableW, INDEX_GROUP_HEADER_H, 1.1, 1.1, 'FD');
+
+      setFillHex(doc, preset.bannerBg);
+      doc.rect(marginX + 0.3, block.headerY + 0.4, 1.4, INDEX_GROUP_HEADER_H - 0.8, 'F');
+
+      setTextHex(doc, '#1E293B');
+      doc.setFont('NotoSans', 'bold');
+      doc.setFontSize(7.6);
+      doc.text(block.groupTitle, marginX + 3.5, block.headerY + 3.9);
+
+      setTextHex(doc, '#475569');
+      doc.setFont('NotoSans', 'bold');
+      doc.setFontSize(7.1);
+      doc.text(block.countLabel, marginX + usableW - 3, block.headerY + 3.9, { align: 'right' });
+
+      // Clickable cards
+      block.entries.forEach((entry, idxInBlock) => {
+        const col = idxInBlock % INDEX_GRID_COLS;
+        const row = Math.floor(idxInBlock / INDEX_GRID_COLS);
+        const cx = marginX + col * (cardW + INDEX_COL_GAP);
+        const cy = block.cardsStartY + row * INDEX_ROW_PITCH;
+        const targetPage = indexPageCount + entry.itemIdx + 1;
+
+        setFillHex(doc, '#FFFFFF');
+        setDrawHex(doc, '#CBD5E1');
+        doc.setLineWidth(0.22);
+        doc.roundedRect(cx, cy, cardW, INDEX_CARD_H, 1.1, 1.1, 'FD');
+
+        // Subtle colored left accent bar
+        setFillHex(doc, entry.accentHex);
+        doc.rect(cx + 0.25, cy + 0.35, 1.3, INDEX_CARD_H - 0.7, 'F');
+
+        // Target page badge pill on right of card
+        const pillW = 12.2;
+        const pillH = 3.8;
+        const pillX = cx + cardW - pillW - 1.5;
+        const pillY = cy + 1.05;
+        setFillHex(doc, preset.badgeBg);
+        doc.roundedRect(pillX, pillY, pillW, pillH, 0.9, 0.9, 'F');
+
+        setTextHex(doc, preset.badgeText);
+        doc.setFont('NotoSans', 'bold');
+        doc.setFontSize(6.5);
+        doc.text(`Tr. ${targetPage}`, pillX + pillW / 2, pillY + 2.75, { align: 'center' });
+
+        // Line 1: Main Title (Teacher Name or Class Name)
+        setTextHex(doc, '#0F172A');
+        doc.setFont('NotoSans', 'bold');
+        const titleMaxW = pillX - (cx + 2.6) - 1.5;
+        drawFittedSingleLineText(
+          doc,
+          entry.title,
+          cx + 2.6,
+          cy + 3.85,
+          titleMaxW,
+          targetType === 'CLASS' ? 8.3 : 7.8,
+          6.5
+        );
+
+        // Line 2: Highlight Tag (CN class / GVCN name) + Subtitle
+        const line2Y = cy + 7.1;
+        if (targetType === 'CLASS') {
+          const leftTag = entry.highlightTag || '';
+          const rightSub = entry.subtitle;
+          doc.setFont('NotoSans', 'normal');
+          doc.setFontSize(6.4);
+          setTextHex(doc, '#64748B');
+          const subW = doc.getTextWidth(rightSub);
+          doc.text(rightSub, cx + cardW - 1.6, line2Y, { align: 'right' });
+
+          setTextHex(doc, '#1E3A8A');
+          doc.setFont('NotoSans', 'bold');
+          drawFittedSingleLineText(
+            doc,
+            leftTag,
+            cx + 2.6,
+            line2Y,
+            cardW - 4.8 - subW - 1.5,
+            6.8,
+            5.9
+          );
+        } else {
+          if (entry.highlightTag) {
+            doc.setFont('NotoSans', 'bold');
+            doc.setFontSize(6.5);
+            setTextHex(doc, '#1D4ED8');
+            const cnText = entry.highlightTag;
+            const cnW = doc.getTextWidth(cnText);
+            doc.text(cnText, cx + cardW - 1.6, line2Y, { align: 'right' });
+
+            setTextHex(doc, '#475569');
+            doc.setFont('NotoSans', 'normal');
+            drawFittedSingleLineText(
+              doc,
+              entry.subtitle,
+              cx + 2.6,
+              line2Y,
+              cardW - 4.8 - cnW - 1.5,
+              6.5,
+              5.8
+            );
+          } else {
+            setTextHex(doc, '#475569');
+            doc.setFont('NotoSans', 'normal');
+            drawFittedSingleLineText(doc, entry.subtitle, cx + 2.6, line2Y, cardW - 4.6, 6.5, 5.8);
+          }
+        }
+
+        // Interactive PDF link covering the entire card
+        doc.link(cx, cy, cardW, INDEX_CARD_H, { pageNumber: targetPage });
+      });
+    });
+  });
+}
+
+function addPdfNavigationOutlines(
+  doc: jsPDF,
+  opts: {
+    targetType: PersonalPdfTargetType;
+    teacherItems: TeacherPrintItem[];
+    classItems: ClassPrintItem[];
+    indexPageCount: number;
+  }
+): void {
+  const { targetType, teacherItems, classItems, indexPageCount } = opts;
+  const totalItems = targetType === 'TEACHER' ? teacherItems.length : classItems.length;
+  if (totalItems <= 1) return;
+
+  if (indexPageCount > 0) {
+    doc.outline.add(null, toPdfUtf16BeString('Mục lục tra cứu nhanh'), { pageNumber: 1 });
+  }
+
+  if (targetType === 'TEACHER') {
+    const byDept = new Map<string, Array<{ item: TeacherPrintItem; pageNumber: number }>>();
+    teacherItems.forEach((item, idx) => {
+      const dept = item.departmentName || 'Chuyên môn';
+      const arr = byDept.get(dept) || [];
+      arr.push({ item, pageNumber: indexPageCount + idx + 1 });
+      byDept.set(dept, arr);
+    });
+
+    byDept.forEach((entries, deptName) => {
+      const folderNode = doc.outline.add(
+        null,
+        toPdfUtf16BeString(`${deptName} (${entries.length} GV)`),
+        { pageNumber: entries[0].pageNumber }
+      );
+      entries.forEach(({ item, pageNumber }) => {
+        const cnSuffix = item.homeroomClassName ? ` (CN ${item.homeroomClassName})` : '';
+        doc.outline.add(
+          folderNode,
+          toPdfUtf16BeString(`${item.cleanName}${cnSuffix} · ${item.totalPeriods}t`),
+          { pageNumber }
+        );
+      });
+    });
+  } else {
+    const byCampus = new Map<string, { title: string; entries: Array<{ item: ClassPrintItem; pageNumber: number }> }>();
+    classItems.forEach((item, idx) => {
+      const key = item.campusCode;
+      const title =
+        key === 'THPT'
+          ? 'THPT Đốc Binh Kiều'
+          : key === 'DBK'
+          ? 'THCS Đốc Binh Kiều'
+          : 'THCS Tân Kiều';
+      const existing = byCampus.get(key) || { title, entries: [] };
+      existing.entries.push({ item, pageNumber: indexPageCount + idx + 1 });
+      byCampus.set(key, existing);
+    });
+
+    byCampus.forEach(group => {
+      const folderNode = doc.outline.add(
+        null,
+        toPdfUtf16BeString(`${group.title} (${group.entries.length} lớp)`),
+        { pageNumber: group.entries[0].pageNumber }
+      );
+      group.entries.forEach(({ item, pageNumber }) => {
+        doc.outline.add(
+          folderNode,
+          toPdfUtf16BeString(`Lớp ${item.classGroup.name} (CN: ${item.homeroomName})`),
+          { pageNumber }
+        );
+      });
+    });
+  }
 }
 
 function drawBannerHeader(
@@ -179,6 +707,7 @@ function drawBannerHeader(
     weekNumber: number;
     dateRangeText: string;
     academicYear: string;
+    backToIndexPage?: number;
   }
 ): void {
   const {
@@ -194,7 +723,8 @@ function drawBannerHeader(
     subtitle,
     weekNumber,
     dateRangeText,
-    academicYear
+    academicYear,
+    backToIndexPage
   } = opts;
 
   setFillHex(doc, preset.bannerBg);
@@ -239,9 +769,28 @@ function drawBannerHeader(
   doc.setFontSize(6.8);
   doc.text(`Năm học ${academicYear}`, badgeCx, badgeY + 12.2, { align: 'center' });
 
+  // Optional 1-click Back-to-Index pill positioned cleanly left of the Week Badge
+  let textRightLimitX = badgeX - 4;
+  if (backToIndexPage && backToIndexPage >= 1) {
+    const backW = 24;
+    const backH = 5.1;
+    const backX = badgeX - backW - 2.6;
+    const backY = badgeY;
+    setFillHex(doc, preset.badgeBg);
+    doc.roundedRect(backX, backY, backW, backH, 1.2, 1.2, 'F');
+
+    setTextHex(doc, preset.badgeText);
+    doc.setFont('NotoSans', 'bold');
+    doc.setFontSize(6.9);
+    doc.text('« Mục lục', backX + backW / 2, backY + 3.55, { align: 'center' });
+    doc.link(backX, backY, backW, backH, { pageNumber: backToIndexPage });
+
+    textRightLimitX = backX - 3;
+  }
+
   // Center-Left Text
   const textX = x + 17.5;
-  const maxTextW = badgeX - textX - 4;
+  const maxTextW = textRightLimitX - textX;
 
   doc.setTextColor(219, 234, 254);
   doc.setFont('NotoSans', 'bold');
@@ -368,7 +917,12 @@ function drawSignatureFooter(
   wishText: string,
   dateString: string,
   creatorName: string,
-  compact: boolean
+  compact: boolean,
+  navMeta?: {
+    currentPage: number;
+    totalPages: number;
+    backToIndexPage: number;
+  }
 ): void {
   const sigW = 68;
   const sigCenterX = x + w - sigW / 2;
@@ -378,6 +932,17 @@ function drawSignatureFooter(
   doc.setFont('NotoSans', 'normal');
   doc.setFontSize(7.8);
   doc.text(wishText, x, y + 4.2, { maxWidth: w - sigW - 8 });
+
+  if (navMeta && navMeta.backToIndexPage >= 1) {
+    const navText = `Trang ${navMeta.currentPage}/${navMeta.totalPages}  ·  « Quay lại Mục lục (Trang 1)`;
+    setTextHex(doc, '#1D4ED8');
+    doc.setFont('NotoSans', 'bold');
+    doc.setFontSize(7.2);
+    const navY = y + 9.2;
+    doc.text(navText, x, navY);
+    const navW = doc.getTextWidth(navText) + 2;
+    doc.link(x, navY - 3.6, navW, 5, { pageNumber: navMeta.backToIndexPage });
+  }
 
   // Formal Administrative Signature Block on right (matching Grade Timetable PDF)
   setTextHex(doc, '#0F172A');
@@ -424,7 +989,9 @@ export async function exportPersonalVectorPdf(
     showSecondaryDetail,
     showSummaryLegend,
     locationName,
-    creatorName = 'Nguyễn Minh Trí'
+    creatorName = 'Nguyễn Minh Trí',
+    includeQuickIndex = true,
+    skipSave = false
   } = options;
 
   const itemsCount = targetType === 'TEACHER' ? teacherItems.length : classItems.length;
@@ -468,9 +1035,42 @@ export async function exportPersonalVectorPdf(
 
   const baseScaleFont = fontSize === 'sm' ? -0.6 : fontSize === 'lg' ? 0.6 : 0;
 
+  const shouldIncludeIndex = includeQuickIndex && itemsCount > 1;
+  const plannedIndexPages = shouldIncludeIndex
+    ? planQuickIndexPages(
+        targetType === 'TEACHER'
+          ? buildTeacherIndexGroups(teacherItems)
+          : buildClassIndexGroups(classItems)
+      )
+    : [];
+  const indexPageCount = plannedIndexPages.length;
+  const totalPages = indexPageCount + itemsCount;
+
+  if (indexPageCount > 0) {
+    drawQuickIndexPages(doc, plannedIndexPages, {
+      targetType,
+      totalItemsCount: itemsCount,
+      marginX,
+      usableW,
+      preset,
+      logoDataUrl: assets.logoDataUrl,
+      schoolName,
+      weekNumber: currentWeek,
+      dateRangeText,
+      academicYear: config.academicYear || '2026 - 2027'
+    });
+  }
+
+  addPdfNavigationOutlines(doc, {
+    targetType,
+    teacherItems,
+    classItems,
+    indexPageCount
+  });
+
   if (targetType === 'TEACHER') {
     teacherItems.forEach((item, pageIdx) => {
-      if (pageIdx > 0) {
+      if (indexPageCount > 0 || pageIdx > 0) {
         doc.addPage('a4', 'landscape');
       }
 
@@ -491,7 +1091,8 @@ export async function exportPersonalVectorPdf(
         subtitle: `${item.departmentName} · ${item.campusName}`,
         weekNumber: currentWeek,
         dateRangeText,
-        academicYear: config.academicYear || '2026 - 2027'
+        academicYear: config.academicYear || '2026 - 2027',
+        backToIndexPage: indexPageCount > 0 ? 1 : undefined
       });
       cursorY += 19;
 
@@ -743,7 +1344,14 @@ export async function exportPersonalVectorPdf(
         'Kính chúc Quý Thầy/Cô một tuần giảng dạy nhiều sức khỏe, niềm vui và hiệu quả!',
         dateString,
         creatorName,
-        useCompactSig
+        useCompactSig,
+        indexPageCount > 0
+          ? {
+              currentPage: indexPageCount + pageIdx + 1,
+              totalPages,
+              backToIndexPage: 1
+            }
+          : undefined
       );
     });
 
@@ -753,17 +1361,20 @@ export async function exportPersonalVectorPdf(
         : `_${teacherItems.length}_GV`;
     const fileName = `TKB_Tuan_${currentWeek}_GiaoVien${singleName}_A4Ngang.pdf`;
     const outBuffer = doc.output('arraybuffer');
-    doc.save(fileName);
+    if (!skipSave) {
+      doc.save(fileName);
+    }
     return {
       fileName,
-      pageCount: teacherItems.length,
+      pageCount: totalPages,
+      indexPageCount,
       approxKb: Math.max(1, Math.round(outBuffer.byteLength / 1024))
     };
   }
 
   /* ===================== CLASS VECTOR PDF (A4 LANDSCAPE) ===================== */
   classItems.forEach((item, pageIdx) => {
-    if (pageIdx > 0) {
+    if (indexPageCount > 0 || pageIdx > 0) {
       doc.addPage('a4', 'landscape');
     }
 
@@ -785,7 +1396,8 @@ export async function exportPersonalVectorPdf(
       subtitle: `${item.campusName}`,
       weekNumber: currentWeek,
       dateRangeText,
-      academicYear: config.academicYear || '2026 - 2027'
+      academicYear: config.academicYear || '2026 - 2027',
+      backToIndexPage: indexPageCount > 0 ? 1 : undefined
     });
     cursorY += 19;
 
@@ -1019,7 +1631,14 @@ export async function exportPersonalVectorPdf(
       `Chúc các em học sinh lớp ${cls.name} một tuần học tập vui vẻ, chăm ngoan và tiến bộ!`,
       dateString,
       creatorName,
-      useCompactSig
+      useCompactSig,
+      indexPageCount > 0
+        ? {
+            currentPage: indexPageCount + pageIdx + 1,
+            totalPages,
+            backToIndexPage: 1
+          }
+        : undefined
     );
   });
 
@@ -1029,10 +1648,13 @@ export async function exportPersonalVectorPdf(
       : `_${classItems.length}_Lop`;
   const fileName = `TKB_Tuan_${currentWeek}${singleName}_A4Ngang.pdf`;
   const outBuffer = doc.output('arraybuffer');
-  doc.save(fileName);
+  if (!skipSave) {
+    doc.save(fileName);
+  }
   return {
     fileName,
-    pageCount: classItems.length,
+    pageCount: totalPages,
+    indexPageCount,
     approxKb: Math.max(1, Math.round(outBuffer.byteLength / 1024))
   };
 }
