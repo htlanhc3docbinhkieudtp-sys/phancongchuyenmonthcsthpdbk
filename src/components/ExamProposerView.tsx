@@ -1034,6 +1034,15 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                     currentTeacherName?: string,
                     isCurrentHighlight: boolean = false
                   ) => {
+                    const getOtherPeriodTag = (teacherId: string): string => {
+                      const tags: string[] = [];
+                      if (periodKey !== 'gk1' && prop.gk1TeacherId === teacherId) tags.push('GK1');
+                      if (periodKey !== 'ck1' && prop.ck1TeacherId === teacherId) tags.push('CK1');
+                      if (periodKey !== 'gk2' && prop.gk2TeacherId === teacherId) tags.push('GK2');
+                      if (periodKey !== 'ck2' && prop.ck2TeacherId === teacherId) tags.push('CK2');
+                      return tags.length > 0 ? ` [${tags.join(', ')}]` : '';
+                    };
+
                     return (
                       <div className="relative flex items-center">
                         <select
@@ -1054,7 +1063,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                             <optgroup label={`GV dạy ${item.subjectName} khối ${item.grade}`}>
                               {item.teachers.map(t => (
                                 <option key={t.teacherId} value={t.teacherId}>
-                                  {t.teacherName} ({t.classCount} lớp)
+                                  {t.teacherName} ({t.classCount} lớp){getOtherPeriodTag(t.teacherId)}
                                 </option>
                               ))}
                             </optgroup>
@@ -1063,7 +1072,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                             <optgroup label={`GV khác cùng dạy ${item.subjectName}`}>
                               {item.otherSubjectTeachers.map(t => (
                                 <option key={t.teacherId} value={t.teacherId}>
-                                  {t.teacherName}
+                                  {t.teacherName}{getOtherPeriodTag(t.teacherId)}
                                 </option>
                               ))}
                             </optgroup>
@@ -1141,7 +1150,10 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                               const isActiveTeacher = prop[`${activePeriod}TeacherId`] === t.teacherId;
                               const otherAssignedBadges = EXAM_PERIOD_LIST
                                 .filter(p => p.key !== activePeriod && prop[`${p.key}TeacherId`] === t.teacherId)
-                                .map(p => p.shortCode);
+                                .map(p => ({
+                                  key: p.key,
+                                  label: p.key === 'gk1' ? 'GK1' : p.key === 'ck1' ? 'CK1' : p.key === 'gk2' ? 'GK2' : 'CK2',
+                                }));
                               const classListStr = t.classes.map(c => c.className).join(', ');
 
                               return (
@@ -1159,16 +1171,20 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                                       <span className="font-bold text-[11px]">{t.teacherName}</span>
                                       {isActiveTeacher && (
                                         <span className="text-[9px] px-1 py-0.1 bg-indigo-600 text-white rounded-xs font-black">
-                                          {activePeriodMeta.shortCode}
+                                          {activePeriod === 'gk1' ? 'GK1' : activePeriodMeta.shortCode}
                                         </span>
                                       )}
-                                      {otherAssignedBadges.map(code => (
+                                      {otherAssignedBadges.map(badge => (
                                         <span
-                                          key={code}
-                                          className="text-[9px] px-1 py-0.1 bg-slate-200 text-slate-600 rounded-xs font-bold"
-                                          title={`Đã ra đề đợt ${code}`}
+                                          key={badge.key}
+                                          className={`text-[9px] px-1.5 py-0.1 rounded-xs font-black ${
+                                            badge.key === 'gk1'
+                                              ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                                              : 'bg-slate-200 text-slate-600'
+                                          }`}
+                                          title={`Đã ra đề đợt ${badge.label}`}
                                         >
-                                          {code}
+                                          {badge.label}
                                         </span>
                                       ))}
                                     </div>
