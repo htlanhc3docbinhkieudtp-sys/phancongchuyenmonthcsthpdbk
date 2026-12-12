@@ -20,6 +20,7 @@ import { OFFICIAL_WEEK_11_SLOTS } from '../data/officialWeek11Timetable';
 import { OFFICIAL_WEEK_12_SLOTS } from '../data/officialWeek12Timetable';
 import { OFFICIAL_WEEK_13_SLOTS } from '../data/officialWeek13Timetable';
 import { OFFICIAL_WEEK_14_SLOTS } from '../data/officialWeek14Timetable';
+import { OFFICIAL_WEEK_15_SLOTS } from '../data/officialWeek15Timetable';
 import {
   KHTN_8_WEEKS,
   KHTN_9_WEEKS,
@@ -1071,6 +1072,8 @@ export function getSlotsForWeek(
   let usedFallback = false;
   if (weeklyTimetables && weeklyTimetables[weekNumber]?.slots?.length > 0) {
     baseSlots = weeklyTimetables[weekNumber].slots;
+  } else if (weekNumber === 15 && OFFICIAL_WEEK_15_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_15_SLOTS;
   } else if (weekNumber === 14 && OFFICIAL_WEEK_14_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_14_SLOTS;
   } else if (weekNumber === 13 && OFFICIAL_WEEK_13_SLOTS?.length > 0) {
@@ -1085,6 +1088,9 @@ export function getSlotsForWeek(
     baseSlots = OFFICIAL_WEEK_9_SLOTS;
   } else if (weekNumber === 8 && OFFICIAL_WEEK_8_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_8_SLOTS;
+  } else if (weekNumber >= 15 && OFFICIAL_WEEK_15_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_15_SLOTS;
+    usedFallback = true;
   } else if (weekNumber >= 14 && OFFICIAL_WEEK_14_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_14_SLOTS;
     usedFallback = true;
@@ -1134,6 +1140,9 @@ export function getSlotsForWeek(
     usedFallback = true;
   } else if (fallbackTimetable?.slots?.length > 0) {
     baseSlots = fallbackTimetable.slots;
+    usedFallback = true;
+  } else if (OFFICIAL_WEEK_15_SLOTS?.length > 0) {
+    baseSlots = OFFICIAL_WEEK_15_SLOTS;
     usedFallback = true;
   } else if (OFFICIAL_WEEK_14_SLOTS?.length > 0) {
     baseSlots = OFFICIAL_WEEK_14_SLOTS;
