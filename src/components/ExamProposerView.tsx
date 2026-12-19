@@ -69,6 +69,12 @@ import {
   buildDecisionMemberSummary,
   exportExamDecisionDocxByPeriod,
 } from '../utils/examDecisionDocxExportHelper';
+import {
+  InvigilationSourceMode,
+  buildInvigilationDecisionSummary,
+  exportInvigilationDecisionDocxByPeriod,
+  getDefaultInvigilationWorkingTime,
+} from '../utils/examInvigilationDecisionDocxExportHelper';
 import { MidTermPlanModal } from './MidTermPlanModal';
 import { TeacherEmailNotificationModal } from './TeacherEmailNotificationModal';
 import { ExamInvigilationView } from './ExamInvigilationView';
@@ -530,6 +536,84 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
     }
   };
 
+  // Tùy chọn xuất Quyết định Hội đồng coi kiểm tra (Word .docx) A4
+  const [invigilationSourceMode, setInvigilationSourceMode] = useState<InvigilationSourceMode>('DRAFT');
+  const [invigilationWorkingTimeByPeriod, setInvigilationWorkingTimeByPeriod] = useState<
+    Partial<Record<ExamPeriodKey, string>>
+  >({});
+  const currentInvigilationWorkingTime =
+    invigilationWorkingTimeByPeriod[activePeriod] ?? getDefaultInvigilationWorkingTime(activePeriod);
+
+  const invigilationDecisionSummary = useMemo(() => {
+    if (!isExportModalOpen) return null;
+    return buildInvigilationDecisionSummary(
+      activePeriod,
+      config,
+      teachers,
+      departments,
+      classes,
+      subjects,
+      activeSlots,
+      weeklyTimetables,
+      timetable,
+      effectiveProctoring,
+      {
+        sourceMode: invigilationSourceMode,
+        includeLocalEducation,
+        includeExperientialActivities,
+      }
+    );
+  }, [
+    isExportModalOpen,
+    activePeriod,
+    config,
+    teachers,
+    departments,
+    classes,
+    subjects,
+    activeSlots,
+    weeklyTimetables,
+    timetable,
+    effectiveProctoring,
+    invigilationSourceMode,
+    includeLocalEducation,
+    includeExperientialActivities,
+  ]);
+
+  // Export 5: Quyết định thành lập Hội đồng coi kiểm tra (Word .docx khổ A4 đúng mẫu gốc)
+  const handleExportInvigilationDecisionDocx = async () => {
+    try {
+      setIsExporting(true);
+      const summary = await exportInvigilationDecisionDocxByPeriod(
+        activePeriod,
+        config,
+        teachers,
+        departments,
+        classes,
+        subjects,
+        activeSlots,
+        weeklyTimetables,
+        timetable,
+        effectiveProctoring,
+        {
+          sourceMode: invigilationSourceMode,
+          includeLocalEducation,
+          includeExperientialActivities,
+          workingTimeText: currentInvigilationWorkingTime,
+          adminOptions: adminExportOptions,
+        }
+      );
+      onShowToast?.(
+        `📝 Đã xuất QĐ Hội đồng coi KT (Word A4) ${activePeriodMeta.label}: ${summary.totalCount} thành viên (${summary.leadershipCount} BGH/TK + ${summary.proctorCount} giám thị + ${summary.nonFocusedExtraCount} GV môn tự ra đề + ${summary.staffCount} NV cứng)!`
+      );
+    } catch (err) {
+      console.error(err);
+      onShowToast?.('Có lỗi khi xuất file Word Quyết định Hội đồng coi kiểm tra');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Filtered items (status filter evaluates the currently active exam period)
   const filteredItems = useMemo(() => {
     return allExamItems.filter(item => {
@@ -776,11 +860,21 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             <button
               onClick={handleExportDecisionDocx}
               disabled={isExporting}
-              title={`Xuất Quyết định Word (.docx) khổ A4 đúng mẫu trường: danh sách ${activePeriodMeta.label} + toàn bộ GV các môn không kiểm tra tập trung`}
+              title={`Xuất Quyết định Word (.docx) Ban ra đề ${activePeriodMeta.label} (A4 đúng mẫu gốc + GV môn không kiểm tra tập trung)`}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50"
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>QĐ Word {activePeriodMeta.shortLabel} (A4)</span>
+              <span>QĐ Ra Đề (Word)</span>
+            </button>
+
+            <button
+              onClick={handleExportInvigilationDecisionDocx}
+              disabled={isExporting}
+              title={`Xuất Quyết định Word (.docx) Hội đồng coi kiểm tra ${activePeriodMeta.label} (A4 đúng mẫu gốc, lấy DS từ Dự thảo + GV tự ra đề + 17 NV cứng)`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-cyan-700 hover:bg-cyan-800 text-white shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50"
+            >
+              <ClipboardCheck className="w-3.5 h-3.5" />
+              <span>QĐ Coi KT (Word)</span>
             </button>
 
             <button
@@ -1601,6 +1695,104 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
                 >
                   <Download className="w-4 h-4" />
                   <span>Tải Quyết Định Ban Ra Đề {activePeriodMeta.shortLabel} (Word .docx • A4)</span>
+                </button>
+              </div>
+
+              {/* Card 0B (Featured): Quyết định Hội đồng coi kiểm tra Word (.docx) A4 theo đúng mẫu trường */}
+              <div className="sm:col-span-2 p-4 rounded-2xl border-2 border-cyan-300 bg-cyan-50/60 space-y-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-1.5 text-cyan-800 font-bold text-xs uppercase">
+                    <ClipboardCheck className="w-4 h-4 text-cyan-700" />
+                    <span>Quyết Định Thành Lập Hội Đồng Coi Kiểm Tra (Word .docx • Khổ A4 đúng mẫu gốc)</span>
+                  </div>
+                  <h4 className="text-sm font-black text-slate-900">
+                    Quyết định Hội đồng coi kiểm tra {activePeriodMeta.label}
+                    {invigilationDecisionSummary
+                      ? ` — Tổng cộng ${invigilationDecisionSummary.totalCount} (${invigilationDecisionSummary.totalCountWords}) thành viên`
+                      : ''}
+                  </h4>
+                  {invigilationDecisionSummary && (
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Giữ nguyên 100% thể thức, font Times New Roman 13pt, lề giấy A4, cả 2 bảng (<em>Danh sách</em> &amp; <em>Phân công nhiệm vụ</em>) và chữ ký. Gồm{' '}
+                      <strong>{invigilationDecisionSummary.leadershipCount} BGH/Thư ký</strong> +{' '}
+                      <strong>{invigilationDecisionSummary.proctorCount} Giám thị</strong> ({invigilationDecisionSummary.sourceLabel}) +{' '}
+                      <strong>{invigilationDecisionSummary.nonFocusedExtraCount} GV môn tự ra đề, chấm</strong> +{' '}
+                      <strong>{invigilationDecisionSummary.staffCount} NV hỗ trợ cứng</strong> (không thay đổi).
+                    </p>
+                  )}
+                </div>
+
+                {invigilationDecisionSummary && (
+                  <div className="flex flex-wrap gap-1.5 text-[10px] text-cyan-950">
+                    {invigilationDecisionSummary.campusCounts.map(c => (
+                      <span
+                        key={c.campusKey}
+                        className="px-2 py-0.5 rounded-md bg-white border border-cyan-200 font-semibold"
+                      >
+                        {c.campusLabel}: {c.proctorCount} GT
+                        {c.nonFocusedExtraCount > 0 ? ` + ${c.nonFocusedExtraCount} tự ra đề` : ''} + {c.staffCount} NV ({c.totalPeriods}t)
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] bg-white/85 rounded-xl p-2.5 border border-cyan-200/80">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="font-bold text-slate-700">Nguồn DS coi KT:</span>
+                    <label className="inline-flex items-center gap-1 font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="invigilationSourceMode"
+                        checked={invigilationSourceMode === 'DRAFT'}
+                        onChange={() => setInvigilationSourceMode('DRAFT')}
+                        className="text-cyan-700 cursor-pointer"
+                      />
+                      <span>Dự thảo phân công</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1 font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="invigilationSourceMode"
+                        checked={invigilationSourceMode === 'OFFICIAL'}
+                        onChange={() => setInvigilationSourceMode('OFFICIAL')}
+                        className="text-cyan-700 cursor-pointer"
+                      />
+                      <span>Đã kê thực tế</span>
+                    </label>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] text-slate-500">
+                      (Dùng chung tùy chọn GDĐP / HĐTNHN ở khung trên)
+                    </span>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-slate-600 mb-1">
+                      Thời gian làm việc ghi trong Điều 2:
+                    </label>
+                    <input
+                      type="text"
+                      value={currentInvigilationWorkingTime}
+                      onChange={e =>
+                        setInvigilationWorkingTimeByPeriod(prev => ({
+                          ...prev,
+                          [activePeriod]: e.target.value,
+                        }))
+                      }
+                      className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-slate-800"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  onClick={async () => {
+                    await handleExportInvigilationDecisionDocx();
+                    setIsExportModalOpen(false);
+                  }}
+                  disabled={isExporting}
+                  className="w-full py-2.5 px-4 bg-cyan-700 hover:bg-cyan-800 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Tải Quyết Định Hội Đồng Coi KT {activePeriodMeta.shortLabel} (Word .docx • A4)</span>
                 </button>
               </div>
 
