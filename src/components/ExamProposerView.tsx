@@ -65,6 +65,10 @@ import {
   getDefaultAdminOptionsForPeriod,
   AdministrativeExportOptions
 } from '../utils/examAdministrativeExportHelper';
+import {
+  buildDecisionMemberSummary,
+  exportExamDecisionDocxByPeriod,
+} from '../utils/examDecisionDocxExportHelper';
 import { MidTermPlanModal } from './MidTermPlanModal';
 import { TeacherEmailNotificationModal } from './TeacherEmailNotificationModal';
 import { ExamInvigilationView } from './ExamInvigilationView';
@@ -466,6 +470,66 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
   };
 
 
+  // Tùy chọn môn bổ sung cho Quyết định Word (.docx) A4
+  const [includeLocalEducation, setIncludeLocalEducation] = useState<boolean>(true);
+  const [includeExperientialActivities, setIncludeExperientialActivities] = useState<boolean>(false);
+
+  const decisionSummary = useMemo(() => {
+    return buildDecisionMemberSummary(
+      allExamItems,
+      proposals,
+      activePeriod,
+      classes,
+      subjects,
+      teachers,
+      assignments,
+      activeSlots,
+      { includeLocalEducation, includeExperientialActivities }
+    );
+  }, [
+    allExamItems,
+    proposals,
+    activePeriod,
+    classes,
+    subjects,
+    teachers,
+    assignments,
+    activeSlots,
+    includeLocalEducation,
+    includeExperientialActivities,
+  ]);
+
+  // Export 4: Quyết định thành lập Ban ra đề (Word .docx khổ A4 theo đúng mẫu trường)
+  const handleExportDecisionDocx = async () => {
+    try {
+      setIsExporting(true);
+      const summary = await exportExamDecisionDocxByPeriod(
+        allExamItems,
+        proposals,
+        activePeriod,
+        academicYear,
+        classes,
+        subjects,
+        teachers,
+        assignments,
+        activeSlots,
+        {
+          includeLocalEducation,
+          includeExperientialActivities,
+          adminOptions: adminExportOptions,
+        }
+      );
+      onShowToast?.(
+        `📝 Đã xuất Quyết định Word (A4) ${activePeriodMeta.label}: ${summary.totalCount} thành viên (${summary.leadershipCount} BGH/VP + ${summary.focusedCount} ra đề tập trung + ${summary.nonFocusedCount} môn không kiểm tra tập trung)!`
+      );
+    } catch (err) {
+      console.error(err);
+      onShowToast?.('Có lỗi khi xuất file Word Quyết định thành lập Ban ra đề');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   // Filtered items (status filter evaluates the currently active exam period)
   const filteredItems = useMemo(() => {
     return allExamItems.filter(item => {
@@ -707,6 +771,16 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               <span>Ra Đề {activePeriodMeta.shortLabel} (A4)</span>
+            </button>
+
+            <button
+              onClick={handleExportDecisionDocx}
+              disabled={isExporting}
+              title={`Xuất Quyết định Word (.docx) khổ A4 đúng mẫu trường: danh sách ${activePeriodMeta.label} + toàn bộ GV các môn không kiểm tra tập trung`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-sky-600 hover:bg-sky-700 text-white shadow-xs hover:shadow transition-all cursor-pointer disabled:opacity-50"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>QĐ Word {activePeriodMeta.shortLabel} (A4)</span>
             </button>
 
             <button
@@ -1463,8 +1537,73 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
               </div>
             </div>
 
-            {/* 3 Download Action Cards */}
+            {/* Download Action Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              {/* Card 0 (Featured): Quyết định Word (.docx) A4 theo đúng mẫu trường */}
+              <div className="sm:col-span-2 p-4 rounded-2xl border-2 border-sky-300 bg-sky-50/60 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5 text-sky-800 font-bold text-xs uppercase">
+                      <FileText className="w-4 h-4 text-sky-600" />
+                      <span>Quyết Định Thành Lập Ban Ra Đề (Word .docx • Khổ A4 đúng mẫu gốc)</span>
+                    </div>
+                    <h4 className="text-sm font-black text-slate-900">
+                      Quyết định Ban ra đề kiểm tra {activePeriodMeta.label} — Tổng cộng {decisionSummary.totalCount} thành viên
+                    </h4>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Giữ nguyên 100% thể thức, font Times New Roman 13pt, lề giấy A4 (trái 3cm, trên/dưới/phải 2cm), đường kẻ và bố cục chữ ký theo mẫu trường. Gồm{' '}
+                      <strong>{decisionSummary.leadershipCount} BGH/VP</strong> +{' '}
+                      <strong>{decisionSummary.focusedCount} GV môn kiểm tra tập trung</strong> ({activePeriodMeta.shortLabel}) +{' '}
+                      <strong>{decisionSummary.nonFocusedCount} lượt GV các môn không kiểm tra tập trung</strong> (tự động lọc từ TKB đang áp dụng).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] bg-white/80 rounded-xl px-3 py-2 border border-sky-200/80">
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeLocalEducation}
+                      onChange={e => setIncludeLocalEducation(e.target.checked)}
+                      className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    />
+                    <span>Kèm môn Giáo dục địa phương (GDĐP)</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={includeExperientialActivities}
+                      onChange={e => setIncludeExperientialActivities(e.target.checked)}
+                      className="rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    />
+                    <span>Kèm Hoạt động trải nghiệm, hướng nghiệp (HĐTNHN)</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 text-[10px] text-sky-900">
+                  {decisionSummary.nonFocusedSubjectCounts.map(item => (
+                    <span
+                      key={item.subjectName}
+                      className="px-2 py-0.5 rounded-md bg-white border border-sky-200 font-semibold"
+                    >
+                      {item.subjectName}: {item.count} GV
+                    </span>
+                  ))}
+                </div>
+
+                <button
+                  onClick={async () => {
+                    await handleExportDecisionDocx();
+                    setIsExportModalOpen(false);
+                  }}
+                  disabled={isExporting}
+                  className="w-full py-2.5 px-4 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-xs hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Tải Quyết Định Ban Ra Đề {activePeriodMeta.shortLabel} (Word .docx • A4)</span>
+                </button>
+              </div>
+
               {/* Card 1: Coi thi */}
               <div className="p-4 rounded-2xl border border-teal-200 bg-teal-50/40 space-y-2.5 flex flex-col justify-between">
                 <div className="space-y-1">
