@@ -24,6 +24,7 @@ import { buildOfficialWeek12Timetable, OFFICIAL_WEEK_12_SLOTS } from '../data/of
 import { buildOfficialWeek13Timetable, OFFICIAL_WEEK_13_SLOTS } from '../data/officialWeek13Timetable';
 import { buildOfficialWeek14Timetable, OFFICIAL_WEEK_14_SLOTS } from '../data/officialWeek14Timetable';
 import { buildOfficialWeek15Timetable, OFFICIAL_WEEK_15_SLOTS } from '../data/officialWeek15Timetable';
+import { buildOfficialWeek16Timetable, OFFICIAL_WEEK_16_SLOTS } from '../data/officialWeek16Timetable';
 
 export {
   buildOfficialWeek2Timetable,
@@ -54,6 +55,8 @@ export {
   OFFICIAL_WEEK_14_SLOTS,
   buildOfficialWeek15Timetable,
   OFFICIAL_WEEK_15_SLOTS,
+  buildOfficialWeek16Timetable,
+  OFFICIAL_WEEK_16_SLOTS,
 };
 
 export const DAYS_OF_WEEK = [
