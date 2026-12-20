@@ -78,6 +78,7 @@ import {
 import { MidTermPlanModal } from './MidTermPlanModal';
 import { TeacherEmailNotificationModal } from './TeacherEmailNotificationModal';
 import { ExamInvigilationView } from './ExamInvigilationView';
+import { Ck1InvigilationScheduleView } from './Ck1InvigilationScheduleView';
 import {
   ExamProctoringPeriodsMap,
   loadExamProctoringPeriods,
@@ -228,7 +229,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
   const [subjectFilter, setSubjectFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ASSIGNED' | 'UNASSIGNED'>('ALL');
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [activeModule, setActiveModule] = useState<'PROPOSAL' | 'PERIOD_AUDIT'>('PROPOSAL');
+  const [activeModule, setActiveModule] = useState<'PROPOSAL' | 'PERIOD_AUDIT' | 'CK1_SCHEDULE'>('PROPOSAL');
 
   // Fast lookups
   const teacherMap = useMemo(() => new Map(teachers.map(t => [t.id, t])), [teachers]);
@@ -714,12 +715,12 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-300 font-medium mt-0.5">
-              Phân công ra đề 55 môn-khối • Kê tiết coi kiểm tra 4 đợt & cộng bù định mức
+              Phân công ra đề 55 môn-khối • Kê tiết coi kiểm tra 4 đợt • Xếp lịch coi thi CK1 cố định 3 điểm trường
             </p>
           </div>
         </div>
 
-        {/* 2 Nút Chuyển Phân Hệ */}
+        {/* 3 Nút Chuyển Phân Hệ */}
         <div className="flex flex-wrap items-center gap-1.5 bg-slate-800/90 p-1.5 rounded-xl border border-slate-700">
           <button
             type="button"
@@ -746,6 +747,19 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             <ArrowUpDown className="w-4 h-4 text-emerald-200" />
             <span>2. Kê Tiết Coi Kiểm Tra</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveModule('CK1_SCHEDULE')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
+              activeModule === 'CK1_SCHEDULE'
+                ? 'bg-amber-600 text-white font-black shadow-xs ring-1 ring-amber-300'
+                : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+            }`}
+          >
+            <Calendar className="w-4 h-4 text-amber-200" />
+            <span>3. Lịch Coi Thi CK1</span>
+          </button>
         </div>
       </div>
 
@@ -761,6 +775,20 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
           onShowToast={onShowToast}
           proctoringPeriods={effectiveProctoring}
           onUpdateProctoringPeriods={handleUpdateProctoring}
+        />
+      )}
+
+      {activeModule === 'CK1_SCHEDULE' && (
+        <Ck1InvigilationScheduleView
+          config={config}
+          teachers={teachers}
+          departments={departments}
+          classes={classes}
+          subjects={subjects}
+          weeklyTimetables={weeklyTimetables}
+          timetable={timetable}
+          officialProctoringPeriods={effectiveProctoring}
+          onShowToast={onShowToast}
         />
       )}
 

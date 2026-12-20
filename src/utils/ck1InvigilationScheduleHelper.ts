@@ -1,0 +1,1878 @@
+import ExcelJS from 'exceljs';
+import { ClassGroup, SchoolConfig, SchoolTimetable, Teacher } from '../types';
+import { ExamProctoringPeriodsMap, roundPeriods } from './examProctoringPeriodsHelper';
+
+export type Ck1CampusKey = 'THPTDBK' | 'THCSDBK' | 'THCSTK';
+export type Ck1SeatRole = 'ROOM' | 'HALLWAY';
+export type Ck1Session = 'Sáng' | 'Chiều';
+export type Ck1RoomCapacityPreset = 24 | 25 | 26 | 28;
+
+export interface Ck1ThptSlotDef {
+  id: string;
+  order: number;
+  dayOfWeek: string;
+  dateStr: string;
+  session: Ck1Session;
+  gradeGroup: 'K11_12' | 'K10';
+  slotIndexInSession: 1 | 2;
+  subjectKey: string;
+  subjectLabel: string;
+  timeDisplay: string;
+  durationDisplay: string;
+  // Khối 11 & 12 (nếu gradeGroup === 'K11_12')
+  k11Minutes?: number;
+  k11StudentsDefault?: number;
+  k11SubjectId?: string;
+  k12Minutes?: number;
+  k12StudentsDefault?: number;
+  k12SubjectId?: string;
+  // Khối 10 (nếu gradeGroup === 'K10')
+  k10Minutes?: number;
+  k10StudentsDefault?: number;
+  k10SubjectId?: string;
+  note?: string;
+}
+
+export interface Ck1ThcsSubjectDef {
+  key: string;
+  order: number;
+  dayOfWeek: string;
+  dateStr: string;
+  slotIndexInSession: 1 | 2;
+  subjectLabel: string;
+  shortLabel: string;
+  morningTime: string;
+  afternoonTime: string;
+  durationMinutes: number;
+  periods: number;
+  note?: string;
+}
+
+export interface Ck1Seat {
+  seatId: string;
+  campusKey: Ck1CampusKey;
+  slotKey: string; // Duy nhất theo thời điểm + ca thi tại mỗi điểm trường (không được trùng GV cùng slotKey)
+  slotLabel: string;
+  dayOfWeek: string;
+  dateStr: string;
+  session: Ck1Session;
+  slotIndexInSession: 1 | 2;
+  gradeLabel: string;
+  subjectLabel: string;
+  roomLabel: string; // VD: P11.1, P12.3, P10.2, HL1, P.01
+  role: Ck1SeatRole;
+  durationMinutes: number;
+  periods: number; // Chính xác durationMinutes / 45
+  teacherId: string;
+  teacherName: string;
+}
+
+export interface Ck1TeacherAudit {
+  teacherId: string;
+  teacherName: string;
+  campusKey: Ck1CampusKey;
+  targetPeriods: number;
+  assignedPeriods: number;
+  deltaPeriods: number; // assigned - target
+  roomCount: number;
+  hallwayCount: number;
+  conflictCount: number;
+  seats: Ck1Seat[];
+}
+
+export interface Ck1ThptRoomConfig {
+  k10?: number;
+  k11?: number;
+  k12?: number;
+}
+
+export type Ck1ThptRoomsMap = Record<string, Ck1ThptRoomConfig>;
+
+export interface Ck1ThptSlotComputed {
+  def: Ck1ThptSlotDef;
+  roomsK10: number;
+  roomsK11: number;
+  roomsK12: number;
+  hallwayCount: number;
+  hallwayMinutes: number;
+  hallwayPeriodsEach: number;
+  totalSlotPeriods: number;
+  k10Students: number;
+  k11Students: number;
+  k12Students: number;
+  seats: Ck1Seat[];
+}
+
+export interface Ck1ThcsRoomRow {
+  roomNumber: number;
+  roomLabel: string;
+  shift: 'K8_9' | 'K6_7';
+  session: Ck1Session;
+  gradeLabel: string;
+  classHint: string;
+  seatsBySubjectKey: Record<string, Ck1Seat>;
+}
+
+export interface Ck1CampusPlan {
+  campusKey: Ck1CampusKey;
+  campusLabel: string;
+  totalTargetPeriods: number;
+  totalRequiredPeriods: number;
+  totalAssignedPeriods: number;
+  totalDeltaPeriods: number;
+  totalRoomPeriods: number;
+  totalHallwayPeriods: number;
+  maxAbsTeacherDelta: number;
+  meanAbsTeacherDelta: number;
+  exactOrNearCount: number; // |delta| <= 0.35
+  conflictCount: number;
+  teacherAudits: Ck1TeacherAudit[];
+  seats: Ck1Seat[];
+  // THPT specific
+  thptSlots?: Ck1ThptSlotComputed[];
+  // THCS specific
+  thcsRooms?: Ck1ThcsRoomRow[];
+  thcsK89Count?: number;
+  thcsK67Count?: number;
+}
+
+export interface Ck1FullSchedulePlan {
+  academicYear: string;
+  generatedAt: number;
+  thptRoomsMap: Ck1ThptRoomsMap;
+  campuses: Record<Ck1CampusKey, Ck1CampusPlan>;
+  totalConflicts: number;
+}
+
+// ============================================================
+// 1. DỮ LIỆU LỊCH KIỂM TRA CK1 CHÍNH THỨC (TỪ FILE PDF ĐÍNH KÈM)
+// ============================================================
+
+export const CK1_THCS_SUBJECT_SLOTS: Ck1ThcsSubjectDef[] = [
+  {
+    key: 'van',
+    order: 1,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    slotIndexInSession: 1,
+    subjectLabel: 'Ngữ văn',
+    shortLabel: 'Văn',
+    morningTime: '7h30 - 9h00',
+    afternoonTime: '13h30 - 15h00',
+    durationMinutes: 90,
+    periods: 90 / 45,
+    note: 'Ngữ văn 9: đề chung của Sở',
+  },
+  {
+    key: 'gdcd',
+    order: 2,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    slotIndexInSession: 2,
+    subjectLabel: 'Giáo dục công dân',
+    shortLabel: 'GDCD',
+    morningTime: '9h45 - 10h30',
+    afternoonTime: '15h45 - 16h30',
+    durationMinutes: 45,
+    periods: 45 / 45,
+  },
+  {
+    key: 'toan',
+    order: 3,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    slotIndexInSession: 1,
+    subjectLabel: 'Toán',
+    shortLabel: 'Toán',
+    morningTime: '7h30 - 9h00',
+    afternoonTime: '13h30 - 15h00',
+    durationMinutes: 90,
+    periods: 90 / 45,
+    note: 'Toán 9: đề chung của Sở',
+  },
+  {
+    key: 'lsdl',
+    order: 4,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    slotIndexInSession: 2,
+    subjectLabel: 'Lịch sử và Địa lí',
+    shortLabel: 'LS&ĐL',
+    morningTime: '9h45 - 10h45',
+    afternoonTime: '15h45 - 16h45',
+    durationMinutes: 60,
+    periods: 60 / 45,
+  },
+  {
+    key: 'anh',
+    order: 5,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    slotIndexInSession: 1,
+    subjectLabel: 'Tiếng Anh',
+    shortLabel: 'Anh',
+    morningTime: '7h30 - 8h30',
+    afternoonTime: '13h30 - 14h30',
+    durationMinutes: 60,
+    periods: 60 / 45,
+  },
+  {
+    key: 'khtn',
+    order: 6,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    slotIndexInSession: 2,
+    subjectLabel: 'Khoa học tự nhiên',
+    shortLabel: 'KHTN',
+    morningTime: '9h15 - 10h15',
+    afternoonTime: '15h15 - 16h15',
+    durationMinutes: 60,
+    periods: 60 / 45,
+  },
+];
+
+export const CK1_THPT_SLOT_DEFS: Ck1ThptSlotDef[] = [
+  // ---- BUỔI SÁNG: KHỐI 11, 12 ----
+  {
+    id: 'thpt-k1112-t2-m1',
+    order: 1,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 1,
+    subjectKey: 'van',
+    subjectLabel: 'Ngữ văn 11, 12',
+    timeDisplay: '7h30 - 9h00',
+    durationDisplay: '90 phút',
+    k11Minutes: 90,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-van',
+    k12Minutes: 90,
+    k12StudentsDefault: 186,
+    k12SubjectId: 'sub-van',
+    note: 'Ngữ văn 12: đề chung của Sở',
+  },
+  {
+    id: 'thpt-k1112-t2-m2',
+    order: 2,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 2,
+    subjectKey: 'li',
+    subjectLabel: 'Vật lí 11, 12',
+    timeDisplay: 'K11: 9h45-10h30 | K12: 9h45-10h35',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-li',
+    k12Minutes: 50,
+    k12StudentsDefault: 122,
+    k12SubjectId: 'sub-li',
+  },
+  {
+    id: 'thpt-k1112-t3-m1',
+    order: 3,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 1,
+    subjectKey: 'toan',
+    subjectLabel: 'Toán 11, 12',
+    timeDisplay: '7h30 - 9h00',
+    durationDisplay: '90 phút',
+    k11Minutes: 90,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-toan',
+    k12Minutes: 90,
+    k12StudentsDefault: 186,
+    k12SubjectId: 'sub-toan',
+    note: 'Toán 12: đề chung của Sở',
+  },
+  {
+    id: 'thpt-k1112-t3-m2',
+    order: 4,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 2,
+    subjectKey: 'sinh',
+    subjectLabel: 'Sinh học 11, 12',
+    timeDisplay: 'K11: 9h45-10h30 | K12: 9h45-10h35',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 45,
+    k11SubjectId: 'sub-sinh',
+    k12Minutes: 50,
+    k12StudentsDefault: 92,
+    k12SubjectId: 'sub-sinh',
+  },
+  {
+    id: 'thpt-k1112-t4-m1',
+    order: 5,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 1,
+    subjectKey: 'anh',
+    subjectLabel: 'Tiếng Anh 11, 12',
+    timeDisplay: '7h30 - 8h30',
+    durationDisplay: '60 phút',
+    k11Minutes: 60,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-anh',
+    k12Minutes: 60,
+    k12StudentsDefault: 186,
+    k12SubjectId: 'sub-anh',
+    note: 'Nghe - Đọc - Viết; Nói theo KH 40',
+  },
+  {
+    id: 'thpt-k1112-t4-m2',
+    order: 6,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 2,
+    subjectKey: 'dia',
+    subjectLabel: 'Địa lí 11, 12',
+    timeDisplay: 'K11: 9h15-10h00 | K12: 9h15-10h05',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 102,
+    k11SubjectId: 'sub-dia',
+    k12Minutes: 50,
+    k12StudentsDefault: 158,
+    k12SubjectId: 'sub-dia',
+  },
+  {
+    id: 'thpt-k1112-t5-m1',
+    order: 7,
+    dayOfWeek: 'Thứ Năm',
+    dateStr: '07/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 1,
+    subjectKey: 'hoa_ktpl',
+    subjectLabel: 'Hóa học HOẶC GDKT&PL 11, 12',
+    timeDisplay: 'K11: 7h30-8h15 | K12: 7h30-8h20',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-hoa|sub-gdktpl',
+    k12Minutes: 50,
+    k12StudentsDefault: 186,
+    k12SubjectId: 'sub-hoa|sub-gdktpl',
+  },
+  {
+    id: 'thpt-k1112-t5-m2',
+    order: 8,
+    dayOfWeek: 'Thứ Năm',
+    dateStr: '07/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 2,
+    subjectKey: 'tin',
+    subjectLabel: 'Tin học 11, 12',
+    timeDisplay: 'K11: 9h05-9h50 | K12: 9h05-9h55',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-tin',
+    k12Minutes: 50,
+    k12StudentsDefault: 145,
+    k12SubjectId: 'sub-tin',
+  },
+  {
+    id: 'thpt-k1112-t6-m1',
+    order: 9,
+    dayOfWeek: 'Thứ Sáu',
+    dateStr: '08/01/2027',
+    session: 'Sáng',
+    gradeGroup: 'K11_12',
+    slotIndexInSession: 1,
+    subjectKey: 'su',
+    subjectLabel: 'Lịch sử 11, 12',
+    timeDisplay: 'K11: 7h30-8h15 | K12: 7h30-8h20',
+    durationDisplay: 'K11: 45p | K12: 50p',
+    k11Minutes: 45,
+    k11StudentsDefault: 147,
+    k11SubjectId: 'sub-su',
+    k12Minutes: 50,
+    k12StudentsDefault: 186,
+    k12SubjectId: 'sub-su',
+  },
+
+  // ---- BUỔI CHIỀU: KHỐI 10 ----
+  {
+    id: 'thpt-k10-t2-m1',
+    order: 10,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 1,
+    subjectKey: 'van',
+    subjectLabel: 'Ngữ văn 10',
+    timeDisplay: '13h30 - 15h00',
+    durationDisplay: '90 phút',
+    k10Minutes: 90,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-van',
+  },
+  {
+    id: 'thpt-k10-t2-m2',
+    order: 11,
+    dayOfWeek: 'Thứ Hai',
+    dateStr: '04/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 2,
+    subjectKey: 'li',
+    subjectLabel: 'Vật lí 10',
+    timeDisplay: '15h45 - 16h30',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-li',
+  },
+  {
+    id: 'thpt-k10-t3-m1',
+    order: 12,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 1,
+    subjectKey: 'toan',
+    subjectLabel: 'Toán 10',
+    timeDisplay: '13h30 - 15h00',
+    durationDisplay: '90 phút',
+    k10Minutes: 90,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-toan',
+  },
+  {
+    id: 'thpt-k10-t3-m2',
+    order: 13,
+    dayOfWeek: 'Thứ Ba',
+    dateStr: '05/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 2,
+    subjectKey: 'sinh',
+    subjectLabel: 'Sinh học 10',
+    timeDisplay: '15h45 - 16h30',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 37,
+    k10SubjectId: 'sub-sinh',
+  },
+  {
+    id: 'thpt-k10-t4-m1',
+    order: 14,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 1,
+    subjectKey: 'anh',
+    subjectLabel: 'Tiếng Anh 10',
+    timeDisplay: '13h30 - 14h30',
+    durationDisplay: '60 phút',
+    k10Minutes: 60,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-anh',
+  },
+  {
+    id: 'thpt-k10-t4-m2',
+    order: 15,
+    dayOfWeek: 'Thứ Tư',
+    dateStr: '06/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 2,
+    subjectKey: 'dia',
+    subjectLabel: 'Địa lí 10',
+    timeDisplay: '15h15 - 16h00',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 165,
+    k10SubjectId: 'sub-dia',
+  },
+  {
+    id: 'thpt-k10-t5-m1',
+    order: 16,
+    dayOfWeek: 'Thứ Năm',
+    dateStr: '07/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 1,
+    subjectKey: 'hoa_ktpl',
+    subjectLabel: 'Hóa học HOẶC GDKT&PL 10',
+    timeDisplay: '13h30 - 14h15',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-hoa|sub-gdktpl',
+  },
+  {
+    id: 'thpt-k10-t5-m2',
+    order: 17,
+    dayOfWeek: 'Thứ Năm',
+    dateStr: '07/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 2,
+    subjectKey: 'tin',
+    subjectLabel: 'Tin học 10',
+    timeDisplay: '15h00 - 15h45',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-tin',
+  },
+  {
+    id: 'thpt-k10-t6-m1',
+    order: 18,
+    dayOfWeek: 'Thứ Sáu',
+    dateStr: '08/01/2027',
+    session: 'Chiều',
+    gradeGroup: 'K10',
+    slotIndexInSession: 1,
+    subjectKey: 'su',
+    subjectLabel: 'Lịch sử 10',
+    timeDisplay: '13h30 - 14h15',
+    durationDisplay: '45 phút',
+    k10Minutes: 45,
+    k10StudentsDefault: 202,
+    k10SubjectId: 'sub-su',
+  },
+];
+
+export const CAMPUS_LABEL_BY_KEY: Record<Ck1CampusKey, string> = {
+  THPTDBK: 'THPT Điểm chính',
+  THCSDBK: 'THCS Đốc Binh Kiều',
+  THCSTK: 'THCS Tân Kiều',
+};
+
+// ============================================================
+// 2. QUY TẮC GIÁM THỊ HÀNH LANG THPT & ĐẾM SỐ HỌC SINH THEO MÔN
+// ============================================================
+
+/**
+ * Quy tắc chính thức của trường:
+ * - Mỗi buổi/môn kiểm tra THPT cần từ 1 đến 3 giám thị hành lang.
+ * - Khối 10: < 4 phòng -> 1 GT hành lang; > 5 phòng -> 2 GT hành lang (4–5 phòng mặc định 2).
+ * - Khối 11 & 12: tối thiểu luôn có 2 GT hành lang; khối 12 <= 4 phòng -> 2 GT hành lang; khối 12 > 4 phòng -> 3 GT hành lang.
+ */
+export function computeThptHallwayCount(
+  gradeGroup: 'K10' | 'K11_12',
+  roomsK10: number,
+  roomsK12: number
+): number {
+  if (gradeGroup === 'K10') {
+    if (roomsK10 < 4) return 1;
+    if (roomsK10 > 5) return 2;
+    return 2;
+  }
+  return roomsK12 <= 4 ? 2 : 3;
+}
+
+function normalizeGradeNum(grade: string | number | undefined): number {
+  const m = String(grade ?? '').match(/\d+/);
+  return m ? Number(m[0]) : 0;
+}
+
+function countStudentsForSubject(
+  classes: ClassGroup[],
+  slots: Array<{ classId: string; subjectId?: string }>,
+  gradeNum: number,
+  subjectExpr: string | undefined,
+  fallback: number
+): number {
+  if (!subjectExpr) return 0;
+  const gClasses = classes.filter(
+    c => c.campus === 'THPTDBK' && normalizeGradeNum(c.grade) === gradeNum
+  );
+  if (gClasses.length === 0) return fallback;
+  if (!slots || slots.length === 0) return fallback;
+
+  const targetIds = new Set(subjectExpr.split('|'));
+  const matched = gClasses.filter(c =>
+    slots.some(s => s.classId === c.id && Boolean(s.subjectId) && targetIds.has(s.subjectId!))
+  );
+  if (matched.length === 0) return fallback;
+  const total = matched.reduce((sum, c) => sum + (c.studentCount || 0), 0);
+  return total > 0 ? total : fallback;
+}
+
+export function buildDefaultThptRoomsMap(
+  classes: ClassGroup[],
+  slots: Array<{ classId: string; subjectId?: string }>,
+  studentsPerRoom: number = 26
+): Ck1ThptRoomsMap {
+  const cap = Math.max(15, Math.min(45, studentsPerRoom));
+  const map: Ck1ThptRoomsMap = {};
+  for (const def of CK1_THPT_SLOT_DEFS) {
+    if (def.gradeGroup === 'K10') {
+      const hs10 = countStudentsForSubject(classes, slots, 10, def.k10SubjectId, def.k10StudentsDefault || 0);
+      map[def.id] = { k10: Math.max(1, Math.ceil(hs10 / cap)) };
+    } else {
+      const hs11 = countStudentsForSubject(classes, slots, 11, def.k11SubjectId, def.k11StudentsDefault || 0);
+      const hs12 = countStudentsForSubject(classes, slots, 12, def.k12SubjectId, def.k12StudentsDefault || 0);
+      map[def.id] = {
+        k11: Math.max(1, Math.ceil(hs11 / cap)),
+        k12: Math.max(1, Math.ceil(hs12 / cap)),
+      };
+    }
+  }
+  return map;
+}
+
+export function getLatestAvailableSlots(
+  weeklyTimetables?: Record<number, SchoolTimetable>,
+  timetable?: SchoolTimetable
+): Array<{ classId: string; subjectId?: string }> {
+  if (weeklyTimetables) {
+    const weeks = Object.keys(weeklyTimetables)
+      .map(Number)
+      .filter(n => !Number.isNaN(n) && (weeklyTimetables[n]?.slots?.length ?? 0) > 0)
+      .sort((a, b) => b - a);
+    if (weeks.length > 0) {
+      return weeklyTimetables[weeks[0]].slots;
+    }
+  }
+  return timetable?.slots ?? [];
+}
+
+// ============================================================
+// 3. THUẬT TOÁN XẾP LỊCH CỐ ĐỊNH KHÔNG TRÙNG & KHỚP SÁT ĐỊNH MỨC
+// ============================================================
+
+interface SolverTeacher {
+  id: string;
+  name: string;
+  target: number;
+  assigned: number;
+  hallwayCount: number;
+  roomCount: number;
+  slots: Set<string>;
+}
+
+interface RawSeat {
+  seatId: string;
+  campusKey: Ck1CampusKey;
+  slotKey: string;
+  slotLabel: string;
+  dayOfWeek: string;
+  dateStr: string;
+  session: Ck1Session;
+  slotIndexInSession: 1 | 2;
+  sessionGroupKey: string; // VD: "2027-01-04_Sáng" dùng ưu tiên ở lại cùng phòng/buổi khi hòa điểm
+  gradeLabel: string;
+  subjectLabel: string;
+  roomLabel: string;
+  role: Ck1SeatRole;
+  durationMinutes: number;
+  periods: number;
+}
+
+function solveCampusSeats(
+  campusKey: Ck1CampusKey,
+  rawSeats: RawSeat[],
+  eligibleTeachers: Array<{ id: string; name: string; target: number }>,
+  manualOverrides?: Record<string, string>
+): Ck1Seat[] {
+  const teacherMap = new Map<string, SolverTeacher>();
+  const teachersList: SolverTeacher[] = eligibleTeachers.map(t => {
+    const st: SolverTeacher = {
+      id: t.id,
+      name: t.name,
+      target: t.target,
+      assigned: 0,
+      hallwayCount: 0,
+      roomCount: 0,
+      slots: new Set(),
+    };
+    teacherMap.set(t.id, st);
+    return st;
+  });
+
+  if (teachersList.length === 0) {
+    return rawSeats.map(s => ({
+      ...s,
+      teacherId: '',
+      teacherName: 'Chưa phân công',
+    }));
+  }
+
+  // Đảm bảo thứ tự sắp xếp cố định, tất định (môn dài / khó xếp trước)
+  const seatAssignments: string[] = new Array(rawSeats.length).fill('');
+  const lockedSeats = new Set<number>();
+
+  // 1. Áp dụng các ô người dùng đã ghim tay trước (nếu hợp lệ)
+  if (manualOverrides) {
+    for (let i = 0; i < rawSeats.length; i++) {
+      const ovId = manualOverrides[rawSeats[i].seatId];
+      if (ovId && teacherMap.has(ovId)) {
+        const st = teacherMap.get(ovId)!;
+        seatAssignments[i] = st.id;
+        lockedSeats.add(i);
+        st.assigned += rawSeats[i].periods;
+        st.slots.add(rawSeats[i].slotKey);
+        if (rawSeats[i].role === 'HALLWAY') st.hallwayCount++;
+        else st.roomCount++;
+      }
+    }
+  }
+
+  // Đếm ghế theo slot để xử lý slot đông người trước
+  const slotDemand = new Map<string, number>();
+  for (const s of rawSeats) {
+    slotDemand.set(s.slotKey, (slotDemand.get(s.slotKey) ?? 0) + 1);
+  }
+
+  // Lưu vết buổi/phòng ưa thích cho từng giáo viên
+  const teacherSessionRoom = new Map<string, string>(); // key: `${tId}|${sessionGroupKey}` -> roomLabel
+
+  const orderedIndices = rawSeats
+    .map((_, idx) => idx)
+    .filter(idx => !lockedSeats.has(idx))
+    .sort((a, b) => {
+      const sa = rawSeats[a];
+      const sb = rawSeats[b];
+      // Ưu tiên ghế có thời lượng dài hơn trước (90p -> 60p -> 50p -> 45p) để dễ bù số lẻ sau
+      if (sb.periods !== sa.periods) return sb.periods - sa.periods;
+      // Rồi ưu tiên slot đông người trước để không bao giờ bị kẹt thiếu người
+      const da = slotDemand.get(sa.slotKey) ?? 0;
+      const db = slotDemand.get(sb.slotKey) ?? 0;
+      if (db !== da) return db - da;
+      // Ổn định theo role (ROOM trước HALLWAY) và mã ghế
+      if (sa.role !== sb.role) return sa.role === 'ROOM' ? -1 : 1;
+      return sa.seatId.localeCompare(sb.seatId);
+    });
+
+  // 2. Greedy theo độ thiếu tiết lớn nhất (deficit-first)
+  for (const idx of orderedIndices) {
+    const seat = rawSeats[idx];
+    let best: SolverTeacher | null = null;
+    let bestScore = -Infinity;
+
+    for (const st of teachersList) {
+      if (st.slots.has(seat.slotKey)) continue;
+      const deficit = st.target - st.assigned;
+      // Phạt nặng nếu vượt target, ưu tiên người đang thiếu nhiều
+      const afterDelta = deficit - seat.periods;
+      const errorAfter = Math.abs(afterDelta) + 0.35 * afterDelta * afterDelta;
+      const errorBefore = Math.abs(deficit) + 0.35 * deficit * deficit;
+      let score = (errorBefore - errorAfter) * 100;
+
+      // Ưu tiên nhẹ ở lại cùng phòng nếu cùng buổi thi
+      if (seat.role === 'ROOM' && teacherSessionRoom.get(`${st.id}|${seat.sessionGroupKey}`) === seat.roomLabel) {
+        score += 1.5;
+      }
+
+      // Phân bổ đều nhiệm vụ giám thị hành lang (chỉ tie-break rất nhẹ để không làm lệch tiết)
+      if (seat.role === 'HALLWAY') {
+        const expectedHl = Math.max(1, (st.target / 10) * 1.5);
+        score -= (st.hallwayCount - expectedHl) * 0.8;
+      }
+
+      // Tie-break tất định theo ID
+      if (
+        score > bestScore + 1e-9 ||
+        (Math.abs(score - bestScore) <= 1e-9 && best && st.id < best.id)
+      ) {
+        best = st;
+        bestScore = score;
+      }
+    }
+
+    // Dự phòng cực hiếm nếu slot có số ghế > số giáo viên có target > 0
+    if (!best) {
+      best = teachersList.reduce((acc, cur) =>
+        cur.assigned - cur.target < acc.assigned - acc.target ? cur : acc
+      );
+    }
+
+    seatAssignments[idx] = best.id;
+    best.assigned += seat.periods;
+    best.slots.add(seat.slotKey);
+    if (seat.role === 'HALLWAY') best.hallwayCount++;
+    else {
+      best.roomCount++;
+      teacherSessionRoom.set(`${best.id}|${seat.sessionGroupKey}`, seat.roomLabel);
+    }
+  }
+
+  // Hàm chi phí sai số định mức của 1 giáo viên (ưu tiên sát nhất có thể và không có ai lệch lớn)
+  const teacherError = (assigned: number, target: number): number => {
+    const d = Math.abs(assigned - target);
+    // Phạt mạnh sai số lớn (bình phương + giá trị tuyệt đối)
+    return d * 10 + d * d * 25;
+  };
+
+  // Đếm chính xác số lần giáo viên xuất hiện ở mỗi slotKey (đề phòng trường hợp manual override trùng)
+  const slotTeacherCount = new Map<string, number>();
+  const incSlot = (slotKey: string, tId: string) => {
+    const k = `${slotKey}__${tId}`;
+    slotTeacherCount.set(k, (slotTeacherCount.get(k) ?? 0) + 1);
+  };
+  const decSlot = (slotKey: string, tId: string) => {
+    const k = `${slotKey}__${tId}`;
+    const v = (slotTeacherCount.get(k) ?? 1) - 1;
+    if (v <= 0) slotTeacherCount.delete(k);
+    else slotTeacherCount.set(k, v);
+  };
+  const hasSlot = (slotKey: string, tId: string) => (slotTeacherCount.get(`${slotKey}__${tId}`) ?? 0) > 0;
+
+  for (let i = 0; i < rawSeats.length; i++) {
+    incSlot(rawSeats[i].slotKey, seatAssignments[i]);
+  }
+
+  // 3. Tối ưu cục bộ (1-seat transfer & 2-seat swap) để ép sai số xuống cực tiểu
+  const unlockedIndices = rawSeats.map((_, i) => i).filter(i => !lockedSeats.has(i));
+  for (let pass = 0; pass < 35; pass++) {
+    let improved = false;
+
+    // 3a. Thử chuyển 1 ghế từ GV thừa tiết sang GV thiếu tiết (chỉ khi GV nhận đang rảnh slot đó)
+    for (const i of unlockedIndices) {
+      const seat = rawSeats[i];
+      const curId = seatAssignments[i];
+      const curT = teacherMap.get(curId)!;
+      const curErr = teacherError(curT.assigned, curT.target);
+
+      let bestToId: string | null = null;
+      let bestGain = 1e-6;
+
+      for (const cand of teachersList) {
+        if (cand.id === curId) continue;
+        if (hasSlot(seat.slotKey, cand.id)) continue;
+
+        const before = curErr + teacherError(cand.assigned, cand.target);
+        const after =
+          teacherError(curT.assigned - seat.periods, curT.target) +
+          teacherError(cand.assigned + seat.periods, cand.target);
+        const gain = before - after;
+        if (gain > bestGain) {
+          bestGain = gain;
+          bestToId = cand.id;
+        }
+      }
+
+      if (bestToId) {
+        const nextT = teacherMap.get(bestToId)!;
+        decSlot(seat.slotKey, curId);
+        incSlot(seat.slotKey, bestToId);
+        curT.assigned -= seat.periods;
+        nextT.assigned += seat.periods;
+        if (seat.role === 'HALLWAY') {
+          curT.hallwayCount--;
+          nextT.hallwayCount++;
+        } else {
+          curT.roomCount--;
+          nextT.roomCount++;
+        }
+        seatAssignments[i] = bestToId;
+        improved = true;
+      }
+    }
+
+    // 3b. Thử hoán đổi 2 ghế khác thời lượng giữa 2 GV (không trùng slot)
+    for (let a = 0; a < unlockedIndices.length; a++) {
+      const i = unlockedIndices[a];
+      const si = rawSeats[i];
+      const tiId = seatAssignments[i];
+      const ti = teacherMap.get(tiId)!;
+
+      for (let b = a + 1; b < unlockedIndices.length; b++) {
+        const j = unlockedIndices[b];
+        const sj = rawSeats[j];
+        if (Math.abs(si.periods - sj.periods) < 1e-6) continue;
+        const tjId = seatAssignments[j];
+        if (tiId === tjId) continue;
+        const tj = teacherMap.get(tjId)!;
+
+        // Kiểm tra trùng slot sau khi đổi (trừ trường hợp hai ghế cùng 1 slot)
+        if (si.slotKey !== sj.slotKey) {
+          if (hasSlot(sj.slotKey, tiId) || hasSlot(si.slotKey, tjId)) continue;
+        }
+
+        const before = teacherError(ti.assigned, ti.target) + teacherError(tj.assigned, tj.target);
+        const after =
+          teacherError(ti.assigned - si.periods + sj.periods, ti.target) +
+          teacherError(tj.assigned - sj.periods + si.periods, tj.target);
+
+        if (before - after > 1e-6) {
+          decSlot(si.slotKey, tiId);
+          decSlot(sj.slotKey, tjId);
+          incSlot(si.slotKey, tjId);
+          incSlot(sj.slotKey, tiId);
+
+          ti.assigned = ti.assigned - si.periods + sj.periods;
+          tj.assigned = tj.assigned - sj.periods + si.periods;
+
+          if (si.role !== sj.role) {
+            if (si.role === 'HALLWAY') {
+              ti.hallwayCount--; ti.roomCount++;
+              tj.roomCount--; tj.hallwayCount++;
+            } else {
+              ti.roomCount--; ti.hallwayCount++;
+              tj.hallwayCount--; tj.roomCount++;
+            }
+          }
+
+          seatAssignments[i] = tjId;
+          seatAssignments[j] = tiId;
+          improved = true;
+          break; // Chuyển sang i tiếp theo
+        }
+      }
+    }
+
+    if (!improved) break;
+  }
+
+  // 4. Tối ưu phụ (không làm thay đổi tổng tiết): hoán đổi cùng thời lượng để giảm dồn Giám thị hành lang và giữ ổn định phòng trong cùng buổi
+  for (let pass = 0; pass < 6; pass++) {
+    let swapped = false;
+    for (let a = 0; a < unlockedIndices.length; a++) {
+      const i = unlockedIndices[a];
+      const si = rawSeats[i];
+      if (si.role !== 'HALLWAY') continue;
+      const ti = teacherMap.get(seatAssignments[i])!;
+      if (ti.hallwayCount <= 1) continue;
+
+      for (let b = 0; b < unlockedIndices.length; b++) {
+        const j = unlockedIndices[b];
+        const sj = rawSeats[j];
+        if (sj.role !== 'ROOM') continue;
+        if (Math.abs(si.periods - sj.periods) > 1e-6) continue;
+        const tj = teacherMap.get(seatAssignments[j])!;
+        if (tj.id === ti.id) continue;
+        if (tj.hallwayCount >= ti.hallwayCount - 1) continue;
+        if (si.slotKey !== sj.slotKey) {
+          if (hasSlot(sj.slotKey, ti.id) || hasSlot(si.slotKey, tj.id)) continue;
+        }
+        // Đổi vai trò HL <-> ROOM giữa 2 người có cùng số tiết
+        decSlot(si.slotKey, ti.id);
+        decSlot(sj.slotKey, tj.id);
+        incSlot(si.slotKey, tj.id);
+        incSlot(sj.slotKey, ti.id);
+        ti.hallwayCount--; ti.roomCount++;
+        tj.roomCount--; tj.hallwayCount++;
+        seatAssignments[i] = tj.id;
+        seatAssignments[j] = ti.id;
+        swapped = true;
+        break;
+      }
+    }
+    if (!swapped) break;
+  }
+
+  // 5. Đảm bảo số tiết hiển thị chính xác tuyệt đối không trôi floating point
+  return rawSeats.map((s, idx) => {
+    const tId = seatAssignments[idx];
+    const t = teacherMap.get(tId);
+    return {
+      ...s,
+      teacherId: t?.id ?? '',
+      teacherName: t?.name ?? 'Chưa phân công',
+    };
+  });
+}
+
+// ============================================================
+// 4. XÂY DỰNG KẾ HOẠCH TOÀN TRƯỜNG (3 ĐIỂM TRƯỜNG)
+// ============================================================
+
+function computeCampusAudit(
+  campusKey: Ck1CampusKey,
+  seats: Ck1Seat[],
+  eligibleTeachers: Array<{ id: string; name: string; target: number }>
+): Omit<Ck1CampusPlan, 'thptSlots' | 'thcsRooms' | 'thcsK89Count' | 'thcsK67Count'> {
+  const byTeacher = new Map<string, Ck1TeacherAudit>();
+  for (const t of eligibleTeachers) {
+    byTeacher.set(t.id, {
+      teacherId: t.id,
+      teacherName: t.name,
+      campusKey,
+      targetPeriods: roundPeriods(t.target),
+      assignedPeriods: 0,
+      deltaPeriods: 0,
+      roomCount: 0,
+      hallwayCount: 0,
+      conflictCount: 0,
+      seats: [],
+    });
+  }
+
+  const slotSeen = new Map<string, Ck1Seat[]>();
+  let totalRoomPeriods = 0;
+  let totalHallwayPeriods = 0;
+
+  for (const seat of seats) {
+    if (seat.role === 'HALLWAY') totalHallwayPeriods += seat.periods;
+    else totalRoomPeriods += seat.periods;
+
+    if (!seat.teacherId) continue;
+    let audit = byTeacher.get(seat.teacherId);
+    if (!audit) {
+      audit = {
+        teacherId: seat.teacherId,
+        teacherName: seat.teacherName,
+        campusKey,
+        targetPeriods: 0,
+        assignedPeriods: 0,
+        deltaPeriods: 0,
+        roomCount: 0,
+        hallwayCount: 0,
+        conflictCount: 0,
+        seats: [],
+      };
+      byTeacher.set(seat.teacherId, audit);
+    }
+    audit.assignedPeriods += seat.periods;
+    if (seat.role === 'HALLWAY') audit.hallwayCount++;
+    else audit.roomCount++;
+    audit.seats.push(seat);
+
+    const k = `${seat.slotKey}__${seat.teacherId}`;
+    const arr = slotSeen.get(k) ?? [];
+    arr.push(seat);
+    slotSeen.set(k, arr);
+  }
+
+  let conflictCount = 0;
+  for (const [, arr] of slotSeen) {
+    if (arr.length > 1) {
+      conflictCount += arr.length - 1;
+      const tId = arr[0].teacherId;
+      const a = byTeacher.get(tId);
+      if (a) a.conflictCount += arr.length - 1;
+    }
+  }
+
+  const audits = Array.from(byTeacher.values())
+    .map(a => {
+      const assigned = roundPeriods(a.assignedPeriods);
+      const delta = roundPeriods(assigned - a.targetPeriods);
+      return {
+        ...a,
+        assignedPeriods: assigned,
+        deltaPeriods: delta,
+        seats: [...a.seats].sort((x, y) => x.slotKey.localeCompare(y.slotKey)),
+      };
+    })
+    .sort((a, b) => b.targetPeriods - a.targetPeriods || a.teacherName.localeCompare(b.teacherName, 'vi'));
+
+  const totalTarget = roundPeriods(audits.reduce((s, a) => s + a.targetPeriods, 0));
+  const totalRequired = roundPeriods(seats.reduce((s, seat) => s + seat.periods, 0));
+  const totalAssigned = roundPeriods(audits.reduce((s, a) => s + a.assignedPeriods, 0));
+  const maxAbs = audits.reduce((m, a) => Math.max(m, Math.abs(a.deltaPeriods)), 0);
+  const meanAbs = audits.length > 0
+    ? roundPeriods(audits.reduce((s, a) => s + Math.abs(a.deltaPeriods), 0) / audits.length)
+    : 0;
+  const exactOrNearCount = audits.filter(a => Math.abs(a.deltaPeriods) <= 0.35).length;
+
+  return {
+    campusKey,
+    campusLabel: CAMPUS_LABEL_BY_KEY[campusKey],
+    totalTargetPeriods: totalTarget,
+    totalRequiredPeriods: totalRequired,
+    totalAssignedPeriods: totalAssigned,
+    totalDeltaPeriods: roundPeriods(totalAssigned - totalTarget),
+    totalRoomPeriods: roundPeriods(totalRoomPeriods),
+    totalHallwayPeriods: roundPeriods(totalHallwayPeriods),
+    maxAbsTeacherDelta: roundPeriods(maxAbs),
+    meanAbsTeacherDelta: meanAbs,
+    exactOrNearCount,
+    conflictCount,
+    teacherAudits: audits,
+    seats,
+  };
+}
+
+function getEligibleTeachers(
+  teachers: Teacher[],
+  campusKey: Ck1CampusKey,
+  proctoringMap: ExamProctoringPeriodsMap
+): Array<{ id: string; name: string; target: number }> {
+  return teachers
+    .filter(t => t.campus === campusKey)
+    .map(t => ({
+      id: t.id,
+      name: t.name,
+      target: Number(proctoringMap[t.id]?.ck1 ?? 0),
+    }))
+    .filter(t => t.target > 0)
+    .sort((a, b) => b.target - a.target || a.name.localeCompare(b.name, 'vi'));
+}
+
+function buildThcsCampusPlan(
+  campusKey: 'THCSDBK' | 'THCSTK',
+  classes: ClassGroup[],
+  teachers: Teacher[],
+  proctoringMap: ExamProctoringPeriodsMap,
+  manualOverrides?: Record<string, string>
+): Ck1CampusPlan {
+  const campusClasses = classes
+    .filter(c => c.campus === campusKey)
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+
+  const k89Classes = campusClasses.filter(c => {
+    const g = normalizeGradeNum(c.grade);
+    return g === 8 || g === 9;
+  });
+  const k67Classes = campusClasses.filter(c => {
+    const g = normalizeGradeNum(c.grade);
+    return g === 6 || g === 7;
+  });
+
+  // Đảm bảo số phòng khớp đúng số lớp (ĐBK: 12 sáng + 12 chiều = 24; Tân Kiều: 6 sáng + 9 chiều? hoặc đúng số lớp thực tế)
+  const k89Count = k89Classes.length;
+  const k67Count = k67Classes.length;
+
+  const rawSeats: RawSeat[] = [];
+
+  const pushShiftSeats = (
+    shift: 'K8_9' | 'K6_7',
+    shiftClasses: ClassGroup[],
+    session: Ck1Session,
+    gradeLabel: string,
+    startRoomNum: number
+  ) => {
+    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+      const slotKey = `${campusKey}_${sub.dateStr}_${session}_M${sub.slotIndexInSession}`;
+      const timeStr = session === 'Sáng' ? sub.morningTime : sub.afternoonTime;
+      for (let r = 0; r < shiftClasses.length; r++) {
+        const roomNo = startRoomNum + r;
+        const roomLabel = `P.${String(roomNo).padStart(2, '0')}`;
+        rawSeats.push({
+          seatId: `${campusKey}_${shift}_R${roomNo}_${sub.key}`,
+          campusKey,
+          slotKey,
+          slotLabel: `${sub.dayOfWeek} (${sub.dateStr}) • ${session} • ${timeStr} • ${sub.subjectLabel}`,
+          dayOfWeek: sub.dayOfWeek,
+          dateStr: sub.dateStr,
+          session,
+          slotIndexInSession: sub.slotIndexInSession,
+          sessionGroupKey: `${sub.dateStr}_${session}`,
+          gradeLabel,
+          subjectLabel: sub.subjectLabel,
+          roomLabel,
+          role: 'ROOM',
+          durationMinutes: sub.durationMinutes,
+          periods: sub.durationMinutes / 45,
+        });
+      }
+    }
+  };
+
+  pushShiftSeats('K8_9', k89Classes, 'Sáng', 'Khối 8, 9', 1);
+  pushShiftSeats('K6_7', k67Classes, 'Chiều', 'Khối 6, 7', k89Count + 1);
+
+  const eligible = getEligibleTeachers(teachers, campusKey, proctoringMap);
+  const solvedSeats = solveCampusSeats(campusKey, rawSeats, eligible, manualOverrides);
+  const seatById = new Map(solvedSeats.map(s => [s.seatId, s]));
+
+  const thcsRooms: Ck1ThcsRoomRow[] = [];
+  const appendRoomRows = (
+    shift: 'K8_9' | 'K6_7',
+    shiftClasses: ClassGroup[],
+    session: Ck1Session,
+    gradeLabel: string,
+    startRoomNum: number
+  ) => {
+    for (let r = 0; r < shiftClasses.length; r++) {
+      const roomNo = startRoomNum + r;
+      const roomLabel = `P.${String(roomNo).padStart(2, '0')}`;
+      const seatsBySubjectKey: Record<string, Ck1Seat> = {};
+      for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+        const s = seatById.get(`${campusKey}_${shift}_R${roomNo}_${sub.key}`);
+        if (s) seatsBySubjectKey[sub.key] = s;
+      }
+      thcsRooms.push({
+        roomNumber: roomNo,
+        roomLabel,
+        shift,
+        session,
+        gradeLabel,
+        classHint: shiftClasses[r]?.name ?? '',
+        seatsBySubjectKey,
+      });
+    }
+  };
+
+  appendRoomRows('K8_9', k89Classes, 'Sáng', 'Khối 8, 9', 1);
+  appendRoomRows('K6_7', k67Classes, 'Chiều', 'Khối 6, 7', k89Count + 1);
+
+  const audit = computeCampusAudit(campusKey, solvedSeats, eligible);
+  return {
+    ...audit,
+    thcsRooms,
+    thcsK89Count: k89Count,
+    thcsK67Count: k67Count,
+  };
+}
+
+function buildThptCampusPlan(
+  classes: ClassGroup[],
+  slots: Array<{ classId: string; subjectId?: string }>,
+  teachers: Teacher[],
+  proctoringMap: ExamProctoringPeriodsMap,
+  thptRoomsMap: Ck1ThptRoomsMap,
+  manualOverrides?: Record<string, string>
+): Ck1CampusPlan {
+  const rawSeats: RawSeat[] = [];
+
+  const metaList: Array<{
+    def: Ck1ThptSlotDef;
+    roomsK10: number;
+    roomsK11: number;
+    roomsK12: number;
+    hallwayCount: number;
+    hallwayMinutes: number;
+    k10Students: number;
+    k11Students: number;
+    k12Students: number;
+  }> = [];
+
+  for (const def of CK1_THPT_SLOT_DEFS) {
+    const cfg = thptRoomsMap[def.id] ?? {};
+    const slotKey = `THPT_${def.dateStr}_${def.session}_M${def.slotIndexInSession}`;
+    const sessionGroupKey = `${def.dateStr}_${def.session}`;
+
+    if (def.gradeGroup === 'K10') {
+      const k10Students = countStudentsForSubject(classes, slots, 10, def.k10SubjectId, def.k10StudentsDefault || 0);
+      const roomsK10 = Math.max(1, cfg.k10 ?? Math.ceil(k10Students / 26));
+      const hallwayCount = computeThptHallwayCount('K10', roomsK10, 0);
+      const mins = def.k10Minutes ?? 45;
+
+      for (let r = 1; r <= roomsK10; r++) {
+        rawSeats.push({
+          seatId: `${def.id}_K10_P${r}`,
+          campusKey: 'THPTDBK',
+          slotKey,
+          slotLabel: `${def.dayOfWeek} (${def.dateStr}) • Chiều • ${def.subjectLabel}`,
+          dayOfWeek: def.dayOfWeek,
+          dateStr: def.dateStr,
+          session: 'Chiều',
+          slotIndexInSession: def.slotIndexInSession,
+          sessionGroupKey,
+          gradeLabel: 'Khối 10',
+          subjectLabel: def.subjectLabel,
+          roomLabel: `P10.${r}`,
+          role: 'ROOM',
+          durationMinutes: mins,
+          periods: mins / 45,
+        });
+      }
+      for (let h = 1; h <= hallwayCount; h++) {
+        rawSeats.push({
+          seatId: `${def.id}_HL${h}`,
+          campusKey: 'THPTDBK',
+          slotKey,
+          slotLabel: `${def.dayOfWeek} (${def.dateStr}) • Chiều • ${def.subjectLabel}`,
+          dayOfWeek: def.dayOfWeek,
+          dateStr: def.dateStr,
+          session: 'Chiều',
+          slotIndexInSession: def.slotIndexInSession,
+          sessionGroupKey,
+          gradeLabel: 'Khối 10',
+          subjectLabel: def.subjectLabel,
+          roomLabel: `HL${h}`,
+          role: 'HALLWAY',
+          durationMinutes: mins,
+          periods: mins / 45,
+        });
+      }
+
+      metaList.push({
+        def,
+        roomsK10,
+        roomsK11: 0,
+        roomsK12: 0,
+        hallwayCount,
+        hallwayMinutes: mins,
+        k10Students,
+        k11Students: 0,
+        k12Students: 0,
+      });
+    } else {
+      const k11Students = countStudentsForSubject(classes, slots, 11, def.k11SubjectId, def.k11StudentsDefault || 0);
+      const k12Students = countStudentsForSubject(classes, slots, 12, def.k12SubjectId, def.k12StudentsDefault || 0);
+      const roomsK11 = Math.max(1, cfg.k11 ?? Math.ceil(k11Students / 26));
+      const roomsK12 = Math.max(1, cfg.k12 ?? Math.ceil(k12Students / 26));
+      const hallwayCount = computeThptHallwayCount('K11_12', 0, roomsK12);
+      const m11 = def.k11Minutes ?? 45;
+      const m12 = def.k12Minutes ?? 50;
+      const hlMins = Math.max(m11, m12);
+
+      for (let r = 1; r <= roomsK11; r++) {
+        rawSeats.push({
+          seatId: `${def.id}_K11_P${r}`,
+          campusKey: 'THPTDBK',
+          slotKey,
+          slotLabel: `${def.dayOfWeek} (${def.dateStr}) • Sáng • ${def.subjectLabel}`,
+          dayOfWeek: def.dayOfWeek,
+          dateStr: def.dateStr,
+          session: 'Sáng',
+          slotIndexInSession: def.slotIndexInSession,
+          sessionGroupKey,
+          gradeLabel: 'Khối 11',
+          subjectLabel: def.subjectLabel,
+          roomLabel: `P11.${r}`,
+          role: 'ROOM',
+          durationMinutes: m11,
+          periods: m11 / 45,
+        });
+      }
+      for (let r = 1; r <= roomsK12; r++) {
+        rawSeats.push({
+          seatId: `${def.id}_K12_P${r}`,
+          campusKey: 'THPTDBK',
+          slotKey,
+          slotLabel: `${def.dayOfWeek} (${def.dateStr}) • Sáng • ${def.subjectLabel}`,
+          dayOfWeek: def.dayOfWeek,
+          dateStr: def.dateStr,
+          session: 'Sáng',
+          slotIndexInSession: def.slotIndexInSession,
+          sessionGroupKey,
+          gradeLabel: 'Khối 12',
+          subjectLabel: def.subjectLabel,
+          roomLabel: `P12.${r}`,
+          role: 'ROOM',
+          durationMinutes: m12,
+          periods: m12 / 45,
+        });
+      }
+      for (let h = 1; h <= hallwayCount; h++) {
+        rawSeats.push({
+          seatId: `${def.id}_HL${h}`,
+          campusKey: 'THPTDBK',
+          slotKey,
+          slotLabel: `${def.dayOfWeek} (${def.dateStr}) • Sáng • ${def.subjectLabel}`,
+          dayOfWeek: def.dayOfWeek,
+          dateStr: def.dateStr,
+          session: 'Sáng',
+          slotIndexInSession: def.slotIndexInSession,
+          sessionGroupKey,
+          gradeLabel: 'K11-12',
+          subjectLabel: def.subjectLabel,
+          roomLabel: `HL${h}`,
+          role: 'HALLWAY',
+          durationMinutes: hlMins,
+          periods: hlMins / 45,
+        });
+      }
+
+      metaList.push({
+        def,
+        roomsK10: 0,
+        roomsK11,
+        roomsK12,
+        hallwayCount,
+        hallwayMinutes: hlMins,
+        k10Students: 0,
+        k11Students,
+        k12Students,
+      });
+    }
+  }
+
+  const eligible = getEligibleTeachers(teachers, 'THPTDBK', proctoringMap);
+  const solvedSeats = solveCampusSeats('THPTDBK', rawSeats, eligible, manualOverrides);
+
+  const thptSlots: Ck1ThptSlotComputed[] = metaList.map(m => {
+    const slotSeats = solvedSeats.filter(s => s.seatId.startsWith(`${m.def.id}_`));
+    const totalSlotPeriods = roundPeriods(slotSeats.reduce((sum, s) => sum + s.periods, 0));
+    return {
+      ...m,
+      hallwayPeriodsEach: roundPeriods(m.hallwayMinutes / 45),
+      totalSlotPeriods,
+      seats: slotSeats,
+    };
+  });
+
+  const audit = computeCampusAudit('THPTDBK', solvedSeats, eligible);
+  return {
+    ...audit,
+    thptSlots,
+  };
+}
+
+export function generateCk1InvigilationPlan(params: {
+  config: SchoolConfig;
+  teachers: Teacher[];
+  classes: ClassGroup[];
+  slots: Array<{ classId: string; subjectId?: string }>;
+  proctoringMap: ExamProctoringPeriodsMap;
+  thptRoomsMap?: Ck1ThptRoomsMap;
+  studentsPerRoom?: number;
+  manualOverrides?: Record<string, string>;
+}): Ck1FullSchedulePlan {
+  const thptRoomsMap =
+    params.thptRoomsMap && Object.keys(params.thptRoomsMap).length > 0
+      ? params.thptRoomsMap
+      : buildDefaultThptRoomsMap(params.classes, params.slots, params.studentsPerRoom ?? 26);
+
+  const thptPlan = buildThptCampusPlan(
+    params.classes,
+    params.slots,
+    params.teachers,
+    params.proctoringMap,
+    thptRoomsMap,
+    params.manualOverrides
+  );
+  const dbkPlan = buildThcsCampusPlan(
+    'THCSDBK',
+    params.classes,
+    params.teachers,
+    params.proctoringMap,
+    params.manualOverrides
+  );
+  const tkPlan = buildThcsCampusPlan(
+    'THCSTK',
+    params.classes,
+    params.teachers,
+    params.proctoringMap,
+    params.manualOverrides
+  );
+
+  return {
+    academicYear: params.config.academicYear || '2026 - 2027',
+    generatedAt: Date.now(),
+    thptRoomsMap,
+    campuses: {
+      THPTDBK: thptPlan,
+      THCSDBK: dbkPlan,
+      THCSTK: tkPlan,
+    },
+    totalConflicts: thptPlan.conflictCount + dbkPlan.conflictCount + tkPlan.conflictCount,
+  };
+}
+
+// ============================================================
+// 5. LƯU CẤU HÌNH CỤC BỘ (GHIM TAY / SỐ PHÒNG THPT)
+// ============================================================
+
+export interface Ck1LocalSavedState {
+  studentsPerRoom: Ck1RoomCapacityPreset;
+  thptRoomsMap: Ck1ThptRoomsMap;
+  manualOverrides: Record<string, string>;
+  updatedAt: number;
+}
+
+function getStorageKey(academicYear: string): string {
+  return `ck1_invigilation_schedule_v1_${academicYear.replace(/\s+/g, '_')}`;
+}
+
+export function loadCk1LocalSavedState(academicYear: string): Ck1LocalSavedState | null {
+  if (typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(getStorageKey(academicYear));
+    if (!raw) return null;
+    return JSON.parse(raw) as Ck1LocalSavedState;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCk1LocalSavedState(academicYear: string, state: Ck1LocalSavedState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(getStorageKey(academicYear), JSON.stringify(state));
+  } catch {
+    // Bỏ qua nếu bộ nhớ đầy
+  }
+}
+
+export function clearCk1LocalSavedState(academicYear: string): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(getStorageKey(academicYear));
+  } catch {
+    // Ignore
+  }
+}
+
+// ============================================================
+// 6. XUẤT FILE EXCEL A4 (4 SHEET CHUẨN IN ẤN)
+// ============================================================
+
+function applyThinBorder(cell: ExcelJS.Cell, color = 'FFCBD5E1') {
+  cell.border = {
+    top: { style: 'thin', color: { argb: color } },
+    left: { style: 'thin', color: { argb: color } },
+    bottom: { style: 'thin', color: { argb: color } },
+    right: { style: 'thin', color: { argb: color } },
+  };
+}
+
+function formatShortName(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length <= 2) return fullName;
+  return `${parts[parts.length - 2]} ${parts[parts.length - 1]}`;
+}
+
+function setupA4Print(ws: ExcelJS.Worksheet, landscape = true) {
+  ws.pageSetup = {
+    paperSize: 9, // A4
+    orientation: landscape ? 'landscape' : 'portrait',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 },
+  };
+}
+
+function writeHeaderBlock(ws: ExcelJS.Worksheet, totalCols: number, title: string, subtitle: string) {
+  const mid = Math.max(2, Math.floor(totalCols / 2));
+  ws.mergeCells(1, 1, 1, mid);
+  ws.getCell(1, 1).value = 'SỞ GDĐT TỈNH ĐỒNG THÁP';
+  ws.getCell(1, 1).font = { name: 'Times New Roman', size: 11, bold: false };
+  ws.getCell(1, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(2, 1, 2, mid);
+  ws.getCell(2, 1).value = 'TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU';
+  ws.getCell(2, 1).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(2, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(1, mid + 1, 1, totalCols);
+  ws.getCell(1, mid + 1).value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
+  ws.getCell(1, mid + 1).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(1, mid + 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(2, mid + 1, 2, totalCols);
+  ws.getCell(2, mid + 1).value = 'Độc lập - Tự do - Hạnh phúc';
+  ws.getCell(2, mid + 1).font = { name: 'Times New Roman', size: 11, bold: true, underline: true };
+  ws.getCell(2, mid + 1).alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells(4, 1, 4, totalCols);
+  ws.getCell(4, 1).value = title;
+  ws.getCell(4, 1).font = { name: 'Times New Roman', size: 14, bold: true, color: { argb: 'FF1E293B' } };
+  ws.getCell(4, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(4).height = 26;
+
+  ws.mergeCells(5, 1, 5, totalCols);
+  ws.getCell(5, 1).value = subtitle;
+  ws.getCell(5, 1).font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF475569' } };
+  ws.getCell(5, 1).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(5).height = 18;
+}
+
+function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear: string) {
+  const ws = wb.addWorksheet('THPT_Diem_Chinh');
+  setupA4Print(ws, true);
+
+  const slots = plan.thptSlots ?? [];
+  const totalCols = 6;
+  writeHeaderBlock(
+    ws,
+    totalCols,
+    'LỊCH PHÂN CÔNG COI KIỂM TRA CUỐI KỲ I - CẤP THPT (ĐIỂM CHÍNH)',
+    `Năm học ${academicYear} • Quy đổi: 45 phút = 1 tiết • Tổng quy định: ${plan.totalRequiredPeriods} tiết (Phòng: ${plan.totalRoomPeriods}t + Hành lang: ${plan.totalHallwayPeriods}t) • Dự thảo: ${plan.totalTargetPeriods}t`
+  );
+
+  ws.columns = [
+    { width: 16 },
+    { width: 22 },
+    { width: 18 },
+    { width: 42 },
+    { width: 26 },
+    { width: 13 },
+  ];
+
+  const writeSection = (startRow: number, title: string, sectionSlots: Ck1ThptSlotComputed[]): number => {
+    ws.mergeCells(startRow, 1, startRow, totalCols);
+    const titleCell = ws.getCell(startRow, 1);
+    titleCell.value = title;
+    titleCell.font = { name: 'Times New Roman', size: 11.5, bold: true, color: { argb: 'FF0F172A' } };
+    titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
+    titleCell.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    ws.getRow(startRow).height = 22;
+    for (let c = 1; c <= totalCols; c++) applyThinBorder(ws.getCell(startRow, c), 'FF94A3B8');
+
+    const hdrRow = startRow + 1;
+    const headers = ['Thứ, ngày', 'Môn - khối kiểm tra', 'Giờ làm bài / Thời lượng', 'Giám thị phòng thi (Cố định theo phòng)', 'Giám thị hành lang (HL)', 'Tổng tiết'];
+    headers.forEach((h, i) => {
+      const cell = ws.getCell(hdrRow, i + 1);
+      cell.value = h;
+      cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      applyThinBorder(cell, 'FF1E3A8A');
+    });
+    ws.getRow(hdrRow).height = 28;
+
+    let r = hdrRow + 1;
+    for (const sl of sectionSlots) {
+      const roomSeats = sl.seats.filter(s => s.role === 'ROOM');
+      const hlSeats = sl.seats.filter(s => s.role === 'HALLWAY');
+      const roomLines = roomSeats
+        .map(s => `${s.roomLabel}: ${s.teacherName}`)
+        .join('\n');
+      const hlLines = hlSeats
+        .map(s => `${s.roomLabel}: ${s.teacherName}`)
+        .join('\n');
+
+      ws.getCell(r, 1).value = `${sl.def.dayOfWeek}\n${sl.def.dateStr}`;
+      ws.getCell(r, 2).value = sl.def.gradeGroup === 'K11_12'
+        ? `${sl.def.subjectLabel}\n(K11: ${sl.roomsK11}P | K12: ${sl.roomsK12}P)`
+        : `${sl.def.subjectLabel}\n(K10: ${sl.roomsK10}P)`;
+      ws.getCell(r, 3).value = `${sl.def.timeDisplay}\n${sl.def.durationDisplay}`;
+      ws.getCell(r, 4).value = roomLines;
+      ws.getCell(r, 5).value = `${sl.hallwayCount} GT hành lang:\n${hlLines}`;
+      ws.getCell(r, 6).value = sl.totalSlotPeriods;
+
+      const lineCount = Math.max(roomSeats.length, hlSeats.length + 1, 3);
+      ws.getRow(r).height = Math.max(38, lineCount * 14.5 + 8);
+
+      for (let c = 1; c <= totalCols; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = {
+          name: 'Times New Roman',
+          size: 9.5,
+          bold: c === 1 || c === 6,
+        };
+        cell.alignment = {
+          horizontal: c === 4 || c === 5 ? 'left' : 'center',
+          vertical: 'middle',
+          wrapText: true,
+        };
+        if (c === 5) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+        } else if (r % 2 === 1) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        applyThinBorder(cell);
+      }
+      r++;
+    }
+    return r;
+  };
+
+  let curRow = 7;
+  curRow = writeSection(
+    curRow,
+    '1. KHỐI 11, 12 (BUỔI SÁNG — Tối thiểu 2 GT hành lang; K12 > 4 phòng: 3 GT hành lang)',
+    slots.filter(s => s.def.gradeGroup === 'K11_12')
+  );
+  curRow++;
+  curRow = writeSection(
+    curRow,
+    '2. KHỐI 10 (BUỔI CHIỀU — Dưới 4 phòng: 1 GT hành lang; Trên 5 phòng: 2 GT hành lang)',
+    slots.filter(s => s.def.gradeGroup === 'K10')
+  );
+
+  ws.mergeCells(curRow + 1, 1, curRow + 1, 6);
+  ws.getCell(curRow + 1, 1).value =
+    'Ghi chú: Môn Công nghệ 12 (lớp 12CB5) không có trong lịch kiểm tra tập trung đính kèm. Đề nghị giám thị có mặt trước giờ làm bài 15 phút.';
+  ws.getCell(curRow + 1, 1).font = { name: 'Times New Roman', size: 9.5, italic: true, color: { argb: 'FF475569' } };
+}
+
+function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, plan: Ck1CampusPlan, academicYear: string) {
+  const ws = wb.addWorksheet(sheetName);
+  setupA4Print(ws, true);
+
+  const totalCols = 8; // Phòng | Lớp | 6 môn
+  writeHeaderBlock(
+    ws,
+    totalCols,
+    title,
+    `Năm học ${academicYear} • Quy đổi: 45 phút = 1 tiết (9.00 tiết/phòng) • Tổng cần xếp: ${plan.totalRequiredPeriods}t | Tổng dự thảo: ${plan.totalTargetPeriods}t`
+  );
+
+  ws.columns = [
+    { width: 9 },
+    { width: 10 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+    { width: 19 },
+  ];
+
+  const writeShiftTable = (startRow: number, label: string, rows: Ck1ThcsRoomRow[], session: Ck1Session): number => {
+    ws.mergeCells(startRow, 1, startRow, totalCols);
+    const tc = ws.getCell(startRow, 1);
+    tc.value = label;
+    tc.font = { name: 'Times New Roman', size: 11, bold: true };
+    tc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDCFCE7' } };
+    tc.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    ws.getRow(startRow).height = 22;
+    for (let c = 1; c <= totalCols; c++) applyThinBorder(ws.getCell(startRow, c), 'FF86EFAC');
+
+    const hdrRow = startRow + 1;
+    ws.getCell(hdrRow, 1).value = 'Phòng';
+    ws.getCell(hdrRow, 2).value = 'Lớp tham chiếu';
+    CK1_THCS_SUBJECT_SLOTS.forEach((sub, idx) => {
+      const time = session === 'Sáng' ? sub.morningTime : sub.afternoonTime;
+      ws.getCell(hdrRow, idx + 3).value = `${sub.shortLabel} (${sub.durationMinutes}p)\n${sub.dateStr.slice(0, 5)} ${time}`;
+    });
+    for (let c = 1; c <= totalCols; c++) {
+      const cell = ws.getCell(hdrRow, c);
+      cell.font = { name: 'Times New Roman', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF166534' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      applyThinBorder(cell, 'FF166534');
+    }
+    ws.getRow(hdrRow).height = 32;
+
+    let r = hdrRow + 1;
+    for (const room of rows) {
+      ws.getCell(r, 1).value = room.roomLabel;
+      ws.getCell(r, 2).value = room.classHint;
+      CK1_THCS_SUBJECT_SLOTS.forEach((sub, idx) => {
+        const s = room.seatsBySubjectKey[sub.key];
+        ws.getCell(r, idx + 3).value = s ? s.teacherName : '';
+      });
+      ws.getRow(r).height = 21;
+      for (let c = 1; c <= totalCols; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = { name: 'Times New Roman', size: 9.5, bold: c === 1 };
+        cell.alignment = { horizontal: c <= 2 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        if (r % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        applyThinBorder(cell);
+      }
+      r++;
+    }
+    return r;
+  };
+
+  const rooms = plan.thcsRooms ?? [];
+  let cur = 7;
+  cur = writeShiftTable(
+    cur,
+    `1. KHỐI 8, 9 (BUỔI SÁNG — ${rooms.filter(x => x.shift === 'K8_9').length} phòng)`,
+    rooms.filter(x => x.shift === 'K8_9'),
+    'Sáng'
+  );
+  cur++;
+  writeShiftTable(
+    cur,
+    `2. KHỐI 6, 7 (BUỔI CHIỀU — ${rooms.filter(x => x.shift === 'K6_7').length} phòng)`,
+    rooms.filter(x => x.shift === 'K6_7'),
+    'Chiều'
+  );
+}
+
+function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePlan) {
+  const ws = wb.addWorksheet('Doi_Soat_Tiet_CK1');
+  setupA4Print(ws, true);
+
+  const totalCols = 9;
+  writeHeaderBlock(
+    ws,
+    totalCols,
+    'BẢNG ĐỐI SOÁT SỐ TIẾT COI KIỂM TRA CUỐI KỲ I THEO GIÁO VIÊN',
+    `Năm học ${plan.academicYear} • Quy đổi: 45 phút = 1 tiết • Kiểm tra trùng lịch: ${plan.totalConflicts === 0 ? '0 xung đột' : `${plan.totalConflicts} xung đột`}`
+  );
+
+  ws.columns = [
+    { width: 6 },
+    { width: 24 },
+    { width: 18 },
+    { width: 12 },
+    { width: 12 },
+    { width: 11 },
+    { width: 10 },
+    { width: 10 },
+    { width: 48 },
+  ];
+
+  const headers = ['STT', 'Họ và tên giáo viên', 'Điểm trường', 'Tiết dự thảo', 'Tiết đã xếp', 'Chênh lệch', 'Ca phòng', 'Ca HL', 'Chi tiết lịch coi thi'];
+  headers.forEach((h, i) => {
+    const cell = ws.getCell(7, i + 1);
+    cell.value = h;
+    cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    applyThinBorder(cell, 'FF0F172A');
+  });
+  ws.getRow(7).height = 28;
+
+  let r = 8;
+  let stt = 1;
+  for (const key of ['THPTDBK', 'THCSDBK', 'THCSTK'] as Ck1CampusKey[]) {
+    const cp = plan.campuses[key];
+    for (const a of cp.teacherAudits) {
+      const detail = a.seats
+        .map(s => `${s.dateStr.slice(0, 5)} ${s.session === 'Sáng' ? 'S' : 'C'}M${s.slotIndexInSession} ${s.roomLabel}${s.role === 'HALLWAY' ? '*' : ''} (${formatShortName(s.subjectLabel).replace(/,\s*/g, '/')}:${roundPeriods(s.periods)}t)`)
+        .join('; ');
+
+      ws.getCell(r, 1).value = stt++;
+      ws.getCell(r, 2).value = a.teacherName;
+      ws.getCell(r, 3).value = cp.campusLabel;
+      ws.getCell(r, 4).value = a.targetPeriods;
+      ws.getCell(r, 5).value = a.assignedPeriods;
+      ws.getCell(r, 6).value = a.deltaPeriods;
+      ws.getCell(r, 7).value = a.roomCount;
+      ws.getCell(r, 8).value = a.hallwayCount;
+      ws.getCell(r, 9).value = detail;
+
+      ws.getRow(r).height = Math.max(20, Math.ceil(detail.length / 75) * 14 + 6);
+      for (let c = 1; c <= totalCols; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = {
+          name: 'Times New Roman',
+          size: 9.5,
+          bold: c === 2 || (c === 6 && Math.abs(a.deltaPeriods) > 0.5),
+          color: c === 6 && Math.abs(a.deltaPeriods) > 0.5 ? { argb: 'FFB91C1C' } : { argb: 'FF0F172A' },
+        };
+        cell.alignment = {
+          horizontal: c === 2 || c === 9 ? 'left' : 'center',
+          vertical: 'middle',
+          wrapText: true,
+        };
+        if (r % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        applyThinBorder(cell);
+      }
+      r++;
+    }
+  }
+}
+
+export async function exportCk1InvigilationScheduleExcel(plan: Ck1FullSchedulePlan): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Trường THCS và THPT Đốc Binh Kiều';
+  wb.created = new Date();
+
+  buildThptSheet(wb, plan.campuses.THPTDBK, plan.academicYear);
+  buildThcsSheet(
+    wb,
+    'THCS_Doc_Binh_Kieu',
+    'LỊCH PHÂN CÔNG COI KIỂM TRA CUỐI KỲ I - THCS ĐIỂM ĐỐC BINH KIỀU',
+    plan.campuses.THCSDBK,
+    plan.academicYear
+  );
+  buildThcsSheet(
+    wb,
+    'THCS_Tan_Kieu',
+    'LỊCH PHÂN CÔNG COI KIỂM TRA CUỐI KỲ I - THCS ĐIỂM TÂN KIỀU',
+    plan.campuses.THCSTK,
+    plan.academicYear
+  );
+  buildReconciliationSheet(wb, plan);
+
+  const buf = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buf], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Lich_Coi_Kiem_Tra_CK1_${plan.academicYear.replace(/\s+/g, '')}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
