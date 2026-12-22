@@ -304,7 +304,7 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
       });
   }, [plan, reconcileCampusFilter, searchQuery]);
 
-  const renderSeatSelect = (seat: Ck1Seat, isHallway = false) => {
+  const renderSeatSelect = (seat: Ck1Seat, customLabel?: string) => {
     const isConflict = conflictedSeatIds.has(seat.seatId);
     const isPinned = Boolean(manualOverrides[seat.seatId]);
     const opts = teacherOptionsByCampus[seat.campusKey];
@@ -315,11 +315,9 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
         className={`flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 transition-colors ${
           isConflict
             ? 'border-rose-500 bg-rose-50'
-            : isHallway
-              ? 'border-amber-300 bg-amber-50/90'
-              : isPinned
-                ? 'border-indigo-400 bg-indigo-50/70'
-                : 'border-slate-200 bg-white hover:border-slate-300'
+            : isPinned
+              ? 'border-indigo-400 bg-indigo-50/70'
+              : 'border-slate-200 bg-white hover:border-slate-300'
         }`}
       >
         <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
@@ -327,13 +325,10 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
             className={
               isConflict
                 ? 'text-rose-700'
-                : isHallway
-                  ? 'text-amber-800'
-                  : 'text-slate-600'
+                : 'text-slate-600'
             }
           >
-            {seat.roomLabel}
-            {isHallway ? ' (HL)' : ''}
+            {customLabel ?? seat.roomLabel}
             {isPinned ? ' • Ghim' : ''}
           </span>
           <span className="text-slate-400 font-semibold">
@@ -390,11 +385,10 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[920px] border-collapse text-xs">
+          <table className="w-full min-w-[860px] border-collapse text-xs">
             <thead>
               <tr className="bg-slate-800 text-white">
-                <th className="px-2.5 py-2.5 text-center font-bold border border-slate-700 w-20">Phòng</th>
-                <th className="px-2 py-2.5 text-center font-bold border border-slate-700 w-20">Lớp</th>
+                <th className="px-2.5 py-2.5 text-center font-bold border border-slate-700 w-28">Phòng thi</th>
                 {CK1_THCS_SUBJECT_SLOTS.map(sub => (
                   <th key={sub.key} className="px-2.5 py-2 text-center font-bold border border-slate-700">
                     <div>{sub.shortLabel} ({sub.durationMinutes}p • {formatPeriodNumber(sub.periods)}t)</div>
@@ -406,51 +400,63 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
               </tr>
             </thead>
             <tbody>
-              {shiftRooms.map((room, rIdx) => (
-                <tr key={room.roomLabel} className={rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
-                  <td className="px-2 py-1.5 text-center font-black text-slate-900 border border-slate-200">
-                    {room.roomLabel}
-                  </td>
-                  <td className="px-2 py-1.5 text-center font-semibold text-slate-500 border border-slate-200">
-                    {room.classHint}
-                  </td>
-                  {CK1_THCS_SUBJECT_SLOTS.map(sub => {
-                    const seat = room.seatsBySubjectKey[sub.key];
-                    if (!seat) {
-                      return <td key={sub.key} className="border border-slate-200 px-2 py-1.5" />;
-                    }
-                    const isConflict = conflictedSeatIds.has(seat.seatId);
-                    const isPinned = Boolean(manualOverrides[seat.seatId]);
-                    const opts = teacherOptionsByCampus[campusKey];
-                    return (
-                      <td
-                        key={sub.key}
-                        className={`border border-slate-200 px-1.5 py-1 ${
-                          isConflict
-                            ? 'bg-rose-50'
-                            : isPinned
-                              ? 'bg-indigo-50/60'
-                              : ''
-                        }`}
-                      >
-                        <select
-                          value={seat.teacherId}
-                          onChange={e => handleManualAssign(seat, e.target.value)}
-                          className={`w-full bg-transparent text-[11.5px] font-semibold focus:outline-none cursor-pointer truncate ${
-                            isConflict ? 'text-rose-700' : 'text-slate-900'
-                          }`}
+              {shiftRooms.map((room, rIdx) => {
+                const showGradeDivider = rIdx > 0 && shiftRooms[rIdx - 1].gradeNumber !== room.gradeNumber;
+                return (
+                  <React.Fragment key={room.roomLabel}>
+                    {showGradeDivider && (
+                      <tr className="bg-emerald-50/80">
+                        <td
+                          colSpan={7}
+                          className="px-3 py-1 text-center text-[11px] font-bold text-emerald-900 border border-emerald-200 uppercase tracking-wide"
                         >
-                          {opts.map(opt => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.name} ({formatPeriodNumber(opt.assigned)}/{formatPeriodNumber(opt.target)}t)
-                            </option>
-                          ))}
-                        </select>
+                          Khối {room.gradeNumber}
+                        </td>
+                      </tr>
+                    )}
+                    <tr className={rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                      <td className="px-2 py-1.5 text-center font-black text-slate-900 border border-slate-200">
+                        {room.roomLabel}
                       </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                      {CK1_THCS_SUBJECT_SLOTS.map(sub => {
+                        const seat = room.seatsBySubjectKey[sub.key];
+                        if (!seat) {
+                          return <td key={sub.key} className="border border-slate-200 px-2 py-1.5" />;
+                        }
+                        const isConflict = conflictedSeatIds.has(seat.seatId);
+                        const isPinned = Boolean(manualOverrides[seat.seatId]);
+                        const opts = teacherOptionsByCampus[campusKey];
+                        return (
+                          <td
+                            key={sub.key}
+                            className={`border border-slate-200 px-1.5 py-1 ${
+                              isConflict
+                                ? 'bg-rose-50'
+                                : isPinned
+                                  ? 'bg-indigo-50/60'
+                                  : ''
+                            }`}
+                          >
+                            <select
+                              value={seat.teacherId}
+                              onChange={e => handleManualAssign(seat, e.target.value)}
+                              className={`w-full bg-transparent text-[11.5px] font-semibold focus:outline-none cursor-pointer truncate ${
+                                isConflict ? 'text-rose-700' : 'text-slate-900'
+                              }`}
+                            >
+                              {opts.map(opt => (
+                                <option key={opt.id} value={opt.id}>
+                                  {opt.name} ({formatPeriodNumber(opt.assigned)}/{formatPeriodNumber(opt.target)}t)
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -823,24 +829,37 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                        <div className="lg:col-span-9">
-                          <div className="text-[11px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">
-                            Giám thị phòng thi ({roomSeats.length} phòng)
+                      <div className="space-y-2.5">
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-600 mb-1.5 uppercase tracking-wide">
+                            Danh sách giám thị bốc thăm ({roomSeats.length} phòng + {hlSeats.length} hành lang = {sl.seats.length} giám thị)
                           </div>
-                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2">
-                            {roomSeats.map(seat => renderSeatSelect(seat, false))}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 gap-2">
+                            {[...sl.seats]
+                              .sort((a, b) => a.teacherName.localeCompare(b.teacherName, 'vi'))
+                              .map((seat, idx) => renderSeatSelect(seat, `GT ${String(idx + 1).padStart(2, '0')}`))}
                           </div>
                         </div>
 
-                        <div className="lg:col-span-3">
-                          <div className="text-[11px] font-bold text-amber-800 mb-1.5 uppercase tracking-wide">
-                            Giám thị hành lang ({hlSeats.length} người)
+                        {sl.def.slotIndexInSession === 2 && (
+                          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border px-3 py-2 text-xs bg-rose-50/80 border-rose-200 text-rose-950">
+                            <span className="font-black shrink-0">
+                              {sl.leavingAfterM1.length > 0
+                                ? `Về sau Môn 1 (${sl.leavingAfterM1.length} GV):`
+                                : 'Không có GV về sau Môn 1'}
+                            </span>
+                            {sl.leavingAfterM1.length > 0 && (
+                              <span className="font-semibold text-rose-900">
+                                {sl.leavingAfterM1.map(x => x.teacherName).join(', ')}
+                              </span>
+                            )}
+                            {sl.joiningAtM2.length > 0 && (
+                              <span className="sm:ml-auto text-indigo-800 font-semibold">
+                                • Vào thêm M2 ({sl.joiningAtM2.length}): {sl.joiningAtM2.map(x => x.teacherName).join(', ')}
+                              </span>
+                            )}
                           </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-                            {hlSeats.map(seat => renderSeatSelect(seat, true))}
-                          </div>
-                        </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -907,8 +926,8 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Tiết dự thảo</th>
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Tiết đã xếp</th>
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Chênh lệch</th>
-                  <th className="px-2.5 py-2.5 text-center border border-slate-700 w-20">Phòng / HL</th>
-                  <th className="px-3 py-2.5 text-left border border-slate-700">Môn coi kiểm tra, phòng & thời gian (đã khớp dự thảo)</th>
+                  <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Số phòng coi</th>
+                  <th className="px-3 py-2.5 text-left border border-slate-700">Chi tiết lịch coi thi (Buổi, ngày, môn)</th>
                 </tr>
               </thead>
               <tbody>
@@ -957,8 +976,8 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                         {a.deltaPeriods > 0 ? '+' : ''}
                         {formatPeriodNumber(a.deltaPeriods)}
                       </td>
-                      <td className="px-2 py-2 text-center font-semibold text-slate-700 border border-slate-200">
-                        {a.roomCount} / <span className={a.hallwayCount > 0 ? 'text-amber-700 font-bold' : ''}>{a.hallwayCount}</span>
+                      <td className="px-2 py-2 text-center font-black text-slate-800 border border-slate-200">
+                        {a.roomCount + a.hallwayCount}
                       </td>
                       <td className="px-2.5 py-1.5 border border-slate-200">
                         <div className="flex flex-wrap gap-1.5">
@@ -970,12 +989,10 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                                 className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${
                                   conflictedSeatIds.has(s.seatId)
                                     ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                    : s.role === 'HALLWAY'
-                                      ? 'bg-amber-50 text-amber-900 border-amber-300'
-                                      : 'bg-slate-50 text-slate-800 border-slate-200'
+                                    : 'bg-slate-50 text-slate-800 border-slate-200'
                                 }`}
                               >
-                                <strong className="font-bold">{cleanSub}</strong> • {s.roomLabel}{s.role === 'HALLWAY' ? ' (HL)' : ''} • {s.dateStr.slice(0, 5)} {s.session} ({s.durationMinutes}p = {formatPeriodNumber(s.periods)}t)
+                                {s.session} {s.dateStr.slice(0, 5)} - <strong>{cleanSub}</strong>
                               </span>
                             );
                           })}

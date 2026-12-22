@@ -101,9 +101,12 @@ export interface Ck1ThptSlotComputed {
   k11Students: number;
   k12Students: number;
   seats: Ck1Seat[];
+  leavingAfterM1: Array<{ teacherId: string; teacherName: string }>;
+  joiningAtM2: Array<{ teacherId: string; teacherName: string }>;
 }
 
 export interface Ck1ThcsRoomRow {
+  gradeNumber: number;
   roomNumber: number;
   roomLabel: string;
   shift: 'K8_9' | 'K6_7';
@@ -976,6 +979,85 @@ function solveCampusSeats(
     if (!swapped) break;
   }
 
+  // 4b. Tối ưu độ gắn kết cùng buổi cho THPT (KHÔNG thay đổi tổng tiết của bất kỳ GV nào):
+  // Hoán đổi 2 ghế cùng thời lượng để giảm tối đa số GV phải về/vào giữa Môn 1 và Môn 2 trong cùng một buổi.
+  if (campusKey === 'THPTDBK') {
+    const groupSessions = new Map<string, { m1: number[]; m2: number[] }>();
+    for (let i = 0; i < rawSeats.length; i++) {
+      const s = rawSeats[i];
+      const gk = `${s.dateStr}|${s.session}`;
+      let g = groupSessions.get(gk);
+      if (!g) {
+        g = { m1: [], m2: [] };
+        groupSessions.set(gk, g);
+      }
+      if (s.slotIndexInSession === 1) g.m1.push(i);
+      else g.m2.push(i);
+    }
+
+    const totalContinuity = (): number => {
+      let score = 0;
+      for (const g of groupSessions.values()) {
+        if (g.m1.length === 0 || g.m2.length === 0) continue;
+        const m1Set = new Set(g.m1.map(idx => seatAssignments[idx]));
+        for (const idx of g.m2) {
+          if (m1Set.has(seatAssignments[idx])) score++;
+        }
+      }
+      return score;
+    };
+
+    for (let pass = 0; pass < 12; pass++) {
+      let improved = false;
+      const baseCont = totalContinuity();
+
+      for (const g of groupSessions.values()) {
+        if (g.m1.length === 0 || g.m2.length === 0) continue;
+        const m1Set = new Set(g.m1.map(idx => seatAssignments[idx]));
+        const m2Set = new Set(g.m2.map(idx => seatAssignments[idx]));
+
+        for (const i of g.m2) {
+          if (lockedSeats.has(i)) continue;
+          const tiId = seatAssignments[i];
+          if (m1Set.has(tiId)) continue; // GV này đã có ở M1 rồi, không cần đổi
+          const si = rawSeats[i];
+
+          for (const j of unlockedIndices) {
+            if (j === i) continue;
+            const sj = rawSeats[j];
+            if (Math.abs(si.periods - sj.periods) > 1e-6) continue;
+            const tjId = seatAssignments[j];
+            if (tjId === tiId) continue;
+            // Ưu tiên kéo GV đang có mặt ở M1 mà chưa có ở M2 ở lại coi M2
+            if (!m1Set.has(tjId) || m2Set.has(tjId)) continue;
+            if (si.slotKey !== sj.slotKey) {
+              if (hasSlot(sj.slotKey, tiId) || hasSlot(si.slotKey, tjId)) continue;
+            }
+
+            // Thử đổi tạm thời và kiểm tra tổng độ gắn kết có tăng thực sự không
+            seatAssignments[i] = tjId;
+            seatAssignments[j] = tiId;
+            const nextCont = totalContinuity();
+            if (nextCont > baseCont) {
+              decSlot(si.slotKey, tiId);
+              decSlot(sj.slotKey, tjId);
+              incSlot(si.slotKey, tjId);
+              incSlot(sj.slotKey, tiId);
+              improved = true;
+              break;
+            } else {
+              seatAssignments[i] = tiId;
+              seatAssignments[j] = tjId;
+            }
+          }
+          if (improved) break;
+        }
+        if (improved) break;
+      }
+      if (!improved) break;
+    }
+  }
+
   // 5. Đảm bảo số tiết hiển thị chính xác tuyệt đối không trôi floating point
   return rawSeats.map((s, idx) => {
     const tId = seatAssignments[idx];
@@ -1115,6 +1197,11 @@ function getEligibleTeachers(
     .sort((a, b) => b.target - a.target || a.name.localeCompare(b.name, 'vi'));
 }
 
+function parseClassNumericSuffix(className: string): number {
+  const m = className.match(/A(\d+)/i);
+  return m ? Number(m[1]) : 99;
+}
+
 function buildThcsCampusPlan(
   campusKey: 'THCSDBK' | 'THCSTK',
   classes: ClassGroup[],
@@ -1124,8 +1211,15 @@ function buildThcsCampusPlan(
 ): Ck1CampusPlan {
   const campusClasses = classes
     .filter(c => c.campus === campusKey)
-    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    .sort((a, b) => {
+      const ga = normalizeGradeNum(a.grade);
+      const gb = normalizeGradeNum(b.grade);
+      if (ga !== gb) return ga - gb;
+      return parseClassNumericSuffix(a.name) - parseClassNumericSuffix(b.name);
+    });
 
+  // Đốc Binh Kiều: mỗi khối từ phòng 01 -> 06 (K8: P.01-06, K9: P.01-06; K6: P.01-06, K7: P.01-06)
+  // Tân Kiều: mỗi khối từ phòng 07 -> 10, riêng K7 chỉ có 3 phòng 07, 08, 09 (buổi chiều 7 phòng)
   const k89Classes = campusClasses.filter(c => {
     const g = normalizeGradeNum(c.grade);
     return g === 8 || g === 9;
@@ -1135,83 +1229,101 @@ function buildThcsCampusPlan(
     return g === 6 || g === 7;
   });
 
-  // Đảm bảo số phòng khớp đúng số lớp (ĐBK: 12 sáng + 12 chiều = 24; Tân Kiều: 6 sáng + 9 chiều? hoặc đúng số lớp thực tế)
   const k89Count = k89Classes.length;
   const k67Count = k67Classes.length;
 
-  const rawSeats: RawSeat[] = [];
+  const startRoomNumForCampus = campusKey === 'THCSTK' ? 7 : 1;
 
-  const pushShiftSeats = (
+  interface RoomMeta {
+    gradeNumber: number;
+    roomNumber: number;
+    roomLabel: string;
+    shift: 'K8_9' | 'K6_7';
+    session: Ck1Session;
+    gradeLabel: string;
+    classHint: string;
+  }
+
+  const buildRoomMetas = (
     shift: 'K8_9' | 'K6_7',
     shiftClasses: ClassGroup[],
-    session: Ck1Session,
-    gradeLabel: string,
-    startRoomNum: number
-  ) => {
-    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
-      const slotKey = `${campusKey}_${sub.dateStr}_${session}_M${sub.slotIndexInSession}`;
-      const timeStr = session === 'Sáng' ? sub.morningTime : sub.afternoonTime;
-      for (let r = 0; r < shiftClasses.length; r++) {
-        const roomNo = startRoomNum + r;
-        const roomLabel = `P.${String(roomNo).padStart(2, '0')}`;
-        rawSeats.push({
-          seatId: `${campusKey}_${shift}_R${roomNo}_${sub.key}`,
-          campusKey,
-          slotKey,
-          slotLabel: `${sub.dayOfWeek} (${sub.dateStr}) • ${session} • ${timeStr} • ${sub.subjectLabel}`,
-          dayOfWeek: sub.dayOfWeek,
-          dateStr: sub.dateStr,
-          session,
-          slotIndexInSession: sub.slotIndexInSession,
-          sessionGroupKey: `${sub.dateStr}_${session}`,
-          gradeLabel,
-          subjectLabel: sub.subjectLabel,
-          roomLabel,
-          role: 'ROOM',
-          durationMinutes: sub.durationMinutes,
-          periods: sub.durationMinutes / 45,
-        });
-      }
+    session: Ck1Session
+  ): RoomMeta[] => {
+    const byGrade = new Map<number, ClassGroup[]>();
+    for (const c of shiftClasses) {
+      const g = normalizeGradeNum(c.grade);
+      const arr = byGrade.get(g) ?? [];
+      arr.push(c);
+      byGrade.set(g, arr);
     }
+    const sortedGrades = Array.from(byGrade.keys()).sort((a, b) => a - b);
+    const out: RoomMeta[] = [];
+    for (const g of sortedGrades) {
+      const list = (byGrade.get(g) ?? []).sort(
+        (a, b) => parseClassNumericSuffix(a.name) - parseClassNumericSuffix(b.name)
+      );
+      list.forEach((cls, idx) => {
+        const roomNo = startRoomNumForCampus + idx;
+        const roomLabel = `P.${String(roomNo).padStart(2, '0')} (K${g})`;
+        out.push({
+          gradeNumber: g,
+          roomNumber: roomNo,
+          roomLabel,
+          shift,
+          session,
+          gradeLabel: `Khối ${g}`,
+          classHint: cls.name,
+        });
+      });
+    }
+    return out;
   };
 
-  pushShiftSeats('K8_9', k89Classes, 'Sáng', 'Khối 8, 9', 1);
-  pushShiftSeats('K6_7', k67Classes, 'Chiều', 'Khối 6, 7', k89Count + 1);
+  const allMetas: RoomMeta[] = [
+    ...buildRoomMetas('K8_9', k89Classes, 'Sáng'),
+    ...buildRoomMetas('K6_7', k67Classes, 'Chiều'),
+  ];
+
+  const rawSeats: RawSeat[] = [];
+  for (const rm of allMetas) {
+    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+      const slotKey = `${campusKey}_${sub.dateStr}_${rm.session}_M${sub.slotIndexInSession}`;
+      const timeStr = rm.session === 'Sáng' ? sub.morningTime : sub.afternoonTime;
+      rawSeats.push({
+        seatId: `${campusKey}_K${rm.gradeNumber}_P${rm.roomNumber}_${sub.key}`,
+        campusKey,
+        slotKey,
+        slotLabel: `${sub.dayOfWeek} (${sub.dateStr}) • ${rm.session} • ${timeStr} • ${sub.subjectLabel}`,
+        dayOfWeek: sub.dayOfWeek,
+        dateStr: sub.dateStr,
+        session: rm.session,
+        slotIndexInSession: sub.slotIndexInSession,
+        sessionGroupKey: `${sub.dateStr}_${rm.session}`,
+        gradeLabel: rm.gradeLabel,
+        subjectLabel: sub.subjectLabel,
+        roomLabel: rm.roomLabel,
+        role: 'ROOM',
+        durationMinutes: sub.durationMinutes,
+        periods: sub.durationMinutes / 45,
+      });
+    }
+  }
 
   const eligible = getEligibleTeachers(teachers, campusKey, proctoringMap);
   const solvedSeats = solveCampusSeats(campusKey, rawSeats, eligible, manualOverrides);
   const seatById = new Map(solvedSeats.map(s => [s.seatId, s]));
 
-  const thcsRooms: Ck1ThcsRoomRow[] = [];
-  const appendRoomRows = (
-    shift: 'K8_9' | 'K6_7',
-    shiftClasses: ClassGroup[],
-    session: Ck1Session,
-    gradeLabel: string,
-    startRoomNum: number
-  ) => {
-    for (let r = 0; r < shiftClasses.length; r++) {
-      const roomNo = startRoomNum + r;
-      const roomLabel = `P.${String(roomNo).padStart(2, '0')}`;
-      const seatsBySubjectKey: Record<string, Ck1Seat> = {};
-      for (const sub of CK1_THCS_SUBJECT_SLOTS) {
-        const s = seatById.get(`${campusKey}_${shift}_R${roomNo}_${sub.key}`);
-        if (s) seatsBySubjectKey[sub.key] = s;
-      }
-      thcsRooms.push({
-        roomNumber: roomNo,
-        roomLabel,
-        shift,
-        session,
-        gradeLabel,
-        classHint: shiftClasses[r]?.name ?? '',
-        seatsBySubjectKey,
-      });
+  const thcsRooms: Ck1ThcsRoomRow[] = allMetas.map(rm => {
+    const seatsBySubjectKey: Record<string, Ck1Seat> = {};
+    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+      const s = seatById.get(`${campusKey}_K${rm.gradeNumber}_P${rm.roomNumber}_${sub.key}`);
+      if (s) seatsBySubjectKey[sub.key] = s;
     }
-  };
-
-  appendRoomRows('K8_9', k89Classes, 'Sáng', 'Khối 8, 9', 1);
-  appendRoomRows('K6_7', k67Classes, 'Chiều', 'Khối 6, 7', k89Count + 1);
+    return {
+      ...rm,
+      seatsBySubjectKey,
+    };
+  });
 
   const audit = computeCampusAudit(campusKey, solvedSeats, eligible);
   return {
@@ -1390,7 +1502,7 @@ function buildThptCampusPlan(
   const eligible = getEligibleTeachers(teachers, 'THPTDBK', proctoringMap);
   const solvedSeats = solveCampusSeats('THPTDBK', rawSeats, eligible, manualOverrides);
 
-  const thptSlots: Ck1ThptSlotComputed[] = metaList.map(m => {
+  const rawThptSlots: Ck1ThptSlotComputed[] = metaList.map(m => {
     const slotSeats = solvedSeats.filter(s => s.seatId.startsWith(`${m.def.id}_`));
     const totalSlotPeriods = roundPeriods(slotSeats.reduce((sum, s) => sum + s.periods, 0));
     return {
@@ -1398,6 +1510,35 @@ function buildThptCampusPlan(
       hallwayPeriodsEach: roundPeriods(m.hallwayMinutes / 45),
       totalSlotPeriods,
       seats: slotSeats,
+      leavingAfterM1: [],
+      joiningAtM2: [],
+    };
+  });
+
+  // Tính rõ GV nào được về sau M1 / GV nào vào thêm ở M2 trong cùng buổi thi
+  const thptSlots: Ck1ThptSlotComputed[] = rawThptSlots.map(sl => {
+    if (sl.def.slotIndexInSession !== 2) return sl;
+    const m1 = rawThptSlots.find(
+      x =>
+        x.def.dateStr === sl.def.dateStr &&
+        x.def.gradeGroup === sl.def.gradeGroup &&
+        x.def.slotIndexInSession === 1
+    );
+    if (!m1) return sl;
+    const m1Map = new Map(m1.seats.filter(s => s.teacherId).map(s => [s.teacherId, s.teacherName]));
+    const m2Map = new Map(sl.seats.filter(s => s.teacherId).map(s => [s.teacherId, s.teacherName]));
+    const leavingAfterM1 = Array.from(m1Map.entries())
+      .filter(([id]) => !m2Map.has(id))
+      .map(([teacherId, teacherName]) => ({ teacherId, teacherName }))
+      .sort((a, b) => a.teacherName.localeCompare(b.teacherName, 'vi'));
+    const joiningAtM2 = Array.from(m2Map.entries())
+      .filter(([id]) => !m1Map.has(id))
+      .map(([teacherId, teacherName]) => ({ teacherId, teacherName }))
+      .sort((a, b) => a.teacherName.localeCompare(b.teacherName, 'vi'));
+    return {
+      ...sl,
+      leavingAfterM1,
+      joiningAtM2,
     };
   });
 
@@ -1578,16 +1719,16 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
     ws,
     totalCols,
     'LỊCH PHÂN CÔNG COI KIỂM TRA CUỐI KỲ I - CẤP THPT (ĐIỂM CHÍNH)',
-    `Năm học ${academicYear} • Quy đổi: 45 phút = 1 tiết • Tổng quy định: ${plan.totalRequiredPeriods} tiết (Phòng: ${plan.totalRoomPeriods}t + Hành lang: ${plan.totalHallwayPeriods}t) • Dự thảo: ${plan.totalTargetPeriods}t`
+    `Năm học ${academicYear} • Bốc thăm phòng & hành lang trực tiếp theo từng môn • Quy đổi: 45 phút = 1 tiết • Tổng quy định: ${plan.totalRequiredPeriods}t | Dự thảo: ${plan.totalTargetPeriods}t`
   );
 
   ws.columns = [
-    { width: 16 },
+    { width: 14 },
     { width: 22 },
     { width: 18 },
     { width: 42 },
-    { width: 26 },
-    { width: 13 },
+    { width: 32 },
+    { width: 11 },
   ];
 
   const writeSection = (startRow: number, title: string, sectionSlots: Ck1ThptSlotComputed[]): number => {
@@ -1601,7 +1742,14 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
     for (let c = 1; c <= totalCols; c++) applyThinBorder(ws.getCell(startRow, c), 'FF94A3B8');
 
     const hdrRow = startRow + 1;
-    const headers = ['Thứ, ngày', 'Môn - khối kiểm tra', 'Giờ làm bài / Thời lượng', 'Giám thị phòng thi (Cố định theo phòng)', 'Giám thị hành lang (HL)', 'Tổng tiết'];
+    const headers = [
+      'Thứ, ngày',
+      'Môn - khối kiểm tra',
+      'Giờ làm bài / Thời lượng',
+      'Danh sách giám thị (bốc thăm phòng & hành lang)',
+      'Thay đổi so với môn 1\n(GV về sau M1 / vào thêm M2)',
+      'Tổng tiết',
+    ];
     headers.forEach((h, i) => {
       const cell = ws.getCell(hdrRow, i + 1);
       cell.value = h;
@@ -1610,45 +1758,59 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
       cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
       applyThinBorder(cell, 'FF1E3A8A');
     });
-    ws.getRow(hdrRow).height = 28;
+    ws.getRow(hdrRow).height = 30;
 
     let r = hdrRow + 1;
     for (const sl of sectionSlots) {
-      const roomSeats = sl.seats.filter(s => s.role === 'ROOM');
-      const hlSeats = sl.seats.filter(s => s.role === 'HALLWAY');
-      const roomLines = roomSeats
-        .map(s => `${s.roomLabel}: ${s.teacherName}`)
-        .join('\n');
-      const hlLines = hlSeats
-        .map(s => `${s.roomLabel}: ${s.teacherName}`)
-        .join('\n');
+      const uniqueNames = Array.from(
+        new Set(sl.seats.map(s => s.teacherName).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b, 'vi'));
+
+      const roomTotal = sl.def.gradeGroup === 'K10' ? sl.roomsK10 : sl.roomsK11 + sl.roomsK12;
+      const teacherListText = uniqueNames.map((n, i) => `${i + 1}. ${n}`).join('\n');
+
+      let diffText = '— (Môn đầu buổi)';
+      if (sl.def.slotIndexInSession === 2) {
+        const parts: string[] = [];
+        if (sl.leavingAfterM1.length > 0) {
+          parts.push(`VỀ SAU M1 (${sl.leavingAfterM1.length} GV):\n${sl.leavingAfterM1.map(x => `• ${x.teacherName}`).join('\n')}`);
+        } else {
+          parts.push('Không có GV về sau M1');
+        }
+        if (sl.joiningAtM2.length > 0) {
+          parts.push(`Vào thêm M2 (${sl.joiningAtM2.length} GV):\n${sl.joiningAtM2.map(x => `+ ${x.teacherName}`).join('\n')}`);
+        }
+        diffText = parts.join('\n\n');
+      }
 
       ws.getCell(r, 1).value = `${sl.def.dayOfWeek}\n${sl.def.dateStr}`;
       ws.getCell(r, 2).value = sl.def.gradeGroup === 'K11_12'
-        ? `${sl.def.subjectLabel}\n(K11: ${sl.roomsK11}P | K12: ${sl.roomsK12}P)`
-        : `${sl.def.subjectLabel}\n(K10: ${sl.roomsK10}P)`;
+        ? `${sl.def.subjectLabel}\n(${roomTotal}P + ${sl.hallwayCount} HL = ${uniqueNames.length} GT)\nK11: ${sl.roomsK11}P | K12: ${sl.roomsK12}P`
+        : `${sl.def.subjectLabel}\n(${roomTotal}P + ${sl.hallwayCount} HL = ${uniqueNames.length} GT)`;
       ws.getCell(r, 3).value = `${sl.def.timeDisplay}\n${sl.def.durationDisplay}`;
-      ws.getCell(r, 4).value = roomLines;
-      ws.getCell(r, 5).value = `${sl.hallwayCount} GT hành lang:\n${hlLines}`;
+      ws.getCell(r, 4).value = teacherListText;
+      ws.getCell(r, 5).value = diffText;
       ws.getCell(r, 6).value = sl.totalSlotPeriods;
 
-      const lineCount = Math.max(roomSeats.length, hlSeats.length + 1, 3);
-      ws.getRow(r).height = Math.max(38, lineCount * 14.5 + 8);
+      const diffLines = diffText.split('\n').length;
+      const lineCount = Math.max(uniqueNames.length, diffLines, 4);
+      ws.getRow(r).height = Math.max(42, lineCount * 14.5 + 8);
 
       for (let c = 1; c <= totalCols; c++) {
         const cell = ws.getCell(r, c);
         cell.font = {
           name: 'Times New Roman',
           size: 9.5,
-          bold: c === 1 || c === 6,
+          bold: c === 1 || c === 6 || (c === 5 && sl.leavingAfterM1.length > 0),
+          color: c === 5 && sl.leavingAfterM1.length > 0 ? { argb: 'FF991B1B' } : { argb: 'FF0F172A' },
         };
         cell.alignment = {
-          horizontal: c === 4 || c === 5 ? 'left' : 'center',
+          horizontal: c === 4 || (c === 5 && sl.def.slotIndexInSession === 2) ? 'left' : 'center',
           vertical: 'middle',
           wrapText: true,
         };
-        if (c === 5) {
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+        if (c === 5 && sl.leavingAfterM1.length > 0) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF2F2' } };
         } else if (r % 2 === 1) {
           cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
         }
@@ -1674,7 +1836,7 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
 
   ws.mergeCells(curRow + 1, 1, curRow + 1, 6);
   ws.getCell(curRow + 1, 1).value =
-    'Ghi chú: Môn Công nghệ 12 (lớp 12CB5) không có trong lịch kiểm tra tập trung đính kèm. Đề nghị giám thị có mặt trước giờ làm bài 15 phút.';
+    'Ghi chú: Cấp THPT tổ chức bốc thăm vị trí phòng thi và hành lang trực tiếp trước giờ thi. Môn Công nghệ 12 (lớp 12CB5) không có trong lịch kiểm tra tập trung đính kèm.';
   ws.getCell(curRow + 1, 1).font = { name: 'Times New Roman', size: 9.5, italic: true, color: { argb: 'FF475569' } };
 }
 
@@ -1682,7 +1844,7 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
   const ws = wb.addWorksheet(sheetName);
   setupA4Print(ws, true);
 
-  const totalCols = 8; // Phòng | Lớp | 6 môn
+  const totalCols = 7; // Phòng | 6 môn (bỏ cột Lớp tham chiếu)
   writeHeaderBlock(
     ws,
     totalCols,
@@ -1691,14 +1853,13 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
   );
 
   ws.columns = [
-    { width: 9 },
-    { width: 10 },
-    { width: 19 },
-    { width: 19 },
-    { width: 19 },
-    { width: 19 },
-    { width: 19 },
-    { width: 19 },
+    { width: 13 },
+    { width: 20 },
+    { width: 20 },
+    { width: 20 },
+    { width: 20 },
+    { width: 20 },
+    { width: 20 },
   ];
 
   const writeShiftTable = (startRow: number, label: string, rows: Ck1ThcsRoomRow[], session: Ck1Session): number => {
@@ -1712,11 +1873,10 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
     for (let c = 1; c <= totalCols; c++) applyThinBorder(ws.getCell(startRow, c), 'FF86EFAC');
 
     const hdrRow = startRow + 1;
-    ws.getCell(hdrRow, 1).value = 'Phòng';
-    ws.getCell(hdrRow, 2).value = 'Lớp tham chiếu';
+    ws.getCell(hdrRow, 1).value = 'Phòng thi';
     CK1_THCS_SUBJECT_SLOTS.forEach((sub, idx) => {
       const time = session === 'Sáng' ? sub.morningTime : sub.afternoonTime;
-      ws.getCell(hdrRow, idx + 3).value = `${sub.shortLabel} (${sub.durationMinutes}p)\n${sub.dateStr.slice(0, 5)} ${time}`;
+      ws.getCell(hdrRow, idx + 2).value = `${sub.shortLabel} (${sub.durationMinutes}p)\n${sub.dateStr.slice(0, 5)} ${time}`;
     });
     for (let c = 1; c <= totalCols; c++) {
       const cell = ws.getCell(hdrRow, c);
@@ -1728,18 +1888,31 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
     ws.getRow(hdrRow).height = 32;
 
     let r = hdrRow + 1;
+    let prevGrade = -1;
     for (const room of rows) {
+      if (prevGrade !== -1 && prevGrade !== room.gradeNumber) {
+        ws.mergeCells(r, 1, r, totalCols);
+        const div = ws.getCell(r, 1);
+        div.value = `— Khối ${room.gradeNumber} —`;
+        div.font = { name: 'Times New Roman', size: 9.5, bold: true, italic: true, color: { argb: 'FF166534' } };
+        div.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF0FDF4' } };
+        div.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(r).height = 17;
+        for (let c = 1; c <= totalCols; c++) applyThinBorder(ws.getCell(r, c), 'FFBBF7D0');
+        r++;
+      }
+      prevGrade = room.gradeNumber;
+
       ws.getCell(r, 1).value = room.roomLabel;
-      ws.getCell(r, 2).value = room.classHint;
       CK1_THCS_SUBJECT_SLOTS.forEach((sub, idx) => {
         const s = room.seatsBySubjectKey[sub.key];
-        ws.getCell(r, idx + 3).value = s ? s.teacherName : '';
+        ws.getCell(r, idx + 2).value = s ? s.teacherName : '';
       });
       ws.getRow(r).height = 21;
       for (let c = 1; c <= totalCols; c++) {
         const cell = ws.getCell(r, c);
         cell.font = { name: 'Times New Roman', size: 9.5, bold: c === 1 };
-        cell.alignment = { horizontal: c <= 2 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+        cell.alignment = { horizontal: c === 1 ? 'center' : 'left', vertical: 'middle', wrapText: true };
         if (r % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
         applyThinBorder(cell);
       }
@@ -1769,7 +1942,7 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
   const ws = wb.addWorksheet('Doi_Soat_Tiet_CK1');
   setupA4Print(ws, true);
 
-  const totalCols = 9;
+  const totalCols = 8; // Gộp Ca phòng + Ca HL thành 1 cột "Số phòng coi"
   writeHeaderBlock(
     ws,
     totalCols,
@@ -1784,12 +1957,20 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
     { width: 12 },
     { width: 12 },
     { width: 11 },
-    { width: 10 },
-    { width: 10 },
-    { width: 48 },
+    { width: 13 },
+    { width: 56 },
   ];
 
-  const headers = ['STT', 'Họ và tên giáo viên', 'Điểm trường', 'Tiết dự thảo', 'Tiết đã xếp', 'Chênh lệch', 'Ca phòng', 'Ca HL', 'Chi tiết lịch coi thi'];
+  const headers = [
+    'STT',
+    'Họ và tên giáo viên',
+    'Điểm trường',
+    'Tiết dự thảo',
+    'Tiết đã xếp',
+    'Chênh lệch',
+    'Số phòng coi',
+    'Chi tiết lịch coi thi (Buổi, ngày, môn)',
+  ];
   headers.forEach((h, i) => {
     const cell = ws.getCell(7, i + 1);
     cell.value = h;
@@ -1808,8 +1989,7 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
       const detail = a.seats
         .map(s => {
           const cleanSub = s.subjectLabel.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
-          const rolePrefix = s.role === 'HALLWAY' ? `${s.roomLabel} (Hành lang)` : s.roomLabel;
-          return `${cleanSub} • ${rolePrefix} • ${s.dateStr.slice(0, 5)} ${s.session} (${s.durationMinutes}p=${roundPeriods(s.periods)}t)`;
+          return `${s.session} ${s.dateStr.slice(0, 5)} - ${cleanSub}`;
         })
         .join('; ');
 
@@ -1819,11 +1999,10 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
       ws.getCell(r, 4).value = a.targetPeriods;
       ws.getCell(r, 5).value = a.assignedPeriods;
       ws.getCell(r, 6).value = a.deltaPeriods;
-      ws.getCell(r, 7).value = a.roomCount;
-      ws.getCell(r, 8).value = a.hallwayCount;
-      ws.getCell(r, 9).value = detail;
+      ws.getCell(r, 7).value = a.roomCount + a.hallwayCount;
+      ws.getCell(r, 8).value = detail;
 
-      ws.getRow(r).height = Math.max(20, Math.ceil(detail.length / 75) * 14 + 6);
+      ws.getRow(r).height = Math.max(20, Math.ceil(detail.length / 80) * 14 + 6);
       for (let c = 1; c <= totalCols; c++) {
         const cell = ws.getCell(r, c);
         cell.font = {
@@ -1833,7 +2012,7 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
           color: c === 6 && Math.abs(a.deltaPeriods) > 0.5 ? { argb: 'FFB91C1C' } : { argb: 'FF0F172A' },
         };
         cell.alignment = {
-          horizontal: c === 2 || c === 9 ? 'left' : 'center',
+          horizontal: c === 2 || c === 8 ? 'left' : 'center',
           vertical: 'middle',
           wrapText: true,
         };
