@@ -1070,6 +1070,534 @@ function solveCampusSeats(
   });
 }
 
+/**
+ * Thuật toán riêng cho THPT (Đốc Binh Kiều):
+ * RÀNG BUỘC CỨNG: Với mọi buổi có cả Môn 1 và Môn 2 (khi số ghế M2 <= số ghế M1),
+ * danh sách giám thị Môn 2 BẮT BUỘC là tập con của danh sách giám thị Môn 1 (M2 ⊆ M1).
+ * Tuyệt đối KHÔNG bổ sung giáo viên mới vào Môn 2 — chỉ cho về bớt sau Môn 1.
+ */
+function solveThptSeats(
+  rawSeats: RawSeat[],
+  eligibleTeachers: Array<{ id: string; name: string; target: number }>,
+  manualOverrides?: Record<string, string>
+): Ck1Seat[] {
+  const teacherMap = new Map<string, SolverTeacher>();
+  const teachersList: SolverTeacher[] = eligibleTeachers.map(t => {
+    const st: SolverTeacher = {
+      id: t.id,
+      name: t.name,
+      target: t.target,
+      assigned: 0,
+      hallwayCount: 0,
+      roomCount: 0,
+      slots: new Set(),
+    };
+    teacherMap.set(t.id, st);
+    return st;
+  });
+
+  if (teachersList.length === 0) {
+    return rawSeats.map(s => ({
+      ...s,
+      teacherId: '',
+      teacherName: 'Chưa phân công',
+    }));
+  }
+
+  interface ThptSessionGroup {
+    key: string;
+    m1Indices: number[];
+    m2Indices: number[];
+    m1SeatByTeacher: Map<string, number[]>;
+    m2SeatByTeacher: Map<string, number[]>;
+  }
+
+  const sessionsMap = new Map<string, ThptSessionGroup>();
+  for (let i = 0; i < rawSeats.length; i++) {
+    const s = rawSeats[i];
+    const key = `${s.dateStr}|${s.session}`;
+    let g = sessionsMap.get(key);
+    if (!g) {
+      g = {
+        key,
+        m1Indices: [],
+        m2Indices: [],
+        m1SeatByTeacher: new Map(),
+        m2SeatByTeacher: new Map(),
+      };
+      sessionsMap.set(key, g);
+    }
+    if (s.slotIndexInSession === 1) g.m1Indices.push(i);
+    else g.m2Indices.push(i);
+  }
+
+  const seatAssignments: string[] = new Array(rawSeats.length).fill('');
+  const lockedSeats = new Set<number>();
+
+  const getSessMap = (g: ThptSessionGroup, seatIdx: number) =>
+    rawSeats[seatIdx].slotIndexInSession === 1 ? g.m1SeatByTeacher : g.m2SeatByTeacher;
+
+  const getSess = (seatIdx: number) => {
+    const s = rawSeats[seatIdx];
+    return sessionsMap.get(`${s.dateStr}|${s.session}`)!;
+  };
+
+  const assignSeat = (seatIdx: number, tId: string) => {
+    const s = rawSeats[seatIdx];
+    const st = teacherMap.get(tId)!;
+    const g = getSess(seatIdx);
+    const map = getSessMap(g, seatIdx);
+    const list = map.get(tId) ?? [];
+    list.push(seatIdx);
+    map.set(tId, list);
+    seatAssignments[seatIdx] = tId;
+    st.assigned += s.periods;
+    st.slots.add(s.slotKey);
+    if (s.role === 'HALLWAY') st.hallwayCount++;
+    else st.roomCount++;
+  };
+
+  const unassignSeat = (seatIdx: number) => {
+    const tId = seatAssignments[seatIdx];
+    if (!tId) return;
+    const s = rawSeats[seatIdx];
+    const st = teacherMap.get(tId)!;
+    const g = getSess(seatIdx);
+    const map = getSessMap(g, seatIdx);
+    const list = map.get(tId);
+    if (list) {
+      const next = list.filter(idx => idx !== seatIdx);
+      if (next.length === 0) map.delete(tId);
+      else map.set(tId, next);
+    }
+    st.assigned -= s.periods;
+    if (s.role === 'HALLWAY') st.hallwayCount--;
+    else st.roomCount--;
+    seatAssignments[seatIdx] = '';
+  };
+
+  const moveSeat = (seatIdx: number, newTId: string) => {
+    unassignSeat(seatIdx);
+    assignSeat(seatIdx, newTId);
+  };
+
+  const hasInM1 = (g: ThptSessionGroup, tId: string) => (g.m1SeatByTeacher.get(tId)?.length ?? 0) > 0;
+  const hasInM2 = (g: ThptSessionGroup, tId: string) => (g.m2SeatByTeacher.get(tId)?.length ?? 0) > 0;
+
+  const teacherError = (assigned: number, target: number): number => {
+    const d = Math.abs(assigned - target);
+    return d * 10 + d * d * 25;
+  };
+
+  // 1. Áp dụng ô ghim tay trước
+  if (manualOverrides) {
+    for (let i = 0; i < rawSeats.length; i++) {
+      const ovId = manualOverrides[rawSeats[i].seatId];
+      if (ovId && teacherMap.has(ovId)) {
+        assignSeat(i, ovId);
+        lockedSeats.add(i);
+      }
+    }
+  }
+
+  // 2. Xử lý từng buổi theo tổng tiết giảm dần (để dễ lấp đầy buổi lớn trước)
+  const sessions = Array.from(sessionsMap.values()).sort((a, b) => {
+    const ta = [...a.m1Indices, ...a.m2Indices].reduce((s, i) => s + rawSeats[i].periods, 0);
+    const tb = [...b.m1Indices, ...b.m2Indices].reduce((s, i) => s + rawSeats[i].periods, 0);
+    if (Math.abs(tb - ta) > 1e-6) return tb - ta;
+    return a.key.localeCompare(b.key);
+  });
+
+  // Nếu người dùng ghim tay GV ở M2 mà chưa có ở M1 thì tự ưu tiên xếp GV đó vào 1 ghế M1 còn trống
+  for (const g of sessions) {
+    for (const tId of g.m2SeatByTeacher.keys()) {
+      if (hasInM1(g, tId)) continue;
+      const freeM1 = g.m1Indices.find(idx => !seatAssignments[idx]);
+      if (freeM1 !== undefined) {
+        assignSeat(freeM1, tId);
+      }
+    }
+  }
+
+  const sortSeatsDesc = (indices: number[]) =>
+    indices
+      .filter(idx => !seatAssignments[idx])
+      .sort((a, b) => {
+        const sa = rawSeats[a];
+        const sb = rawSeats[b];
+        if (sb.periods !== sa.periods) return sb.periods - sa.periods;
+        if (sa.role !== sb.role) return sa.role === 'ROOM' ? -1 : 1;
+        return sa.seatId.localeCompare(sb.seatId);
+      });
+
+  for (const g of sessions) {
+    const m1Pending = sortSeatsDesc(g.m1Indices);
+    const avgM2PerM1 =
+      g.m2Indices.length > 0 && g.m1Indices.length > 0
+        ? g.m2Indices.reduce((s, i) => s + rawSeats[i].periods, 0) / g.m1Indices.length
+        : 0;
+
+    // 2a. Xếp Môn 1 trước (ưu tiên GV thiếu tiết; nhẹ tay ưu tiên GV đủ dư tiết để còn có thể ở lại M2)
+    for (const seatIdx of m1Pending) {
+      const seat = rawSeats[seatIdx];
+      let best: SolverTeacher | null = null;
+      let bestScore = -Infinity;
+
+      for (const st of teachersList) {
+        if (hasInM1(g, st.id)) continue;
+        const before = teacherError(st.assigned, st.target);
+        // Dùng ước lượng rất nhẹ để các buổi có M2 dài không dồn vào GV đã gần đủ tiết
+        const estPeriods = seat.periods + (avgM2PerM1 > 0.5 ? avgM2PerM1 * 0.45 : 0);
+        const after = teacherError(st.assigned + estPeriods, st.target);
+        let score = before - after;
+        if (seat.role === 'HALLWAY') {
+          const expectedHl = Math.max(1, (st.target / 10) * 1.5);
+          score -= (st.hallwayCount - expectedHl) * 0.3;
+        }
+        if (
+          score > bestScore + 1e-9 ||
+          (Math.abs(score - bestScore) <= 1e-9 && best && st.id < best.id)
+        ) {
+          best = st;
+          bestScore = score;
+        }
+      }
+
+      if (!best) {
+        best = teachersList.reduce((acc, cur) =>
+          cur.assigned - cur.target < acc.assigned - acc.target ? cur : acc
+        );
+      }
+      assignSeat(seatIdx, best.id);
+    }
+
+    // 2b. Xếp Môn 2: BẮT BUỘC chọn từ tập GV đã có mặt ở Môn 1 của đúng buổi này!
+    // (Chỉ khi người dùng tự tăng phòng khiến số ghế M2 > số ghế M1 mới cho phép lấy thêm ngoài M1.)
+    const m2Pending = sortSeatsDesc(g.m2Indices);
+    for (const seatIdx of m2Pending) {
+      const seat = rawSeats[seatIdx];
+      const inM1Pool = teachersList.filter(st => hasInM1(g, st.id) && !hasInM2(g, st.id));
+      const pool =
+        inM1Pool.length > 0
+          ? inM1Pool
+          : teachersList.filter(st => !hasInM2(g, st.id));
+
+      let best: SolverTeacher | null = null;
+      let bestScore = -Infinity;
+
+      for (const st of pool) {
+        const before = teacherError(st.assigned, st.target);
+        const after = teacherError(st.assigned + seat.periods, st.target);
+        let score = before - after;
+        if (seat.role === 'HALLWAY') {
+          const expectedHl = Math.max(1, (st.target / 10) * 1.5);
+          score -= (st.hallwayCount - expectedHl) * 0.3;
+        }
+        if (
+          score > bestScore + 1e-9 ||
+          (Math.abs(score - bestScore) <= 1e-9 && best && st.id < best.id)
+        ) {
+          best = st;
+          bestScore = score;
+        }
+      }
+
+      if (!best) {
+        best = teachersList.reduce((acc, cur) =>
+          cur.assigned - cur.target < acc.assigned - acc.target ? cur : acc
+        );
+      }
+      assignSeat(seatIdx, best.id);
+    }
+  }
+
+  // Kiểm tra helper: chỉ cho phép các nước đi BẢO TOÀN TUYỆT ĐỐI M2 ⊆ M1
+  const getSingleUnlockedM1 = (g: ThptSessionGroup, tId: string): number | null => {
+    const arr = g.m1SeatByTeacher.get(tId);
+    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0])) return null;
+    return arr[0];
+  };
+  const getSingleUnlockedM2 = (g: ThptSessionGroup, tId: string): number | null => {
+    const arr = g.m2SeatByTeacher.get(tId);
+    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0])) return null;
+    return arr[0];
+  };
+
+  // 3. Tối ưu cục bộ giữ nguyên bất biến M2 ⊆ M1 qua từng bước
+  for (let pass = 0; pass < 60; pass++) {
+    let improved = false;
+
+    // 3a. Trong cùng buổi: đổi người ở lại M2 ↔ người về sau M1
+    for (const g of sessions) {
+      if (g.m2Indices.length === 0) continue;
+      for (const i of g.m2Indices) {
+        if (lockedSeats.has(i)) continue;
+        const uId = seatAssignments[i];
+        if (!uId) continue;
+        const u = teacherMap.get(uId)!;
+        const p = rawSeats[i].periods;
+        const uBefore = teacherError(u.assigned, u.target);
+
+        let bestV: string | null = null;
+        let bestGain = 1e-6;
+        for (const v of teachersList) {
+          if (v.id === uId) continue;
+          if (!hasInM1(g, v.id) || hasInM2(g, v.id)) continue;
+          const before = uBefore + teacherError(v.assigned, v.target);
+          const after =
+            teacherError(u.assigned - p, u.target) +
+            teacherError(v.assigned + p, v.target);
+          const gain = before - after;
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestV = v.id;
+          }
+        }
+        if (bestV) {
+          moveSeat(i, bestV);
+          improved = true;
+        }
+      }
+    }
+
+    // 3b. Trong cùng buổi: chuyển 1 suất M1_ONLY (không có M2) từ u sang v đang rảnh buổi đó
+    for (const g of sessions) {
+      for (const i of g.m1Indices) {
+        if (lockedSeats.has(i)) continue;
+        const uId = seatAssignments[i];
+        if (!uId || hasInM2(g, uId)) continue;
+        const u = teacherMap.get(uId)!;
+        const p = rawSeats[i].periods;
+        const uBefore = teacherError(u.assigned, u.target);
+
+        let bestV: string | null = null;
+        let bestGain = 1e-6;
+        for (const v of teachersList) {
+          if (v.id === uId || hasInM1(g, v.id)) continue;
+          const before = uBefore + teacherError(v.assigned, v.target);
+          const after =
+            teacherError(u.assigned - p, u.target) +
+            teacherError(v.assigned + p, v.target);
+          const gain = before - after;
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestV = v.id;
+          }
+        }
+        if (bestV) {
+          moveSeat(i, bestV);
+          improved = true;
+        }
+      }
+    }
+
+    // 3c. Trong cùng buổi: chuyển cả cặp (M1 + M2) từ u sang v đang rảnh buổi đó
+    for (const g of sessions) {
+      if (g.m2Indices.length === 0) continue;
+      for (const u of teachersList) {
+        const i1 = getSingleUnlockedM1(g, u.id);
+        const i2 = getSingleUnlockedM2(g, u.id);
+        if (i1 === null || i2 === null) continue;
+        const p = rawSeats[i1].periods + rawSeats[i2].periods;
+        const uBefore = teacherError(u.assigned, u.target);
+
+        let bestV: string | null = null;
+        let bestGain = 1e-6;
+        for (const v of teachersList) {
+          if (v.id === u.id || hasInM1(g, v.id) || hasInM2(g, v.id)) continue;
+          const before = uBefore + teacherError(v.assigned, v.target);
+          const after =
+            teacherError(u.assigned - p, u.target) +
+            teacherError(v.assigned + p, v.target);
+          const gain = before - after;
+          if (gain > bestGain) {
+            bestGain = gain;
+            bestV = v.id;
+          }
+        }
+        if (bestV) {
+          moveSeat(i1, bestV);
+          moveSeat(i2, bestV);
+          improved = true;
+        }
+      }
+    }
+
+    // 3d. Trong cùng 1 môn/slot: hoán đổi 2 ghế khác thời lượng (vd K11 45p <-> K12 50p) để tinh chỉnh 0.11t
+    for (const g of sessions) {
+      for (const groupIndices of [g.m1Indices, g.m2Indices]) {
+        for (let a = 0; a < groupIndices.length; a++) {
+          const i = groupIndices[a];
+          if (lockedSeats.has(i)) continue;
+          const uiId = seatAssignments[i];
+          if (!uiId) continue;
+          const si = rawSeats[i];
+
+          for (let b = a + 1; b < groupIndices.length; b++) {
+            const j = groupIndices[b];
+            if (lockedSeats.has(j)) continue;
+            const sj = rawSeats[j];
+            if (Math.abs(si.periods - sj.periods) < 1e-6) continue;
+            const ujId = seatAssignments[j];
+            if (!ujId || ujId === uiId) continue;
+
+            const ui = teacherMap.get(uiId)!;
+            const uj = teacherMap.get(ujId)!;
+            const before = teacherError(ui.assigned, ui.target) + teacherError(uj.assigned, uj.target);
+            const after =
+              teacherError(ui.assigned - si.periods + sj.periods, ui.target) +
+              teacherError(uj.assigned - sj.periods + si.periods, uj.target);
+            if (before - after > 1e-6) {
+              moveSeat(i, ujId);
+              moveSeat(j, uiId);
+              improved = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // 3e. Đổi chéo giữa 2 buổi khác nhau (chỉ đổi nguyên gói hợp lệ để giữ vững M2 ⊆ M1)
+    for (let a = 0; a < sessions.length; a++) {
+      const s1 = sessions[a];
+      for (let b = a + 1; b < sessions.length; b++) {
+        const s2 = sessions[b];
+
+        // (i) M1_ONLY ở s1 <-> M1_ONLY ở s2
+        for (const u of teachersList) {
+          if (hasInM2(s1, u.id) || hasInM1(s2, u.id)) continue;
+          const i1 = getSingleUnlockedM1(s1, u.id);
+          if (i1 === null) continue;
+          const p1 = rawSeats[i1].periods;
+
+          for (const v of teachersList) {
+            if (v.id === u.id || hasInM2(s2, v.id) || hasInM1(s1, v.id)) continue;
+            const j1 = getSingleUnlockedM1(s2, v.id);
+            if (j1 === null) continue;
+            const p2 = rawSeats[j1].periods;
+            if (Math.abs(p1 - p2) < 1e-6) continue;
+
+            const before = teacherError(u.assigned, u.target) + teacherError(v.assigned, v.target);
+            const after =
+              teacherError(u.assigned - p1 + p2, u.target) +
+              teacherError(v.assigned - p2 + p1, v.target);
+            if (before - after > 1e-6) {
+              moveSeat(i1, v.id);
+              moveSeat(j1, u.id);
+              improved = true;
+              break;
+            }
+          }
+        }
+
+        // (ii) Cặp (M1+M2) ở s1 <-> M1_ONLY ở s2 (và chiều ngược lại)
+        for (const [sa, sb] of [
+          [s1, s2],
+          [s2, s1],
+        ]) {
+          for (const u of teachersList) {
+            if (hasInM1(sb, u.id) || hasInM2(sb, u.id)) continue;
+            const i1 = getSingleUnlockedM1(sa, u.id);
+            const i2 = getSingleUnlockedM2(sa, u.id);
+            if (i1 === null || i2 === null) continue;
+            const pa = rawSeats[i1].periods + rawSeats[i2].periods;
+
+            for (const v of teachersList) {
+              if (v.id === u.id || hasInM1(sa, v.id) || hasInM2(sa, v.id) || hasInM2(sb, v.id)) continue;
+              const j1 = getSingleUnlockedM1(sb, v.id);
+              if (j1 === null) continue;
+              const pb = rawSeats[j1].periods;
+              if (Math.abs(pa - pb) < 1e-6) continue;
+
+              const before = teacherError(u.assigned, u.target) + teacherError(v.assigned, v.target);
+              const after =
+                teacherError(u.assigned - pa + pb, u.target) +
+                teacherError(v.assigned - pb + pa, v.target);
+              if (before - after > 1e-6) {
+                moveSeat(i1, v.id);
+                moveSeat(i2, v.id);
+                moveSeat(j1, u.id);
+                improved = true;
+                break;
+              }
+            }
+          }
+        }
+
+        // (iii) Cặp (M1+M2) ở s1 <-> Cặp (M1+M2) ở s2
+        for (const u of teachersList) {
+          if (hasInM1(s2, u.id) || hasInM2(s2, u.id)) continue;
+          const i1 = getSingleUnlockedM1(s1, u.id);
+          const i2 = getSingleUnlockedM2(s1, u.id);
+          if (i1 === null || i2 === null) continue;
+          const p1 = rawSeats[i1].periods + rawSeats[i2].periods;
+
+          for (const v of teachersList) {
+            if (v.id === u.id || hasInM1(s1, v.id) || hasInM2(s1, v.id)) continue;
+            const j1 = getSingleUnlockedM1(s2, v.id);
+            const j2 = getSingleUnlockedM2(s2, v.id);
+            if (j1 === null || j2 === null) continue;
+            const p2 = rawSeats[j1].periods + rawSeats[j2].periods;
+            if (Math.abs(p1 - p2) < 1e-6) continue;
+
+            const before = teacherError(u.assigned, u.target) + teacherError(v.assigned, v.target);
+            const after =
+              teacherError(u.assigned - p1 + p2, u.target) +
+              teacherError(v.assigned - p2 + p1, v.target);
+            if (before - after > 1e-6) {
+              moveSeat(i1, v.id);
+              moveSeat(i2, v.id);
+              moveSeat(j1, u.id);
+              moveSeat(j2, u.id);
+              improved = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    if (!improved) break;
+  }
+
+  // 4. Cân bằng nhẹ nhiệm vụ hành lang chỉ TRONG CÙNG 1 SLOT (không đổi tổng tiết, giữ nguyên M2 ⊆ M1)
+  for (let pass = 0; pass < 4; pass++) {
+    let swapped = false;
+    for (const g of sessions) {
+      for (const groupIndices of [g.m1Indices, g.m2Indices]) {
+        for (const i of groupIndices) {
+          if (lockedSeats.has(i) || rawSeats[i].role !== 'HALLWAY') continue;
+          const ti = teacherMap.get(seatAssignments[i])!;
+          if (ti.hallwayCount <= 1) continue;
+          for (const j of groupIndices) {
+            if (lockedSeats.has(j) || rawSeats[j].role !== 'ROOM') continue;
+            if (Math.abs(rawSeats[i].periods - rawSeats[j].periods) > 1e-6) continue;
+            const tj = teacherMap.get(seatAssignments[j])!;
+            if (tj.id === ti.id || tj.hallwayCount >= ti.hallwayCount - 1) continue;
+            moveSeat(i, tj.id);
+            moveSeat(j, ti.id);
+            swapped = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!swapped) break;
+  }
+
+  // 5. Đảm bảo kết quả trả về sạch sẽ
+  return rawSeats.map((s, idx) => {
+    const tId = seatAssignments[idx];
+    const t = teacherMap.get(tId);
+    return {
+      ...s,
+      teacherId: t?.id ?? '',
+      teacherName: t?.name ?? 'Chưa phân công',
+    };
+  });
+}
+
 // ============================================================
 // 4. XÂY DỰNG KẾ HOẠCH TOÀN TRƯỜNG (3 ĐIỂM TRƯỜNG)
 // ============================================================
@@ -1500,7 +2028,7 @@ function buildThptCampusPlan(
   }
 
   const eligible = getEligibleTeachers(teachers, 'THPTDBK', proctoringMap);
-  const solvedSeats = solveCampusSeats('THPTDBK', rawSeats, eligible, manualOverrides);
+  const solvedSeats = solveThptSeats(rawSeats, eligible, manualOverrides);
 
   const rawThptSlots: Ck1ThptSlotComputed[] = metaList.map(m => {
     const slotSeats = solvedSeats.filter(s => s.seatId.startsWith(`${m.def.id}_`));
@@ -1747,7 +2275,7 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
       'Môn - khối kiểm tra',
       'Giờ làm bài / Thời lượng',
       'Danh sách giám thị (bốc thăm phòng & hành lang)',
-      'Thay đổi so với môn 1\n(GV về sau M1 / vào thêm M2)',
+      'Giáo viên về sau Môn 1',
       'Tổng tiết',
     ];
     headers.forEach((h, i) => {
