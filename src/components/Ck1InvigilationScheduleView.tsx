@@ -666,7 +666,7 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
             { key: 'THCSTK', label: `THCS Tân Kiều (${(tkPlan.thcsRooms ?? []).length} phòng)` },
             {
               key: 'RECONCILE',
-              label: `Đối soát tiết GV (${thptPlan.teacherAudits.length + dbkPlan.teacherAudits.length + tkPlan.teacherAudits.length} GV)`,
+              label: `Theo Giáo Viên & Môn (${thptPlan.teacherAudits.length + dbkPlan.teacherAudits.length + tkPlan.teacherAudits.length} GV)`,
             },
           ] as Array<{ key: ActiveTabKey; label: string }>
         ).map(tab => (
@@ -908,7 +908,7 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Tiết đã xếp</th>
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-24">Chênh lệch</th>
                   <th className="px-2.5 py-2.5 text-center border border-slate-700 w-20">Phòng / HL</th>
-                  <th className="px-3 py-2.5 text-left border border-slate-700">Chi tiết các ca coi kiểm tra</th>
+                  <th className="px-3 py-2.5 text-left border border-slate-700">Môn coi kiểm tra, phòng & thời gian (đã khớp dự thảo)</th>
                 </tr>
               </thead>
               <tbody>
@@ -961,21 +961,24 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                         {a.roomCount} / <span className={a.hallwayCount > 0 ? 'text-amber-700 font-bold' : ''}>{a.hallwayCount}</span>
                       </td>
                       <td className="px-2.5 py-1.5 border border-slate-200">
-                        <div className="flex flex-wrap gap-1">
-                          {a.seats.map(s => (
-                            <span
-                              key={s.seatId}
-                              className={`px-1.5 py-0.5 rounded text-[10.5px] font-semibold border ${
-                                conflictedSeatIds.has(s.seatId)
-                                  ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                  : s.role === 'HALLWAY'
-                                    ? 'bg-amber-50 text-amber-900 border-amber-300'
-                                    : 'bg-slate-50 text-slate-700 border-slate-200'
-                              }`}
-                            >
-                              {s.dateStr.slice(0, 5)} {s.session === 'Sáng' ? 'S' : 'C'}M{s.slotIndexInSession} • {s.roomLabel} ({formatPeriodNumber(s.periods)}t)
-                            </span>
-                          ))}
+                        <div className="flex flex-wrap gap-1.5">
+                          {a.seats.map(s => {
+                            const cleanSub = s.subjectLabel.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
+                            return (
+                              <span
+                                key={s.seatId}
+                                className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${
+                                  conflictedSeatIds.has(s.seatId)
+                                    ? 'bg-rose-100 text-rose-800 border-rose-300'
+                                    : s.role === 'HALLWAY'
+                                      ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                      : 'bg-slate-50 text-slate-800 border-slate-200'
+                                }`}
+                              >
+                                <strong className="font-bold">{cleanSub}</strong> • {s.roomLabel}{s.role === 'HALLWAY' ? ' (HL)' : ''} • {s.dateStr.slice(0, 5)} {s.session} ({s.durationMinutes}p = {formatPeriodNumber(s.periods)}t)
+                              </span>
+                            );
+                          })}
                         </div>
                       </td>
                     </tr>

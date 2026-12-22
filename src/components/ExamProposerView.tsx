@@ -758,7 +758,7 @@ export const ExamProposerView: React.FC<ExamProposerViewProps> = ({
             }`}
           >
             <Calendar className="w-4 h-4 text-amber-200" />
-            <span>3. Lịch Coi Thi CK1</span>
+            <span>3. Lịch Coi Thi CK1 (Môn & GV)</span>
           </button>
         </div>
       </div>

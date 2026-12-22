@@ -1806,7 +1806,11 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
     const cp = plan.campuses[key];
     for (const a of cp.teacherAudits) {
       const detail = a.seats
-        .map(s => `${s.dateStr.slice(0, 5)} ${s.session === 'Sáng' ? 'S' : 'C'}M${s.slotIndexInSession} ${s.roomLabel}${s.role === 'HALLWAY' ? '*' : ''} (${formatShortName(s.subjectLabel).replace(/,\s*/g, '/')}:${roundPeriods(s.periods)}t)`)
+        .map(s => {
+          const cleanSub = s.subjectLabel.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
+          const rolePrefix = s.role === 'HALLWAY' ? `${s.roomLabel} (Hành lang)` : s.roomLabel;
+          return `${cleanSub} • ${rolePrefix} • ${s.dateStr.slice(0, 5)} ${s.session} (${s.durationMinutes}p=${roundPeriods(s.periods)}t)`;
+        })
         .join('; ');
 
       ws.getCell(r, 1).value = stt++;
