@@ -3,8 +3,8 @@
  * Theo kế hoạch giáo dục nhà trường và quy chuẩn thời khóa biểu chính thức (35 tuần):
  *
  * Khối 6 (105 tiết/năm): 3 tiết/tuần (HK1: 18w * 3 = 54t, HK2: 17w * 3 = 51t)
- * - 6A1 -> 6A4: 1 GV dạy trọn gói Lịch sử và Địa lí (Thầy Nguyễn Quốc Tấn: 3t/tuần).
- * - 6A5, 6A6: 2 GV (Sử: Thầy Nguyễn Quốc Tấn, Địa: Thầy Trần Phước Hòa).
+ * - 6A1 -> 6A4: 1 GV dạy trọn gói Lịch sử và Địa lí (Thầy Nguyễn Quốc Tân: 3t/tuần).
+ * - 6A5, 6A6: 2 GV (Sử: Thầy Nguyễn Quốc Tân, Địa: Thầy Trần Phước Hòa).
  * - 6A7 -> 6A10: 2 GV (Sử: Cô Châu Thị Kim Hà, Địa: Cô Nguyễn Thị Kim Sang).
  *
  * Khối 7 (105 tiết/năm): 3 tiết/tuần (HK1: 18w * 3 = 54t, HK2: 17w * 3 = 51t)
@@ -20,7 +20,7 @@
  * - Tổng Sử + Địa mỗi tuần luôn = 3 tiết/tuần!
  * - Phân công:
  *   + 8A1 -> 8A3: Sử - Cô Lê Thị Kim The; Địa - Cô Nguyễn Thị Kim Đỉnh
- *   + 8A4 -> 8A6: Sử - Thầy Nguyễn Quốc Tấn; Địa - Cô Nguyễn Thị Kim Đỉnh
+ *   + 8A4 -> 8A6: Sử - Thầy Nguyễn Quốc Tân; Địa - Cô Nguyễn Thị Kim Đỉnh
  *   + 8A7 -> 8A10: Sử - Cô Châu Thị Kim Hà; Địa - Cô Nguyễn Thị Kim Sang
  *
  * Khối 9 (105 tiết/năm: Sử 52t, Địa 53t):
@@ -132,7 +132,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SINGLE',
     teacherId: 'tch-ls-10',
-    teacherName: 'Nguyễn Quốc Tấn',
+    teacherName: 'Nguyễn Quốc Tân',
   },
   {
     classId: 'cls-6a2',
@@ -140,7 +140,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SINGLE',
     teacherId: 'tch-ls-10',
-    teacherName: 'Nguyễn Quốc Tấn',
+    teacherName: 'Nguyễn Quốc Tân',
   },
   {
     classId: 'cls-6a3',
@@ -148,7 +148,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SINGLE',
     teacherId: 'tch-ls-10',
-    teacherName: 'Nguyễn Quốc Tấn',
+    teacherName: 'Nguyễn Quốc Tân',
   },
   {
     classId: 'cls-6a4',
@@ -156,7 +156,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SINGLE',
     teacherId: 'tch-ls-10',
-    teacherName: 'Nguyễn Quốc Tấn',
+    teacherName: 'Nguyễn Quốc Tân',
   },
   {
     classId: 'cls-6a5',
@@ -164,7 +164,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SPLIT',
     historyTeacherId: 'tch-ls-10',
-    historyTeacherName: 'Nguyễn Quốc Tấn',
+    historyTeacherName: 'Nguyễn Quốc Tân',
     geographyTeacherId: 'tch-ls-6',
     geographyTeacherName: 'Trần Phước Hòa',
   },
@@ -174,7 +174,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '6',
     type: 'SPLIT',
     historyTeacherId: 'tch-ls-10',
-    historyTeacherName: 'Nguyễn Quốc Tấn',
+    historyTeacherName: 'Nguyễn Quốc Tân',
     geographyTeacherId: 'tch-ls-6',
     geographyTeacherName: 'Trần Phước Hòa',
   },
@@ -342,7 +342,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '8',
     type: 'SPLIT',
     historyTeacherId: 'tch-ls-10',
-    historyTeacherName: 'Nguyễn Quốc Tấn',
+    historyTeacherName: 'Nguyễn Quốc Tân',
     geographyTeacherId: 'tch-ls-11',
     geographyTeacherName: 'Nguyễn Thị Kim Đỉnh',
   },
@@ -352,7 +352,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '8',
     type: 'SPLIT',
     historyTeacherId: 'tch-ls-10',
-    historyTeacherName: 'Nguyễn Quốc Tấn',
+    historyTeacherName: 'Nguyễn Quốc Tân',
     geographyTeacherId: 'tch-ls-11',
     geographyTeacherName: 'Nguyễn Thị Kim Đỉnh',
   },
@@ -362,7 +362,7 @@ export const LSDL_ALL_CLASS_ASSIGNMENTS: LsdlClassAssignment[] = [
     grade: '8',
     type: 'SPLIT',
     historyTeacherId: 'tch-ls-10',
-    historyTeacherName: 'Nguyễn Quốc Tấn',
+    historyTeacherName: 'Nguyễn Quốc Tân',
     geographyTeacherId: 'tch-ls-11',
     geographyTeacherName: 'Nguyễn Thị Kim Đỉnh',
   },

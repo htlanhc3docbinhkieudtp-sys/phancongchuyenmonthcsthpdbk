@@ -498,7 +498,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-ls-2',
     toTeacherId: 'tch-ls-10',
     startWeek: 19,
-    reason: 'Rút 9A1 Sử về đúng chuyên môn Sử THCS từ Tuần 19 (Thầy Sơn -> Thầy Tấn)',
+    reason: 'Rút 9A1 Sử về đúng chuyên môn Sử THCS từ Tuần 19 (Thầy Sơn -> Thầy Tân)',
   },
 
   // =========================================================================
@@ -862,7 +862,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-ls-10',
     toTeacherId: 'tch-ls-9',
     startWeek: 28,
-    reason: 'Cân bằng tổ Sử từ Tuần 28: Thầy Tấn -1,0t, Cô The -0,34t',
+    reason: 'Cân bằng tổ Sử từ Tuần 28: Thầy Tân -1,0t, Cô The -0,34t',
   },
   {
     id: 74,

@@ -6413,8 +6413,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -6511,8 +6511,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -6623,8 +6623,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -6651,8 +6651,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -6735,8 +6735,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -6805,8 +6805,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7029,8 +7029,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7253,8 +7253,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7337,8 +7337,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7435,8 +7435,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7519,8 +7519,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7575,8 +7575,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7799,8 +7799,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7869,8 +7869,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7897,8 +7897,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -7981,8 +7981,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "subjectName": "Lịch sử và Địa lí",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -11411,8 +11411,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -11481,8 +11481,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -11817,8 +11817,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -11887,8 +11887,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -12223,8 +12223,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -12335,8 +12335,8 @@ export const OFFICIAL_WEEK_2_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
-    "teacherCode": "Tấn.NQ",
+    "teacherName": "Nguyễn Quốc Tân",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {

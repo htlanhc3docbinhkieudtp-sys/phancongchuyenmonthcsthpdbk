@@ -78,7 +78,7 @@ export const OFFICIAL_GK1_PROCTORING_PERIODS: Record<string, number> = {
   'tch-v-9': 9,       // Nguyễn Thị Kim Xoa (Tổ Ngữ Văn)
   'tch-ls-1': 9,      // Lê Hồng Thúy (Tổ Lịch sử - Địa lý - GDCD)
   'tch-ls-9': 8.66,   // Lê Thị Kim The (Tổ Lịch sử - Địa lý - GDCD)
-  'tch-ls-10': 9,     // Nguyễn Quốc Tấn (Tổ Lịch sử - Địa lý - GDCD)
+  'tch-ls-10': 9,     // Nguyễn Quốc Tân (Tổ Lịch sử - Địa lý - GDCD)
   'tch-ls-13': 9.33,  // Nguyễn Thị Xe (Tổ Lịch sử - Địa lý - GDCD)
   'tch-khtn-10': 9.33,// Trần Thị Hậu (Tổ KHTN)
   'tch-khtn-11': 9,   // Lê Thái Phương (Tổ KHTN)

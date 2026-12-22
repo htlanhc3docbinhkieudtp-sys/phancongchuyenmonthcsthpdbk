@@ -6028,7 +6028,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "teacherId": "tch-ls-10",
     "period": 1,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "dayOfWeek": 2,
     "session": "CHIEU",
     "subjectId": "sub-su",
@@ -6037,7 +6037,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectName": "Lịch sử",
     "className": "6A6",
     "room": "",
-    "teacherName": "Nguyễn Quốc Tấn"
+    "teacherName": "Nguyễn Quốc Tân"
   },
   {
     "className": "6A1",
@@ -6129,10 +6129,10 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectName": "Lịch sử và Địa lí",
     "className": "6A1",
     "period": 3,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-6a1_2_CHIEU_3",
     "subjectId": "sub-lsdl-cs",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "dayOfWeek": 2,
     "session": "CHIEU",
     "teacherId": "tch-ls-10"
@@ -6391,7 +6391,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   },
   {
     "period": 1,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "session": "CHIEU",
     "className": "6A2",
     "subjectName": "Lịch sử và Địa lí",
@@ -6400,7 +6400,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "teacherId": "tch-ls-10",
     "dayOfWeek": 3,
     "room": "",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "subjectId": "sub-lsdl-cs"
   },
   {
@@ -6474,7 +6474,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-anh"
   },
   {
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "teacherId": "tch-ls-10",
     "dayOfWeek": 3,
     "id": "cls-6a2_3_CHIEU_2",
@@ -6484,7 +6484,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-lsdl-cs",
     "room": "",
     "className": "6A2",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "session": "CHIEU"
   },
   {
@@ -6615,11 +6615,11 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   },
   {
     "className": "6A6",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "classId": "cls-6a6",
     "room": "",
     "session": "CHIEU",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "period": 3,
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
@@ -6685,7 +6685,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   },
   {
     "room": "",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "classId": "cls-6a5",
     "period": 4,
     "className": "6A5",
@@ -6693,7 +6693,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "teacherId": "tch-ls-10",
     "dayOfWeek": 3,
     "id": "cls-6a5_3_CHIEU_4",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "session": "CHIEU",
     "subjectId": "sub-su"
   },
@@ -6743,9 +6743,9 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "className": "6A3",
     "subjectName": "Lịch sử và Địa lí",
     "classId": "cls-6a3",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-6a3_3_CHIEU_5",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "session": "CHIEU",
     "period": 5,
     "subjectId": "sub-lsdl-cs",
@@ -6825,7 +6825,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   },
   {
     "subjectId": "sub-lsdl-cs",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "room": "",
     "dayOfWeek": 4,
     "subjectName": "Lịch sử và Địa lí",
@@ -6834,7 +6834,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "period": 1,
     "className": "6A3",
     "classId": "cls-6a3",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "id": "cls-6a3_4_CHIEU_1"
   },
   {
@@ -6909,7 +6909,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   },
   {
     "session": "CHIEU",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "subjectId": "sub-lsdl-cs",
     "teacherId": "tch-ls-10",
     "dayOfWeek": 4,
@@ -6919,7 +6919,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "classId": "cls-6a3",
     "id": "cls-6a3_4_CHIEU_2",
     "room": "",
-    "teacherName": "Nguyễn Quốc Tấn"
+    "teacherName": "Nguyễn Quốc Tân"
   },
   {
     "dayOfWeek": 4,
@@ -7008,12 +7008,12 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "session": "CHIEU",
     "className": "6A4",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "period": 3,
     "teacherId": "tch-ls-10",
     "id": "cls-6a4_4_CHIEU_3",
     "dayOfWeek": 4,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "room": "",
     "classId": "cls-6a4",
     "subjectId": "sub-lsdl-cs",
@@ -7107,13 +7107,13 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectId": "sub-su",
     "room": "",
     "dayOfWeek": 4,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "teacherId": "tch-ls-10",
     "classId": "cls-6a5",
     "id": "cls-6a5_4_CHIEU_4",
     "className": "6A5",
     "session": "CHIEU",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "period": 4,
     "subjectName": "Lịch sử"
   },
@@ -7148,13 +7148,13 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "subjectName": "Lịch sử và Địa lí",
     "classId": "cls-6a2",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-6a2_4_CHIEU_5",
     "period": 5,
     "className": "6A2",
     "room": "",
     "dayOfWeek": 4,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "teacherId": "tch-ls-10",
     "subjectId": "sub-lsdl-cs",
     "session": "CHIEU"
@@ -7260,7 +7260,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "id": "cls-6a4_5_CHIEU_1",
     "room": "",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "subjectName": "Lịch sử và Địa lí",
     "period": 1,
     "session": "CHIEU",
@@ -7269,7 +7269,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "classId": "cls-6a4",
     "teacherId": "tch-ls-10",
     "subjectId": "sub-lsdl-cs",
-    "teacherCode": "Tấn.NQ"
+    "teacherCode": "Tân.NQ"
   },
   {
     "className": "6A5",
@@ -7345,14 +7345,14 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "teacherId": "tch-ls-10",
     "classId": "cls-6a4",
     "dayOfWeek": 5,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "period": 2,
     "subjectId": "sub-lsdl-cs",
     "room": "",
     "subjectName": "Lịch sử và Địa lí",
     "className": "6A4",
     "id": "cls-6a4_5_CHIEU_2",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "session": "CHIEU"
   },
   {
@@ -7390,9 +7390,9 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectName": "Lịch sử và Địa lí",
     "period": 1,
     "className": "6A1",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "dayOfWeek": 6,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "teacherId": "tch-ls-10",
     "subjectId": "sub-lsdl-cs",
     "session": "CHIEU"
@@ -7472,12 +7472,12 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "teacherId": "tch-ls-10",
     "subjectName": "Lịch sử và Địa lí",
     "dayOfWeek": 6,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "subjectId": "sub-lsdl-cs",
     "room": "",
     "period": 2,
     "id": "cls-6a1_6_CHIEU_2",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "className": "6A1",
     "classId": "cls-6a1"
   },
@@ -10985,14 +10985,14 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "session": "SANG",
     "id": "cls-8a6_3_SANG_1",
     "room": "",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "className": "8A6",
     "subjectName": "Lịch sử",
     "teacherId": "tch-ls-10",
     "period": 1,
     "dayOfWeek": 3,
     "classId": "cls-8a6",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "subjectId": "sub-su"
   },
   {
@@ -11125,14 +11125,14 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "period": 3,
     "teacherId": "tch-ls-10",
     "dayOfWeek": 3,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-8a4_3_SANG_3",
     "session": "SANG",
     "subjectId": "sub-su",
     "subjectName": "Lịch sử",
     "classId": "cls-8a4",
     "className": "8A4",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "room": ""
   },
   {
@@ -11474,7 +11474,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "session": "SANG",
     "subjectId": "sub-su",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "dayOfWeek": 4,
     "teacherId": "tch-ls-10",
     "room": "",
@@ -11483,7 +11483,7 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "subjectName": "Lịch sử",
     "className": "8A5",
     "classId": "cls-8a5",
-    "teacherName": "Nguyễn Quốc Tấn"
+    "teacherName": "Nguyễn Quốc Tân"
   },
   {
     "classId": "cls-8a6",
@@ -11546,11 +11546,11 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
     "period": 3,
     "subjectName": "Lịch sử",
     "className": "8A4",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-8a4_4_SANG_3",
     "teacherId": "tch-ls-10",
     "dayOfWeek": 4,
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "session": "SANG",
     "room": "",
     "subjectId": "sub-su"
@@ -11810,11 +11810,11 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "classId": "cls-8a5",
     "room": "",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "className": "8A5",
     "period": 1,
     "dayOfWeek": 5,
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "teacherId": "tch-ls-10",
     "subjectId": "sub-su",
     "id": "cls-8a5_5_SANG_1",
@@ -11908,9 +11908,9 @@ export const OFFICIAL_WEEK_3_SLOTS: TimetableSlot[] = [
   {
     "session": "SANG",
     "className": "8A6",
-    "teacherCode": "Tấn.NQ",
+    "teacherCode": "Tân.NQ",
     "teacherId": "tch-ls-10",
-    "teacherName": "Nguyễn Quốc Tấn",
+    "teacherName": "Nguyễn Quốc Tân",
     "id": "cls-8a6_5_SANG_2",
     "dayOfWeek": 5,
     "room": "",

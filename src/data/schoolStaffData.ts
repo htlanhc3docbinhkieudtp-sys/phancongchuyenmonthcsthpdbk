@@ -651,8 +651,8 @@ export const officialStaffList: Teacher[] = [
   },
   {
     id: 'tch-ls-10',
-    name: 'Nguyễn Quốc Tấn',
-    code: 'Tấn.NQ',
+    name: 'Nguyễn Quốc Tân',
+    code: 'Tân.NQ',
     gender: 'Nam',
     birthDate: '03/10/1987',
     campus: 'THCSDBK',

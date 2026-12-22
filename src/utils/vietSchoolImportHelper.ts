@@ -54,7 +54,7 @@ const THCS_DBK_TEACHER_LOOKUP: Record<string, { id: string; name: string; code: 
   // Tổ KHXH
   'Thúy': { id: 'tch-ls-1', name: 'Lê Hồng Thúy', code: 'Thúy.LH' },
   'Lê The': { id: 'tch-ls-9', name: 'Lê Thị Kim The', code: 'The.LTK' },
-  'Tân': { id: 'tch-ls-10', name: 'Nguyễn Quốc Tấn', code: 'Tấn.NQ' },
+  'Tân': { id: 'tch-ls-10', name: 'Nguyễn Quốc Tân', code: 'Tân.NQ' },
   'Đỉnh': { id: 'tch-ls-11', name: 'Nguyễn Thị Kim Đỉnh', code: 'Đỉnh.NTK' },
   'Lý': { id: 'tch-ls-12', name: 'Nguyễn Thị Lý', code: 'Lý.NT' },
   'Xe': { id: 'tch-ls-13', name: 'Nguyễn Thị Xe', code: 'Xe.NT' },
