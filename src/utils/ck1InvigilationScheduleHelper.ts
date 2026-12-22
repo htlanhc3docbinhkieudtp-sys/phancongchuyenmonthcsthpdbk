@@ -1938,6 +1938,52 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
   );
 }
 
+/**
+ * Nhóm lịch coi thi của 1 giáo viên theo từng ngày -> buổi (Sáng trước Chiều),
+ * bỏ lặp lại ngày/buổi và xuống dòng sau mỗi ngày để dễ đọc trên cả web và Excel.
+ * Ví dụ: "04/01: Sáng (Ngữ văn 11, 12; Vật lí 11, 12) | Chiều (Ngữ văn 10; Vật lí 10)"
+ */
+export function formatTeacherScheduleLinesByDate(seats: Ck1Seat[]): string[] {
+  const byDate = new Map<
+    string,
+    { sortKey: string; sang: Ck1Seat[]; chieu: Ck1Seat[] }
+  >();
+
+  for (const s of seats) {
+    const shortDate = s.dateStr.slice(0, 5); // "04/01"
+    const [dd, mm, yyyy] = s.dateStr.split('/');
+    const sortKey = `${yyyy || '2027'}-${mm || '01'}-${dd || '01'}`;
+    let entry = byDate.get(shortDate);
+    if (!entry) {
+      entry = { sortKey, sang: [], chieu: [] };
+      byDate.set(shortDate, entry);
+    }
+    if (s.session === 'Sáng') entry.sang.push(s);
+    else entry.chieu.push(s);
+  }
+
+  const cleanSub = (label: string) =>
+    label.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
+
+  const sortSeats = (list: Ck1Seat[]) =>
+    [...list].sort((a, b) => a.slotIndexInSession - b.slotIndexInSession);
+
+  return Array.from(byDate.entries())
+    .sort((a, b) => a[1].sortKey.localeCompare(b[1].sortKey))
+    .map(([shortDate, entry]) => {
+      const parts: string[] = [];
+      if (entry.sang.length > 0) {
+        const subs = Array.from(new Set(sortSeats(entry.sang).map(s => cleanSub(s.subjectLabel))));
+        parts.push(`Sáng (${subs.join('; ')})`);
+      }
+      if (entry.chieu.length > 0) {
+        const subs = Array.from(new Set(sortSeats(entry.chieu).map(s => cleanSub(s.subjectLabel))));
+        parts.push(`Chiều (${subs.join('; ')})`);
+      }
+      return `${shortDate}: ${parts.join(' | ')}`;
+    });
+}
+
 function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePlan) {
   const ws = wb.addWorksheet('Doi_Soat_Tiet_CK1');
   setupA4Print(ws, true);
@@ -1986,12 +2032,8 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
   for (const key of ['THPTDBK', 'THCSDBK', 'THCSTK'] as Ck1CampusKey[]) {
     const cp = plan.campuses[key];
     for (const a of cp.teacherAudits) {
-      const detail = a.seats
-        .map(s => {
-          const cleanSub = s.subjectLabel.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
-          return `${s.session} ${s.dateStr.slice(0, 5)} - ${cleanSub}`;
-        })
-        .join('; ');
+      const lines = formatTeacherScheduleLinesByDate(a.seats);
+      const detail = lines.join('\n');
 
       ws.getCell(r, 1).value = stt++;
       ws.getCell(r, 2).value = a.teacherName;
@@ -2002,7 +2044,11 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
       ws.getCell(r, 7).value = a.roomCount + a.hallwayCount;
       ws.getCell(r, 8).value = detail;
 
-      ws.getRow(r).height = Math.max(20, Math.ceil(detail.length / 80) * 14 + 6);
+      const wrappedLineCount = lines.reduce(
+        (sum, line) => sum + Math.max(1, Math.ceil(line.length / 72)),
+        0
+      );
+      ws.getRow(r).height = Math.max(20, wrappedLineCount * 14.5 + 8);
       for (let c = 1; c <= totalCols; c++) {
         const cell = ws.getCell(r, c);
         cell.font = {

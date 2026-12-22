@@ -39,6 +39,7 @@ import {
   buildDefaultThptRoomsMap,
   clearCk1LocalSavedState,
   exportCk1InvigilationScheduleExcel,
+  formatTeacherScheduleLinesByDate,
   generateCk1InvigilationPlan,
   getLatestAvailableSlots,
   loadCk1LocalSavedState,
@@ -979,23 +980,16 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                       <td className="px-2 py-2 text-center font-black text-slate-800 border border-slate-200">
                         {a.roomCount + a.hallwayCount}
                       </td>
-                      <td className="px-2.5 py-1.5 border border-slate-200">
-                        <div className="flex flex-wrap gap-1.5">
-                          {a.seats.map(s => {
-                            const cleanSub = s.subjectLabel.replace('Hóa học HOẶC GDKT&PL', 'Hóa/GDKT&PL');
-                            return (
-                              <span
-                                key={s.seatId}
-                                className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold border ${
-                                  conflictedSeatIds.has(s.seatId)
-                                    ? 'bg-rose-100 text-rose-800 border-rose-300'
-                                    : 'bg-slate-50 text-slate-800 border-slate-200'
-                                }`}
-                              >
-                                {s.session} {s.dateStr.slice(0, 5)} - <strong>{cleanSub}</strong>
-                              </span>
-                            );
-                          })}
+                      <td className="px-2.5 py-2 border border-slate-200">
+                        <div className="flex flex-col gap-1">
+                          {formatTeacherScheduleLinesByDate(a.seats).map(line => (
+                            <div
+                              key={line}
+                              className="text-[11px] font-medium text-slate-800 leading-snug"
+                            >
+                              {line}
+                            </div>
+                          ))}
                         </div>
                       </td>
                     </tr>
