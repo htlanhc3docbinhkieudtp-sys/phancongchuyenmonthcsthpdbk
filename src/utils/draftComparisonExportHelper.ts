@@ -773,7 +773,7 @@ export async function exportSchoolWideComparisonExcel(
   ws1.getRow(1).height = 28;
 
   ws1.mergeCells('A2:O2');
-  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V3 (69 dòng): Đợt 1 T19 (24 dòng) & Đợt 2 T28–T33 (45 dòng) | Rút 19/34 dòng chéo THPT→THCS | Ôn thi TN: 613t (17 GV) | 0/101 GV thừa giờ`;
+  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V4 (65 dòng): Đợt 1 T19 (25 dòng), Đợt 2 T28 (36 dòng — không đổi lẻ T29/T33), MT/ÂN T30 (4 dòng) | Rút 19/34 dòng chéo THPT→THCS | Ôn thi TN: 613t (17 GV) | 0/101 GV thừa giờ`;
   ws1.getCell('A2').font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1E293B' } };
   ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
   ws1.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1017,7 +1017,7 @@ export async function exportSchoolWideComparisonExcel(
   ws3.getRow(1).height = 28;
 
   ws3.mergeCells('A3:J3');
-  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC ÔN THI TỐT NGHIỆP THPT (17 GV ÔN THI = 613 TIẾT; PHƯƠNG ÁN V3 — 0/101 GV THỪA GIỜ)';
+  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC ÔN THI TỐT NGHIỆP THPT (17 GV ÔN THI = 613 TIẾT; PHƯƠNG ÁN V4 — 0/101 GV THỪA GIỜ)';
   ws3.getCell('A3').font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF4C1D95' } };
   ws3.getRow(3).height = 22;
 

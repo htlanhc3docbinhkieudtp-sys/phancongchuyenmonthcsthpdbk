@@ -33,14 +33,15 @@ export interface BalancedDraftTransferRule {
 }
 
 /**
- * Phương án Dự thảo HK2 tối ưu V3 — 69 dòng điều chuyển (0 / 101 GV thừa giờ):
- * - Đợt 1 — Tuần 19 (24 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 19/34 dòng chéo THPT → THCS (256t)
- * - Đợt 2 — Tuần 28 (34 dòng) & tinh chỉnh T29–T33 (11 dòng): đưa toàn bộ 101/101 cán bộ, GV về ≤ 0,0t
+ * Phương án Dự thảo HK2 tối ưu V4 — 65 dòng điều chuyển (0 / 101 GV thừa giờ):
+ * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 19/34 dòng chéo THPT → THCS (256t)
+ * - Đợt 2 — Tuần 28 (36 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, Văn 6A9, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t) — KHÔNG có dòng đổi lẻ T29/T33
+ * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
  * - Quỹ Ôn thi TN THPT (17 GV): 600t → 613t (+13t / +2,2%)
  */
 export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
   // =========================================================================
-  // ĐỢT 1 — ÁP DỤNG TỪ TUẦN 19 (24 DÒNG | 0 MÔN THI TẬP TRUNG | 0 GVCN ĐỔI)
+  // ĐỢT 1 — ÁP DỤNG TỪ TUẦN 19 (25 DÒNG | 0 MÔN THI TẬP TRUNG | 0 GVCN ĐỔI)
   // A. Rút THPT → THCS Tân Kiều (10/14 dòng chéo = 127t)
   // =========================================================================
   {
@@ -315,13 +316,24 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     startWeek: 19,
     reason: 'Giảm tải PHT Tòng sang Cô Bích Phượng từ Tuần 19 (-22 -> -3)',
   },
+  {
+    id: 25,
+    group: 'B_THCSTK',
+    className: '7A9',
+    subjectKind: 'GDDP',
+    subjectLabel: 'GD Địa phương',
+    fromTeacherId: 'tch-td-11',
+    toTeacherId: 'tch-khtn-14',
+    startWeek: 19,
+    reason: 'Chuyển GDĐP 7A9 (T19–T28, 19t) để Thầy Chính nhận trọn 8A7 GDTC ở Tuần 28 (-17,0t); Cô Bích Phượng nhận thêm',
+  },
 
   // =========================================================================
-  // ĐỢT 2 — TỪ TUẦN 28 (34 DÒNG Ở T28 + 11 DÒNG TINH CHỈNH T29–T33)
+  // ĐỢT 2 — TỪ TUẦN 28 (36 DÒNG Ở T28 + 4 DÒNG MỸ THUẬT/ÂM NHẠC T30)
   // 1) THPT ĐBK & GDTC (5 dòng, T28)
   // =========================================================================
   {
-    id: 25,
+    id: 26,
     group: 'C_THPTDBK',
     className: '12CB5',
     subjectKind: 'HDTN_CD',
@@ -332,7 +344,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Trả về đúng GVCN 12CB5 (Thầy Trí -> Thầy Sơn, giảm TN về 0,0t)',
   },
   {
-    id: 26,
+    id: 27,
     group: 'C_THPTDBK',
     className: '11CB1',
     subjectKind: 'HOA',
@@ -343,7 +355,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Đưa Cô Thơ về -12,8t từ Tuần 28 (Cô Thơ -> Cô Kiều)',
   },
   {
-    id: 27,
+    id: 28,
     group: 'C_THPTDBK',
     className: '10CB3',
     subjectKind: 'HDTN_CD',
@@ -354,7 +366,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Cân bằng cho Cô Kiều & Cô Hiền từ Tuần 28 (-17 -> -1)',
   },
   {
-    id: 28,
+    id: 29,
     group: 'C_THPTDBK',
     className: '10CB4',
     subjectKind: 'HDTN_CD',
@@ -365,7 +377,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Cô Kiều về -4,0t; Thầy Lê Cao Toàn về -4,1t từ Tuần 28',
   },
   {
-    id: 29,
+    id: 30,
     group: 'C_THPTDBK',
     className: '11CB1',
     subjectKind: 'GDTC',
@@ -373,14 +385,14 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-td-4',
     toTeacherId: 'tch-td-1',
     startWeek: 28,
-    reason: 'Thầy Ngân về -4,0t; Thầy Nguyên về -2,0t từ Tuần 28 (cùng điểm chính ĐBK)',
+    reason: 'Thầy Ngân về -4,0t; Thầy Nguyên nhận GDTC 11CB1 từ Tuần 28',
   },
 
   // =========================================================================
   // 2) THCS ĐBK — HĐTNHN (4 dòng, T28)
   // =========================================================================
   {
-    id: 30,
+    id: 31,
     group: 'D_THCSDBK',
     className: '7A2',
     subjectKind: 'HDTN_CD',
@@ -391,7 +403,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Trả về đúng GVCN 7A2 (Cô Cẩm -> Thầy Lộc, -18 -> -10)',
   },
   {
-    id: 31,
+    id: 32,
     group: 'D_THCSDBK',
     className: '7A4',
     subjectKind: 'HDTN_CD',
@@ -402,7 +414,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Cô Cẩm về -5,0t; Cô Hồng Thúy về -10,0t từ Tuần 28',
   },
   {
-    id: 32,
+    id: 33,
     group: 'D_THCSDBK',
     className: '7A1',
     subjectKind: 'HDTN_CD',
@@ -413,7 +425,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Cô Phướng về 0,0t; Thầy Nguyễn Quốc Tân về -10,0t từ Tuần 28',
   },
   {
-    id: 33,
+    id: 34,
     group: 'D_THCSDBK',
     className: '6A6',
     subjectKind: 'HDTN_CD',
@@ -425,10 +437,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
   },
 
   // =========================================================================
-  // 3) THCS Tân Kiều — HĐTNHN (19 dòng, T28)
+  // 3) THCS Tân Kiều — HĐTNHN (15 dòng, T28 — trọn 8 tuần mỗi lớp, không chia lẻ)
   // =========================================================================
   {
-    id: 34,
+    id: 35,
     group: 'B_THCSTK',
     className: '9A7',
     subjectKind: 'HDTN_CD',
@@ -439,7 +451,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Thầy Tòng giảm tải; Thầy Nhuận về đúng 0,0t từ Tuần 28',
   },
   {
-    id: 35,
+    id: 36,
     group: 'B_THCSTK',
     className: '6A7',
     subjectKind: 'HDTN_QML',
@@ -450,7 +462,7 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     reason: 'Trả về đúng GVCN 6A7 (Cô Diễm -> Cô Kim Sang)',
   },
   {
-    id: 36,
+    id: 37,
     group: 'B_THCSTK',
     className: '6A7',
     subjectKind: 'HDTN_CD',
@@ -458,114 +470,106 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-25',
     toTeacherId: 'tch-ls-15',
     startWeek: 28,
-    reason: 'Trả về đúng GVCN 6A7 (Cô Diễm -6,0t; Cô Kim Sang 0,0t)',
-  },
-  {
-    id: 37,
-    group: 'B_THCSTK',
-    className: '8A7',
-    subjectKind: 'HDTN_QML',
-    subjectLabel: 'HĐTNHN (Quy mô lớp)',
-    fromTeacherId: 'tch-khtn-26',
-    altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-v-tk-vi',
-    startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Hiền Vi',
+    reason: 'Trả về đúng GVCN 6A7 (Cô Diễm -> Cô Kim Sang)',
   },
   {
     id: 38,
     group: 'B_THCSTK',
     className: '8A7',
+    subjectKind: 'HDTN_QML',
+    subjectLabel: 'HĐTNHN (Quy mô lớp)',
+    fromTeacherId: 'tch-khtn-26',
+    altFromTeacherIds: ['tch-khtn-2'],
+    toTeacherId: 'tch-v-tk-vi',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Hiền Vi',
+  },
+  {
+    id: 39,
+    group: 'B_THCSTK',
+    className: '8A7',
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
     toTeacherId: 'tch-v-tk-vi',
     startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Hiền Vi (-15 -> -5)',
-  },
-  {
-    id: 39,
-    group: 'B_THCSTK',
-    className: '8A9',
-    subjectKind: 'HDTN_QML',
-    subjectLabel: 'HĐTNHN (Quy mô lớp)',
-    fromTeacherId: 'tch-khtn-26',
-    altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-ls-3',
-    startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Mỹ Châu',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Hiền Vi',
   },
   {
     id: 40,
     group: 'B_THCSTK',
     className: '8A9',
-    subjectKind: 'HDTN_CD',
-    subjectLabel: 'HĐTNHN (Chuyên đề)',
-    fromTeacherId: 'tch-khtn-26',
-    altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-ls-3',
-    startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Mỹ Châu (-14 -> -4)',
-  },
-  {
-    id: 41,
-    group: 'B_THCSTK',
-    className: '8A8',
     subjectKind: 'HDTN_QML',
     subjectLabel: 'HĐTNHN (Quy mô lớp)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-ls-16',
+    toTeacherId: 'tch-khtn-14',
     startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Mỹ Ngân',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Bích Phượng',
+  },
+  {
+    id: 41,
+    group: 'B_THCSTK',
+    className: '8A9',
+    subjectKind: 'HDTN_CD',
+    subjectLabel: 'HĐTNHN (Chuyên đề)',
+    fromTeacherId: 'tch-khtn-26',
+    altFromTeacherIds: ['tch-khtn-2'],
+    toTeacherId: 'tch-khtn-14',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Bích Phượng',
   },
   {
     id: 42,
     group: 'B_THCSTK',
     className: '8A8',
+    subjectKind: 'HDTN_QML',
+    subjectLabel: 'HĐTNHN (Quy mô lớp)',
+    fromTeacherId: 'tch-khtn-26',
+    altFromTeacherIds: ['tch-khtn-2'],
+    toTeacherId: 'tch-ls-16',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Mỹ Ngân',
+  },
+  {
+    id: 43,
+    group: 'B_THCSTK',
+    className: '8A8',
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
     toTeacherId: 'tch-ls-16',
     startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Mỹ Ngân (-10 -> 0)',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Mỹ Ngân',
   },
   {
-    id: 43,
+    id: 44,
     group: 'B_THCSTK',
     className: '8A10',
     subjectKind: 'HDTN_QML',
     subjectLabel: 'HĐTNHN (Quy mô lớp)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-khtn-25',
+    toTeacherId: 'tch-khtn-19',
     startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Ngọc Diễm (-6 -> -1)',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Trần Kim Phương',
   },
   {
-    id: 44,
+    id: 45,
     group: 'B_THCSTK',
     className: '8A10',
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-v-13',
+    toTeacherId: 'tch-khtn-19',
     startWeek: 28,
-    onlyWeeks: [28, 29, 32, 33, 35],
-    reason: 'Phần Thầy Tặt (5t): Thầy Tặt -> Cô Thảo (-15 -> -10)',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Trần Kim Phương',
   },
   {
-    id: 45,
+    id: 46,
     group: 'B_THCSTK',
     className: '7A8',
     subjectKind: 'HDTN_QML',
@@ -573,10 +577,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-26',
     toTeacherId: 'tch-khtn-15',
     startWeek: 28,
-    reason: 'Thầy Tặt -> Thầy Võ Ngọc Đình Văn (-15 -> -7)',
+    reason: 'Thầy Tặt -> Thầy Võ Ngọc Đình Văn từ Tuần 28',
   },
   {
-    id: 46,
+    id: 47,
     group: 'B_THCSTK',
     className: '7A8',
     subjectKind: 'HDTN_CD',
@@ -584,10 +588,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-26',
     toTeacherId: 'tch-khtn-19',
     startWeek: 28,
-    reason: 'Thầy Tặt -> Cô Trần Kim Phương (-15 -> -7)',
+    reason: 'Thầy Tặt -> Cô Trần Kim Phương từ Tuần 28',
   },
   {
-    id: 47,
+    id: 48,
     group: 'B_THCSTK',
     className: '7A9',
     subjectKind: 'HDTN_QML',
@@ -595,10 +599,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-26',
     toTeacherId: 'tch-bgh-4',
     startWeek: 28,
-    reason: 'Thầy Tặt -> PHT Nguyễn Thanh Tòng (-12 -> -4)',
+    reason: 'Thầy Tặt -> PHT Nguyễn Thanh Tòng từ Tuần 28',
   },
   {
-    id: 48,
+    id: 49,
     group: 'B_THCSTK',
     className: '7A9',
     subjectKind: 'HDTN_CD',
@@ -606,62 +610,14 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-26',
     toTeacherId: 'tch-v-13',
     startWeek: 28,
-    reason: 'Thầy Tặt (-3,0t) -> Cô Thảo (-10 -> -2)',
-  },
-  {
-    id: 49,
-    group: 'B_THCSTK',
-    className: '8A8',
-    subjectKind: 'HDTN_QML',
-    subjectLabel: 'HĐTNHN (Quy mô lớp)',
-    fromTeacherId: 'tch-khtn-2',
-    toTeacherId: 'tch-khtn-15',
-    startWeek: 28,
-    onlyWeeks: [30, 31, 34],
-    reason: 'Phần Thầy Tiến (3t, T30/31/34): Thầy Tiến -> Thầy Đình Văn',
-  },
-  {
-    id: 50,
-    group: 'B_THCSTK',
-    className: '8A8',
-    subjectKind: 'HDTN_CD',
-    subjectLabel: 'HĐTNHN (Chuyên đề)',
-    fromTeacherId: 'tch-khtn-2',
-    toTeacherId: 'tch-khtn-15',
-    startWeek: 28,
-    onlyWeeks: [30, 31, 34],
-    reason: 'Phần Thầy Tiến (3t, T30/31/34): Thầy Tiến -> Thầy Đình Văn (-7 -> -1)',
-  },
-  {
-    id: 51,
-    group: 'B_THCSTK',
-    className: '8A10',
-    subjectKind: 'HDTN_QML',
-    subjectLabel: 'HĐTNHN (Quy mô lớp)',
-    fromTeacherId: 'tch-khtn-2',
-    toTeacherId: 'tch-khtn-19',
-    startWeek: 28,
-    onlyWeeks: [30, 31, 34],
-    reason: 'Phần Thầy Tiến (3t, T30/31/34): Thầy Tiến -> Cô Trần Kim Phương',
-  },
-  {
-    id: 52,
-    group: 'B_THCSTK',
-    className: '8A10',
-    subjectKind: 'HDTN_CD',
-    subjectLabel: 'HĐTNHN (Chuyên đề)',
-    fromTeacherId: 'tch-khtn-2',
-    toTeacherId: 'tch-khtn-19',
-    startWeek: 28,
-    onlyWeeks: [30, 31, 34],
-    reason: 'Phần Thầy Tiến (3t, T30/31/34): Thầy Tiến 0,0t -> Cô Trần Kim Phương (-7 -> -1)',
+    reason: 'Thầy Tặt -> Cô Thảo từ Tuần 28',
   },
 
   // =========================================================================
-  // 4) Khử dứt điểm môn thi tập trung & GDTC / Mỹ thuật / Âm nhạc (17 dòng)
+  // 4) Môn kiểm tra tập trung & GDTC — gom trọn từ Tuần 28 (12 dòng, KHÔNG T29/T33)
   // =========================================================================
   {
-    id: 53,
+    id: 50,
     group: 'D_THCSDBK',
     className: '9A3',
     subjectKind: 'SINH_KHTN',
@@ -669,10 +625,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-4',
     toTeacherId: 'tch-khtn-12',
     startWeek: 28,
-    reason: 'Cô Hiếu -> Thầy Võ Hoàng Toàn (-10 -> -2)',
+    reason: 'Cô Hiếu -> Thầy Võ Hoàng Toàn từ Tuần 28',
   },
   {
-    id: 54,
+    id: 51,
     group: 'D_THCSDBK',
     className: '9A4',
     subjectKind: 'SINH_KHTN',
@@ -680,10 +636,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-4',
     toTeacherId: 'tch-khtn-17',
     startWeek: 28,
-    reason: 'Cô Hiếu -> Cô Nguyễn Kim Ngân (-18 -> -10)',
+    reason: 'Cô Hiếu -> Cô Nguyễn Kim Ngân từ Tuần 28',
   },
   {
-    id: 55,
+    id: 52,
     group: 'D_THCSDBK',
     className: '9A5',
     subjectKind: 'SINH_KHTN',
@@ -691,10 +647,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-4',
     toTeacherId: 'tch-khtn-18',
     startWeek: 28,
-    reason: 'Cô Hiếu -> Cô Hồ Thị Ngọc Tài (-18 -> -10)',
+    reason: 'Cô Hiếu -> Cô Hồ Thị Ngọc Tài từ Tuần 28',
   },
   {
-    id: 56,
+    id: 53,
     group: 'D_THCSDBK',
     className: '9A6',
     subjectKind: 'SINH_KHTN',
@@ -702,10 +658,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-khtn-4',
     toTeacherId: 'tch-khtn-16',
     startWeek: 28,
-    reason: 'Cô Hiếu (-5,0t) -> Cô Cẩm Nhung (-18 -> -10)',
+    reason: 'Cô Hiếu -> Cô Cẩm Nhung từ Tuần 28',
   },
   {
-    id: 57,
+    id: 54,
     group: 'D_THCSDBK',
     className: '7A2',
     subjectKind: 'ANH',
@@ -713,10 +669,10 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-av-12',
     toTeacherId: 'tch-av-4',
     startWeek: 28,
-    reason: 'Cô Thùy Dương (-5,0t) -> Cô Hiền Thi (-27,1 -> -3,1)',
+    reason: 'Cô Thùy Dương -> Cô Hiền Thi từ Tuần 28',
   },
   {
-    id: 58,
+    id: 55,
     group: 'B_THCSTK',
     className: '6A7',
     subjectKind: 'ANH',
@@ -724,29 +680,62 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-av-15',
     toTeacherId: 'tch-av-10',
     startWeek: 28,
-    reason: 'Thầy Thành (-5,0t) -> Thầy Thanh Hậu (-28 -> -4)',
+    reason: 'Thầy Thành -> Thầy Thanh Hậu từ Tuần 28',
   },
   {
-    id: 59,
+    id: 56,
     group: 'D_THCSDBK',
     className: '6A1',
     subjectKind: 'TOAN',
     subjectLabel: 'Toán học',
     fromTeacherId: 'tch-t-3',
     toTeacherId: 'tch-t-9',
-    startWeek: 29,
-    reason: 'Cô Lang (-13,0t) -> Thầy Nguyễn Thái Hùng (0,0t) từ Tuần 29',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (32t): Cô Lang -> Thầy Nguyễn Thái Hùng',
   },
   {
-    id: 60,
+    id: 57,
     group: 'D_THCSDBK',
     className: '6A2',
     subjectKind: 'TOAN',
     subjectLabel: 'Toán học',
     fromTeacherId: 'tch-t-8',
     toTeacherId: 'tch-t-10',
-    startWeek: 29,
-    reason: 'Cô Bình (-13,0t) -> Thầy Nguyễn Văn Ngoan (0,0t) từ Tuần 29',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (32t): Cô Bình -> Thầy Nguyễn Văn Ngoan',
+  },
+  {
+    id: 58,
+    group: 'B_THCSTK',
+    className: '6A9',
+    subjectKind: 'VAN',
+    subjectLabel: 'Ngữ văn',
+    fromTeacherId: 'tch-v-3',
+    toTeacherId: 'tch-v-2',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (32t): Cô Vân Nhi -> Thầy Trương Văn Nghĩa',
+  },
+  {
+    id: 59,
+    group: 'B_THCSTK',
+    className: '6A7',
+    subjectKind: 'GDTC',
+    subjectLabel: 'Giáo dục thể chất',
+    fromTeacherId: 'tch-td-3',
+    toTeacherId: 'tch-td-1',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Văn Nguyên',
+  },
+  {
+    id: 60,
+    group: 'B_THCSTK',
+    className: '6A8',
+    subjectKind: 'GDTC',
+    subjectLabel: 'Giáo dục thể chất',
+    fromTeacherId: 'tch-td-3',
+    toTeacherId: 'tch-td-1',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Văn Nguyên',
   },
   {
     id: 61,
@@ -756,96 +745,56 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'Giáo dục thể chất',
     fromTeacherId: 'tch-td-3',
     toTeacherId: 'tch-td-11',
-    startWeek: 29,
-    reason: 'Cô Điệp -> Thầy Lê Văn Chính (0,0t) từ Tuần 29',
+    startWeek: 28,
+    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Văn Chính',
   },
+
+  // =========================================================================
+  // 5) Mỹ thuật & Âm nhạc (4 dòng từ T30 — không thi CK2, chênh +12t vs -14t)
+  // =========================================================================
   {
     id: 62,
-    group: 'B_THCSTK',
-    className: '6A7',
-    subjectKind: 'GDTC',
-    subjectLabel: 'Giáo dục thể chất',
-    fromTeacherId: 'tch-td-3',
-    toTeacherId: 'tch-td-8',
-    startWeek: 29,
-    reason: 'Cô Điệp -> Thầy Nguyễn Thanh Hùng (0,0t) từ Tuần 29',
+    group: 'D_THCSDBK',
+    className: '6A1',
+    subjectKind: 'MYTHUAT',
+    subjectLabel: 'Mỹ thuật',
+    fromTeacherId: 'tch-td-5',
+    toTeacherId: 'tch-td-10',
+    startWeek: 30,
+    reason: '6 tuần T30–T35: Thầy Đạt -> Cô Mỹ Quốc (không thi CK2, cân đúng 0,0t / -2,0t)',
   },
   {
     id: 63,
-    group: 'B_THCSTK',
-    className: '6A8',
-    subjectKind: 'GDTC',
-    subjectLabel: 'Giáo dục thể chất',
-    fromTeacherId: 'tch-td-3',
-    toTeacherId: 'tch-td-6',
-    startWeek: 29,
-    reason: 'Cô Điệp -> Thầy Lê Ngọc Ẩn (0,0t) từ Tuần 29',
+    group: 'D_THCSDBK',
+    className: '6A2',
+    subjectKind: 'MYTHUAT',
+    subjectLabel: 'Mỹ thuật',
+    fromTeacherId: 'tch-td-5',
+    toTeacherId: 'tch-td-10',
+    startWeek: 30,
+    reason: '6 tuần T30–T35: Thầy Đạt -> Cô Mỹ Quốc (không thi CK2, cân đúng 0,0t / -2,0t)',
   },
   {
     id: 64,
-    group: 'B_THCSTK',
-    className: '6A9',
-    subjectKind: 'GDTC',
-    subjectLabel: 'Giáo dục thể chất',
-    fromTeacherId: 'tch-td-3',
-    toTeacherId: 'tch-td-7',
-    startWeek: 33,
-    reason: 'Cô Điệp (-1,0t) -> Thầy Huỳnh Thanh Dân (-4,0t) từ Tuần 33',
+    group: 'D_THCSDBK',
+    className: '6A1',
+    subjectKind: 'AMNHAC',
+    subjectLabel: 'Âm nhạc',
+    fromTeacherId: 'tch-td-9',
+    toTeacherId: 'tch-td-12',
+    startWeek: 30,
+    reason: '6 tuần T30–T35: Cô Tuyết Xanh -> Thầy Anh Văn (không thi CK2, cân đúng 0,0t / -2,0t)',
   },
   {
     id: 65,
     group: 'D_THCSDBK',
-    className: '6A1',
-    subjectKind: 'MYTHUAT',
-    subjectLabel: 'Mỹ thuật',
-    fromTeacherId: 'tch-td-5',
-    toTeacherId: 'tch-td-10',
-    startWeek: 30,
-    reason: 'Thầy Đạt -> Cô Mỹ Quốc (gom khối 6 ĐBK) từ Tuần 30',
-  },
-  {
-    id: 66,
-    group: 'D_THCSDBK',
-    className: '6A2',
-    subjectKind: 'MYTHUAT',
-    subjectLabel: 'Mỹ thuật',
-    fromTeacherId: 'tch-td-5',
-    toTeacherId: 'tch-td-10',
-    startWeek: 30,
-    reason: 'Thầy Đạt (0,0t) -> Cô Mỹ Quốc (-2,0t, gom khối 6 ĐBK) từ Tuần 30',
-  },
-  {
-    id: 67,
-    group: 'D_THCSDBK',
-    className: '6A1',
-    subjectKind: 'AMNHAC',
-    subjectLabel: 'Âm nhạc',
-    fromTeacherId: 'tch-td-9',
-    toTeacherId: 'tch-td-12',
-    startWeek: 30,
-    reason: 'Cô Tuyết Xanh -> Thầy Anh Văn (gom khối 6 ĐBK) từ Tuần 30',
-  },
-  {
-    id: 68,
-    group: 'D_THCSDBK',
     className: '6A2',
     subjectKind: 'AMNHAC',
     subjectLabel: 'Âm nhạc',
     fromTeacherId: 'tch-td-9',
     toTeacherId: 'tch-td-12',
     startWeek: 30,
-    reason: 'Cô Tuyết Xanh (0,0t) -> Thầy Anh Văn (-2,0t, gom khối 6 ĐBK) từ Tuần 30',
-  },
-  {
-    id: 69,
-    group: 'B_THCSTK',
-    className: '6A9',
-    subjectKind: 'VAN',
-    subjectLabel: 'Ngữ văn',
-    fromTeacherId: 'tch-v-3',
-    toTeacherId: 'tch-v-2',
-    startWeek: 33,
-    reason: 'Cô Vân Nhi (-4,0t) -> Thầy Trương Văn Nghĩa (-5,0t) từ Tuần 33',
+    reason: '6 tuần T30–T35: Cô Tuyết Xanh -> Thầy Anh Văn (không thi CK2, cân đúng 0,0t / -2,0t)',
   },
 ];
 
@@ -974,7 +923,9 @@ export function applyDraftPostAdjustmentRulesForWeek(
   const postRules = BALANCED_DRAFT_TRANSFER_RULES.filter(
     (r) =>
       isRuleActiveForWeek(r, weekNumber) &&
-      (r.subjectKind === 'SINH_KHTN' || (r.onlyWeeks && r.onlyWeeks.length > 0))
+      (r.subjectKind === 'SINH_KHTN' ||
+        (r.onlyWeeks && r.onlyWeeks.length > 0) ||
+        (r.altFromTeacherIds && r.altFromTeacherIds.length > 0))
   );
   if (postRules.length === 0) return slots;
 
@@ -986,10 +937,16 @@ export function applyDraftPostAdjustmentRulesForWeek(
         (rule.altFromTeacherIds?.includes(slot.teacherId || '') ?? false);
       if (
         slot.className === rule.className &&
-        matchesSourceTeacher &&
-        matchSlotForBalancedSubjectKind(slot, rule.subjectKind)
+        matchSlotForBalancedSubjectKind(slot, rule.subjectKind) &&
+        (matchesSourceTeacher || slot.teacherId === rule.toTeacherId)
       ) {
         const targetTeacher = teacherById.get(rule.toTeacherId);
+        if (
+          slot.teacherId === rule.toTeacherId &&
+          (!targetTeacher || slot.teacherName === targetTeacher.name)
+        ) {
+          return slot;
+        }
         return {
           ...slot,
           teacherId: rule.toTeacherId,
