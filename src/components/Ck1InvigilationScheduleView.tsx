@@ -459,6 +459,45 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                 );
               })}
             </tbody>
+            {cp.thcsSubjectCoverageByShift?.[
+              session === 'Sáng' ? 'K8_9' : 'K6_7'
+            ] && (
+              <tfoot>
+                <tr className="bg-emerald-50/80 text-emerald-950">
+                  <td className="border border-emerald-200 px-2 py-2 text-center text-[10px] font-black leading-tight">
+                    GV chuyên môn /<br />Anh trực nghe
+                  </td>
+                  {CK1_THCS_SUBJECT_SLOTS.map(sub => {
+                    const cov =
+                      cp.thcsSubjectCoverageByShift?.[
+                        session === 'Sáng' ? 'K8_9' : 'K6_7'
+                      ]?.[sub.key] ?? [];
+                    return (
+                      <td
+                        key={sub.key}
+                        className="border border-emerald-200 px-2 py-1.5 text-[10.5px] leading-snug align-top"
+                      >
+                        {cov.map(item => (
+                          <div key={item.reqKey} className="space-y-0.5">
+                            {item.isEnglish && (
+                              <div className="font-black text-emerald-800">
+                                Nghe ({item.assignedTeachers.length}/{item.totalEligibleSubjectTeachers}):
+                              </div>
+                            )}
+                            {item.assignedTeachers.map(t => (
+                              <div key={t.teacherId} className="font-semibold text-emerald-900">
+                                {t.teacherName}{' '}
+                                <span className="text-emerald-700 font-normal">({t.taughtGradesLabel})</span>
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
@@ -841,6 +880,31 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
                               .map((seat, idx) => renderSeatSelect(seat, `GT ${String(idx + 1).padStart(2, '0')}`))}
                           </div>
                         </div>
+
+                        {sl.subjectCoverage && sl.subjectCoverage.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border px-3 py-2 text-xs bg-emerald-50/80 border-emerald-200 text-emerald-950">
+                            {sl.subjectCoverage.map(cov => (
+                              <div key={cov.reqKey} className="flex flex-wrap items-center gap-1">
+                                <span className="font-black shrink-0 text-emerald-900">
+                                  {cov.isEnglish
+                                    ? `GV Tiếng Anh trực nghe (${cov.assignedTeachers.length}/${cov.totalEligibleSubjectTeachers}):`
+                                    : `GV trực đề ${cov.label}:`}
+                                </span>
+                                <span className="font-semibold text-emerald-800">
+                                  {cov.assignedTeachers.length > 0
+                                    ? cov.assignedTeachers
+                                        .map(t =>
+                                          cov.isEnglish
+                                            ? t.teacherName
+                                            : `${t.teacherName} (${t.taughtGradesLabel})`
+                                        )
+                                        .join(', ')
+                                    : 'Chưa có'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
 
                         {sl.def.slotIndexInSession === 2 && (
                           <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-xl border px-3 py-2 text-xs bg-rose-50/80 border-rose-200 text-rose-950">

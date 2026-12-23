@@ -88,6 +88,22 @@ export interface Ck1ThptRoomConfig {
 
 export type Ck1ThptRoomsMap = Record<string, Ck1ThptRoomConfig>;
 
+export interface Ck1SubjectCoverageTeacher {
+  teacherId: string;
+  teacherName: string;
+  teachesPreferredGrade: boolean;
+  taughtGradesLabel: string;
+}
+
+export interface Ck1SubjectCoverageItem {
+  reqKey: string;
+  label: string;
+  isEnglish?: boolean;
+  minRequired: number;
+  totalEligibleSubjectTeachers: number;
+  assignedTeachers: Ck1SubjectCoverageTeacher[];
+}
+
 export interface Ck1ThptSlotComputed {
   def: Ck1ThptSlotDef;
   roomsK10: number;
@@ -103,6 +119,7 @@ export interface Ck1ThptSlotComputed {
   seats: Ck1Seat[];
   leavingAfterM1: Array<{ teacherId: string; teacherName: string }>;
   joiningAtM2: Array<{ teacherId: string; teacherName: string }>;
+  subjectCoverage?: Ck1SubjectCoverageItem[];
 }
 
 export interface Ck1ThcsRoomRow {
@@ -137,6 +154,7 @@ export interface Ck1CampusPlan {
   thcsRooms?: Ck1ThcsRoomRow[];
   thcsK89Count?: number;
   thcsK67Count?: number;
+  thcsSubjectCoverageByShift?: Record<'K8_9' | 'K6_7', Record<string, Ck1SubjectCoverageItem[]>>;
 }
 
 export interface Ck1FullSchedulePlan {
@@ -641,7 +659,7 @@ export function buildDefaultThptRoomsMap(
 export function getLatestAvailableSlots(
   weeklyTimetables?: Record<number, SchoolTimetable>,
   timetable?: SchoolTimetable
-): Array<{ classId: string; subjectId?: string }> {
+): Array<{ classId: string; subjectId?: string; teacherId?: string }> {
   if (weeklyTimetables) {
     const weeks = Object.keys(weeklyTimetables)
       .map(Number)
@@ -686,11 +704,225 @@ interface RawSeat {
   periods: number;
 }
 
+interface TeacherExpertise {
+  taughtSubjectGrades: Map<string, Set<number>>;
+  primarySubjectId: string;
+  qualifiedSubjectIds: Set<string>;
+}
+
+interface SlotSubjectRequirement {
+  reqKey: string;
+  label: string;
+  subjectIds: string[];
+  minCount: number;
+  isEnglish?: boolean;
+  preferredGrades: number[];
+}
+
+interface SubjectConstraintsContext {
+  expertiseByTeacher: Map<string, TeacherExpertise>;
+  reqsBySlotKey: Map<string, SlotSubjectRequirement[]>;
+}
+
+const NON_SPECIALIST_SUBJECT_IDS = new Set([
+  'sub-shl',
+  'sub-chao-co',
+  'sub-hdtn',
+  'sub-hdtn-cd',
+  'sub-gddp',
+]);
+
+function buildTeacherExpertiseMap(
+  teachers: Teacher[],
+  classes: ClassGroup[],
+  slots: Array<{ classId: string; subjectId?: string; teacherId?: string }>
+): Map<string, TeacherExpertise> {
+  const classGradeMap = new Map<string, number>();
+  for (const c of classes) {
+    classGradeMap.set(c.id, normalizeGradeNum(c.grade));
+  }
+  const map = new Map<string, TeacherExpertise>();
+  for (const t of teachers) {
+    map.set(t.id, {
+      taughtSubjectGrades: new Map(),
+      primarySubjectId: t.primarySubjectId || '',
+      qualifiedSubjectIds: new Set(t.secondarySubjectIds || []),
+    });
+  }
+  for (const s of slots || []) {
+    if (!s.teacherId || !s.subjectId || NON_SPECIALIST_SUBJECT_IDS.has(s.subjectId)) continue;
+    const exp = map.get(s.teacherId);
+    if (!exp) continue;
+    const g = classGradeMap.get(s.classId) ?? 0;
+    let gSet = exp.taughtSubjectGrades.get(s.subjectId);
+    if (!gSet) {
+      gSet = new Set();
+      exp.taughtSubjectGrades.set(s.subjectId, gSet);
+    }
+    if (g > 0) gSet.add(g);
+  }
+  return map;
+}
+
+function getTaughtGradesForReq(exp: TeacherExpertise | undefined, req: SlotSubjectRequirement): number[] {
+  if (!exp) return [];
+  const grades = new Set<number>();
+  for (const sid of req.subjectIds) {
+    const gs = exp.taughtSubjectGrades.get(sid);
+    if (gs) {
+      for (const g of gs) grades.add(g);
+    }
+  }
+  return Array.from(grades).sort((a, b) => a - b);
+}
+
+function isDirectTaughtMatch(exp: TeacherExpertise | undefined, req: SlotSubjectRequirement): boolean {
+  if (!exp) return false;
+  for (const sid of req.subjectIds) {
+    if (exp.taughtSubjectGrades.has(sid)) return true;
+  }
+  return false;
+}
+
+function isProfileMatch(exp: TeacherExpertise | undefined, req: SlotSubjectRequirement): boolean {
+  if (!exp) return false;
+  for (const sid of req.subjectIds) {
+    if (exp.primarySubjectId === sid || exp.qualifiedSubjectIds.has(sid)) return true;
+  }
+  return false;
+}
+
+function getReqGradePriority(
+  exp: TeacherExpertise | undefined,
+  req: SlotSubjectRequirement,
+  hasAnyDirectMatchInCampus: boolean
+): number {
+  if (!exp) return 0;
+  if (isDirectTaughtMatch(exp, req)) {
+    const grades = getTaughtGradesForReq(exp, req);
+    // Ưu tiên cao nhất cho giáo viên đang dạy khối chính (K12 đối với K11-12, K10 đối với K10, K9 đối với K8-9, K7/K6 đối với K6-7)
+    if (req.preferredGrades[0] && grades.includes(req.preferredGrades[0])) return 100;
+    if (req.preferredGrades[1] && grades.includes(req.preferredGrades[1])) {
+      // Với THCS K6,7 cả khối 6 và 7 đều ngang cấp cao
+      return req.preferredGrades[0] === 7 && req.preferredGrades[1] === 6 ? 95 : 85;
+    }
+    return 65; // Dạy đúng bộ môn ở khối khác
+  }
+  // Chỉ dùng fallback chuyên môn gốc khi trong TKB chưa có ai trực tiếp dạy bộ môn này
+  if (!hasAnyDirectMatchInCampus && isProfileMatch(exp, req)) {
+    return 40;
+  }
+  return 0;
+}
+
+function getEligibleForReq(
+  teachersList: Array<{ id: string; name: string; target: number }>,
+  ctx: SubjectConstraintsContext | undefined,
+  req: SlotSubjectRequirement
+): Array<{ id: string; name: string; target: number; priority: number }> {
+  if (!ctx) return [];
+  const hasDirect = teachersList.some(t => isDirectTaughtMatch(ctx.expertiseByTeacher.get(t.id), req));
+  return teachersList
+    .map(t => ({
+      ...t,
+      priority: getReqGradePriority(ctx.expertiseByTeacher.get(t.id), req, hasDirect),
+    }))
+    .filter(x => x.priority > 0)
+    .sort((a, b) => b.priority - a.priority || b.target - a.target || a.name.localeCompare(b.name, 'vi'));
+}
+
+function buildThptSlotRequirements(def: Ck1ThptSlotDef): SlotSubjectRequirement[] {
+  const preferredGrades = def.gradeGroup === 'K11_12' ? [12, 11] : [10];
+  switch (def.subjectKey) {
+    case 'van':
+      return [{ reqKey: 'van', label: 'Ngữ văn', subjectIds: ['sub-van'], minCount: 1, preferredGrades }];
+    case 'li':
+      return [{ reqKey: 'li', label: 'Vật lí', subjectIds: ['sub-li'], minCount: 1, preferredGrades }];
+    case 'toan':
+      return [{ reqKey: 'toan', label: 'Toán', subjectIds: ['sub-toan'], minCount: 1, preferredGrades }];
+    case 'sinh':
+      return [{ reqKey: 'sinh', label: 'Sinh học', subjectIds: ['sub-sinh'], minCount: 1, preferredGrades }];
+    case 'anh':
+      return [{ reqKey: 'anh', label: 'Tiếng Anh', subjectIds: ['sub-anh'], minCount: 1, isEnglish: true, preferredGrades }];
+    case 'dia':
+      return [{ reqKey: 'dia', label: 'Địa lí', subjectIds: ['sub-dia'], minCount: 1, preferredGrades }];
+    case 'hoa_ktpl':
+      return [
+        { reqKey: 'hoa', label: 'Hóa học', subjectIds: ['sub-hoa'], minCount: 1, preferredGrades },
+        { reqKey: 'gdktpl', label: 'GDKT&PL', subjectIds: ['sub-gdktpl'], minCount: 1, preferredGrades },
+      ];
+    case 'tin':
+      return [{ reqKey: 'tin', label: 'Tin học', subjectIds: ['sub-tin'], minCount: 1, preferredGrades }];
+    case 'su':
+      return [{ reqKey: 'su', label: 'Lịch sử', subjectIds: ['sub-su'], minCount: 1, preferredGrades }];
+    default:
+      return [];
+  }
+}
+
+function buildThcsSlotRequirements(subKey: string, shift: 'K8_9' | 'K6_7'): SlotSubjectRequirement[] {
+  const preferredGrades = shift === 'K8_9' ? [9, 8] : [7, 6];
+  switch (subKey) {
+    case 'van':
+      return [{ reqKey: 'van', label: 'Ngữ văn', subjectIds: ['sub-van'], minCount: 1, preferredGrades }];
+    case 'gdcd':
+      return [{ reqKey: 'gdcd', label: 'GDCD', subjectIds: ['sub-gdcd'], minCount: 1, preferredGrades }];
+    case 'toan':
+      return [{ reqKey: 'toan', label: 'Toán', subjectIds: ['sub-toan'], minCount: 1, preferredGrades }];
+    case 'lsdl':
+      return [{ reqKey: 'lsdl', label: 'LS&ĐL', subjectIds: ['sub-lsdl-cs', 'sub-su', 'sub-dia'], minCount: 1, preferredGrades }];
+    case 'anh':
+      return [{ reqKey: 'anh', label: 'Tiếng Anh', subjectIds: ['sub-anh'], minCount: 1, isEnglish: true, preferredGrades }];
+    case 'khtn':
+      return [{ reqKey: 'khtn', label: 'KHTN', subjectIds: ['sub-khtn-cs', 'sub-li', 'sub-hoa', 'sub-sinh'], minCount: 1, preferredGrades }];
+    default:
+      return [];
+  }
+}
+
+function computeSlotCoverage(
+  slotSeats: Ck1Seat[],
+  reqs: SlotSubjectRequirement[],
+  eligibleTeachers: Array<{ id: string; name: string; target: number }>,
+  ctx: SubjectConstraintsContext
+): Ck1SubjectCoverageItem[] {
+  const uniqueAssigned = new Map<string, string>();
+  for (const s of slotSeats) {
+    if (s.teacherId) uniqueAssigned.set(s.teacherId, s.teacherName);
+  }
+  return reqs.map(req => {
+    const pool = getEligibleForReq(eligibleTeachers, ctx, req);
+    const poolMap = new Map(pool.map(p => [p.id, p]));
+    const assignedTeachers: Ck1SubjectCoverageTeacher[] = [];
+    for (const [tId, tName] of uniqueAssigned.entries()) {
+      const match = poolMap.get(tId);
+      if (!match) continue;
+      const grades = getTaughtGradesForReq(ctx.expertiseByTeacher.get(tId), req);
+      assignedTeachers.push({
+        teacherId: tId,
+        teacherName: tName,
+        teachesPreferredGrade: match.priority >= 85,
+        taughtGradesLabel: grades.length > 0 ? `K${grades.join(',')}` : 'CM',
+      });
+    }
+    assignedTeachers.sort((a, b) => a.teacherName.localeCompare(b.teacherName, 'vi'));
+    return {
+      reqKey: req.reqKey,
+      label: req.label,
+      isEnglish: req.isEnglish,
+      minRequired: req.minCount,
+      totalEligibleSubjectTeachers: pool.length,
+      assignedTeachers,
+    };
+  });
+}
+
 function solveCampusSeats(
   campusKey: Ck1CampusKey,
   rawSeats: RawSeat[],
   eligibleTeachers: Array<{ id: string; name: string; target: number }>,
-  manualOverrides?: Record<string, string>
+  manualOverrides?: Record<string, string>,
+  subjectCtx?: SubjectConstraintsContext
 ): Ck1Seat[] {
   const teacherMap = new Map<string, SolverTeacher>();
   const teachersList: SolverTeacher[] = eligibleTeachers.map(t => {
@@ -735,6 +967,109 @@ function solveCampusSeats(
     }
   }
 
+  // 1.5. Đặt trước GV Tiếng Anh (tối đa theo định mức) & 01 GV chuyên môn cho từng môn kiểm tra
+  const protectedSlotTeachers = new Set<string>(); // key: `${slotKey}__${tId}`
+  const slotIndicesMap = new Map<string, number[]>();
+  for (let i = 0; i < rawSeats.length; i++) {
+    const arr = slotIndicesMap.get(rawSeats[i].slotKey) ?? [];
+    arr.push(i);
+    slotIndicesMap.set(rawSeats[i].slotKey, arr);
+  }
+
+  const slotSeatTeacherIds = (slotKey: string): Set<string> => {
+    const out = new Set<string>();
+    for (const idx of slotIndicesMap.get(slotKey) ?? []) {
+      if (seatAssignments[idx]) out.add(seatAssignments[idx]);
+    }
+    return out;
+  };
+
+  if (subjectCtx) {
+    // 1.5a. Tiếng Anh trước (ưu tiên buổi đông phòng hơn trước)
+    const engSlots = Array.from(subjectCtx.reqsBySlotKey.entries())
+      .filter(([sk, reqs]) => reqs.some(r => r.isEnglish) && slotIndicesMap.has(sk))
+      .sort((a, b) => (slotIndicesMap.get(b[0])?.length ?? 0) - (slotIndicesMap.get(a[0])?.length ?? 0) || a[0].localeCompare(b[0]));
+
+    const engAssignedCount = new Map<string, number>();
+    for (const [slotKey, reqs] of engSlots) {
+      const engReq = reqs.find(r => r.isEnglish)!;
+      const seatIdxs = slotIndicesMap.get(slotKey) ?? [];
+      if (seatIdxs.length === 0) continue;
+      const engPeriods = rawSeats[seatIdxs[0]].periods;
+      const pool = getEligibleForReq(eligibleTeachers, subjectCtx, engReq);
+
+      for (const cand of pool) {
+        const present = slotSeatTeacherIds(slotKey);
+        if (present.has(cand.id)) {
+          protectedSlotTeachers.add(`${slotKey}__${cand.id}`);
+          engAssignedCount.set(cand.id, (engAssignedCount.get(cand.id) ?? 0) + 1);
+          continue;
+        }
+        const st = teacherMap.get(cand.id)!;
+        const maxSessions = Math.max(1, Math.floor((st.target + 0.6) / engPeriods));
+        const used = engAssignedCount.get(cand.id) ?? 0;
+        if (used >= maxSessions) continue;
+
+        const freeIdx = seatIdxs.find(idx => !seatAssignments[idx]);
+        if (freeIdx === undefined) break;
+        seatAssignments[freeIdx] = st.id;
+        st.assigned += rawSeats[freeIdx].periods;
+        st.slots.add(slotKey);
+        if (rawSeats[freeIdx].role === 'HALLWAY') st.hallwayCount++;
+        else st.roomCount++;
+        protectedSlotTeachers.add(`${slotKey}__${st.id}`);
+        engAssignedCount.set(st.id, used + 1);
+      }
+    }
+
+    // 1.5b. Các môn còn lại: bắt buộc ít nhất 01 GV bộ môn (ưu tiên dạy khối 9/7,6 hoặc khối đang thi)
+    const nonEngSlots = Array.from(subjectCtx.reqsBySlotKey.entries())
+      .filter(([sk, reqs]) => reqs.some(r => !r.isEnglish) && slotIndicesMap.has(sk))
+      .sort((a, b) => a[0].localeCompare(b[0]));
+
+    for (const [slotKey, reqs] of nonEngSlots) {
+      const seatIdxs = slotIndicesMap.get(slotKey) ?? [];
+      if (seatIdxs.length === 0) continue;
+      for (const req of reqs) {
+        if (req.isEnglish) continue;
+        const pool = getEligibleForReq(eligibleTeachers, subjectCtx, req);
+        if (pool.length === 0) continue;
+        const poolMap = new Map(pool.map(p => [p.id, p]));
+        const present = slotSeatTeacherIds(slotKey);
+        const already = Array.from(present).filter(id => poolMap.has(id));
+        if (already.length >= req.minCount) {
+          for (const id of already) protectedSlotTeachers.add(`${slotKey}__${id}`);
+          continue;
+        }
+        const need = req.minCount - already.length;
+        for (let k = 0; k < need; k++) {
+          const curPresent = slotSeatTeacherIds(slotKey);
+          const ranked = pool
+            .filter(p => !curPresent.has(p.id))
+            .map(p => ({ p, st: teacherMap.get(p.id)! }))
+            .sort((a, b) => {
+              // Ưu tiên đúng khối trước, rồi ưu tiên người đang thiếu tiết nhất
+              if (b.p.priority !== a.p.priority) return b.p.priority - a.p.priority;
+              const da = a.st.target - a.st.assigned;
+              const db = b.st.target - b.st.assigned;
+              if (Math.abs(db - da) > 1e-6) return db - da;
+              return a.st.id.localeCompare(b.st.id);
+            });
+          if (ranked.length === 0) break;
+          const freeIdx = seatIdxs.find(idx => !seatAssignments[idx]);
+          if (freeIdx === undefined) break;
+          const chosen = ranked[0].st;
+          seatAssignments[freeIdx] = chosen.id;
+          chosen.assigned += rawSeats[freeIdx].periods;
+          chosen.slots.add(slotKey);
+          if (rawSeats[freeIdx].role === 'HALLWAY') chosen.hallwayCount++;
+          else chosen.roomCount++;
+          protectedSlotTeachers.add(`${slotKey}__${chosen.id}`);
+        }
+      }
+    }
+  }
+
   // Đếm ghế theo slot để xử lý slot đông người trước
   const slotDemand = new Map<string, number>();
   for (const s of rawSeats) {
@@ -746,7 +1081,7 @@ function solveCampusSeats(
 
   const orderedIndices = rawSeats
     .map((_, idx) => idx)
-    .filter(idx => !lockedSeats.has(idx))
+    .filter(idx => !lockedSeats.has(idx) && !seatAssignments[idx])
     .sort((a, b) => {
       const sa = rawSeats[a];
       const sb = rawSeats[b];
@@ -839,13 +1174,20 @@ function solveCampusSeats(
     incSlot(rawSeats[i].slotKey, seatAssignments[i]);
   }
 
-  // 3. Tối ưu cục bộ (1-seat transfer & 2-seat swap) để ép sai số xuống cực tiểu
+  const isProtectedSeat = (idx: number): boolean => {
+    const tId = seatAssignments[idx];
+    if (!tId) return false;
+    return protectedSlotTeachers.has(`${rawSeats[idx].slotKey}__${tId}`);
+  };
+
+  // 3. Tối ưu cục bộ (1-seat transfer & 2-seat swap) để ép sai số xuống cực tiểu (giữ nguyên GV chuyên môn/Tiếng Anh)
   const unlockedIndices = rawSeats.map((_, i) => i).filter(i => !lockedSeats.has(i));
   for (let pass = 0; pass < 35; pass++) {
     let improved = false;
 
     // 3a. Thử chuyển 1 ghế từ GV thừa tiết sang GV thiếu tiết (chỉ khi GV nhận đang rảnh slot đó)
     for (const i of unlockedIndices) {
+      if (isProtectedSeat(i)) continue;
       const seat = rawSeats[i];
       const curId = seatAssignments[i];
       const curT = teacherMap.get(curId)!;
@@ -901,6 +1243,7 @@ function solveCampusSeats(
         const tjId = seatAssignments[j];
         if (tiId === tjId) continue;
         const tj = teacherMap.get(tjId)!;
+        if (si.slotKey !== sj.slotKey && (isProtectedSeat(i) || isProtectedSeat(j))) continue;
 
         // Kiểm tra trùng slot sau khi đổi (trừ trường hợp hai ghế cùng 1 slot)
         if (si.slotKey !== sj.slotKey) {
@@ -1079,7 +1422,8 @@ function solveCampusSeats(
 function solveThptSeats(
   rawSeats: RawSeat[],
   eligibleTeachers: Array<{ id: string; name: string; target: number }>,
-  manualOverrides?: Record<string, string>
+  manualOverrides?: Record<string, string>,
+  subjectCtx?: SubjectConstraintsContext
 ): Ck1Seat[] {
   const teacherMap = new Map<string, SolverTeacher>();
   const teachersList: SolverTeacher[] = eligibleTeachers.map(t => {
@@ -1219,6 +1563,136 @@ function solveThptSeats(
     }
   }
 
+  // 1.5. Đặt trước GV Tiếng Anh (tối đa) & 01 GV chuyên môn cho từng môn (ưu tiên dạy K12 / đúng khối thi).
+  // BẢO TOÀN TUYỆT ĐỐI M2 ⊆ M1: nếu GV chuyên môn được đặt ở M2 thì tự động đặt luôn ở M1 cùng buổi!
+  const protectedSlotTeachers = new Set<string>(); // `${slotKey}__${tId}`
+  if (subjectCtx) {
+    // 1.5a. Tiếng Anh trước (cả K11,12 sáng lẫn K10 chiều; ưu tiên buổi đông ghế hơn trước)
+    const engEntries: Array<{ g: ThptSessionGroup; seatIdxs: number[]; slotKey: string; req: SlotSubjectRequirement }> = [];
+    for (const g of sessions) {
+      for (const idxs of [g.m1Indices, g.m2Indices]) {
+        if (idxs.length === 0) continue;
+        const sk = rawSeats[idxs[0]].slotKey;
+        const req = (subjectCtx.reqsBySlotKey.get(sk) ?? []).find(r => r.isEnglish);
+        if (req) engEntries.push({ g, seatIdxs: idxs, slotKey: sk, req });
+      }
+    }
+    engEntries.sort((a, b) => b.seatIdxs.length - a.seatIdxs.length || a.slotKey.localeCompare(b.slotKey));
+
+    const engUsed = new Map<string, number>();
+    for (const entry of engEntries) {
+      const { g, seatIdxs, slotKey, req } = entry;
+      const isM2 = rawSeats[seatIdxs[0]].slotIndexInSession === 2;
+      const engPeriods = rawSeats[seatIdxs[0]].periods;
+      const pool = getEligibleForReq(eligibleTeachers, subjectCtx, req);
+
+      for (const cand of pool) {
+        const alreadyInSlot = isM2 ? hasInM2(g, cand.id) : hasInM1(g, cand.id);
+        if (alreadyInSlot) {
+          protectedSlotTeachers.add(`${slotKey}__${cand.id}`);
+          engUsed.set(cand.id, (engUsed.get(cand.id) ?? 0) + 1);
+          continue;
+        }
+        const st = teacherMap.get(cand.id)!;
+        const maxSessions = Math.max(1, Math.floor((st.target + 0.6) / engPeriods));
+        const used = engUsed.get(cand.id) ?? 0;
+        if (used >= maxSessions) continue;
+
+        const freeIdx = seatIdxs.find(idx => !seatAssignments[idx]);
+        if (freeIdx === undefined) break;
+        if (isM2 && !hasInM1(g, st.id)) {
+          const freeM1 = g.m1Indices.find(idx => !seatAssignments[idx]);
+          if (freeM1 === undefined) continue;
+          assignSeat(freeM1, st.id);
+          protectedSlotTeachers.add(`${rawSeats[freeM1].slotKey}__${st.id}`);
+        }
+        assignSeat(freeIdx, st.id);
+        protectedSlotTeachers.add(`${slotKey}__${st.id}`);
+        engUsed.set(st.id, used + 1);
+      }
+    }
+
+    // 1.5b. Các môn còn lại: xếp M2 trước M1 để nếu GV trực đề M2 thì bắt buộc có mặt ở M1 cùng buổi (giữ M2 ⊆ M1)
+    const slotWork: Array<{ g: ThptSessionGroup; seatIdxs: number[]; slotKey: string; isM2: boolean; reqs: SlotSubjectRequirement[] }> = [];
+    for (const g of sessions) {
+      if (g.m2Indices.length > 0) {
+        const sk = rawSeats[g.m2Indices[0]].slotKey;
+        const reqs = (subjectCtx.reqsBySlotKey.get(sk) ?? []).filter(r => !r.isEnglish);
+        if (reqs.length > 0) slotWork.push({ g, seatIdxs: g.m2Indices, slotKey: sk, isM2: true, reqs });
+      }
+      if (g.m1Indices.length > 0) {
+        const sk = rawSeats[g.m1Indices[0]].slotKey;
+        const reqs = (subjectCtx.reqsBySlotKey.get(sk) ?? []).filter(r => !r.isEnglish);
+        if (reqs.length > 0) slotWork.push({ g, seatIdxs: g.m1Indices, slotKey: sk, isM2: false, reqs });
+      }
+    }
+    // Ưu tiên M2 trước rồi tới M1; trong M2/M1 ưu tiên môn ít GV dạy trước (vd Sinh 1 GV, GDKT&PL 1 GV)
+    slotWork.sort((a, b) => (a.isM2 === b.isM2 ? a.slotKey.localeCompare(b.slotKey) : a.isM2 ? -1 : 1));
+
+    for (const work of slotWork) {
+      const { g, seatIdxs, slotKey, isM2, reqs } = work;
+      for (const req of reqs) {
+        const pool = getEligibleForReq(eligibleTeachers, subjectCtx, req);
+        if (pool.length === 0) continue;
+        const poolIds = new Set(pool.map(p => p.id));
+
+        const countPresent = () => {
+          const map = isM2 ? g.m2SeatByTeacher : g.m1SeatByTeacher;
+          return Array.from(map.keys()).filter(id => poolIds.has(id));
+        };
+        const already = countPresent();
+        if (already.length >= req.minCount) {
+          for (const id of already) {
+            protectedSlotTeachers.add(`${slotKey}__${id}`);
+            if (isM2 && g.m1Indices.length > 0) {
+              protectedSlotTeachers.add(`${rawSeats[g.m1Indices[0]].slotKey}__${id}`);
+            }
+          }
+          continue;
+        }
+        const need = req.minCount - already.length;
+        for (let k = 0; k < need; k++) {
+          const freeIdx = seatIdxs.find(idx => !seatAssignments[idx]);
+          if (freeIdx === undefined) break;
+          const ranked = pool
+            .filter(p => (isM2 ? !hasInM2(g, p.id) : !hasInM1(g, p.id)))
+            .map(p => ({ p, st: teacherMap.get(p.id)! }))
+            .sort((a, b) => {
+              // Ưu tiên 1: đúng khối (dạy K12 trước K11, dạy K10 trước K11/12)
+              if (b.p.priority !== a.p.priority) return b.p.priority - a.p.priority;
+              // Ưu tiên 2: nếu là M2 thì ưu tiên người ĐÃ có mặt ở M1 trước
+              if (isM2) {
+                const aInM1 = hasInM1(g, a.st.id) ? 1 : 0;
+                const bInM1 = hasInM1(g, b.st.id) ? 1 : 0;
+                if (bInM1 !== aInM1) return bInM1 - aInM1;
+              }
+              // Ưu tiên 3: đang thiếu nhiều tiết hơn (tránh vượt target)
+              const da = a.st.target - a.st.assigned;
+              const db = b.st.target - b.st.assigned;
+              if (Math.abs(db - da) > 1e-6) return db - da;
+              return a.st.id.localeCompare(b.st.id);
+            });
+          if (ranked.length === 0) break;
+
+          let picked: SolverTeacher | null = null;
+          for (const cand of ranked) {
+            if (isM2 && !hasInM1(g, cand.st.id)) {
+              const freeM1 = g.m1Indices.find(idx => !seatAssignments[idx]);
+              if (freeM1 === undefined) continue;
+              assignSeat(freeM1, cand.st.id);
+              protectedSlotTeachers.add(`${rawSeats[freeM1].slotKey}__${cand.st.id}`);
+            }
+            picked = cand.st;
+            break;
+          }
+          if (!picked) break;
+          assignSeat(freeIdx, picked.id);
+          protectedSlotTeachers.add(`${slotKey}__${picked.id}`);
+        }
+      }
+    }
+  }
+
   const sortSeatsDesc = (indices: number[]) =>
     indices
       .filter(idx => !seatAssignments[idx])
@@ -1311,15 +1785,20 @@ function solveThptSeats(
     }
   }
 
-  // Kiểm tra helper: chỉ cho phép các nước đi BẢO TOÀN TUYỆT ĐỐI M2 ⊆ M1
+  // Kiểm tra helper: chỉ cho phép các nước đi BẢO TOÀN TUYỆT ĐỐI M2 ⊆ M1 và giữ nguyên GV trực đề/Tiếng Anh
+  const isProtected = (seatIdx: number): boolean => {
+    const tId = seatAssignments[seatIdx];
+    if (!tId) return false;
+    return protectedSlotTeachers.has(`${rawSeats[seatIdx].slotKey}__${tId}`);
+  };
   const getSingleUnlockedM1 = (g: ThptSessionGroup, tId: string): number | null => {
     const arr = g.m1SeatByTeacher.get(tId);
-    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0])) return null;
+    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0]) || isProtected(arr[0])) return null;
     return arr[0];
   };
   const getSingleUnlockedM2 = (g: ThptSessionGroup, tId: string): number | null => {
     const arr = g.m2SeatByTeacher.get(tId);
-    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0])) return null;
+    if (!arr || arr.length !== 1 || lockedSeats.has(arr[0]) || isProtected(arr[0])) return null;
     return arr[0];
   };
 
@@ -1331,7 +1810,7 @@ function solveThptSeats(
     for (const g of sessions) {
       if (g.m2Indices.length === 0) continue;
       for (const i of g.m2Indices) {
-        if (lockedSeats.has(i)) continue;
+        if (lockedSeats.has(i) || isProtected(i)) continue;
         const uId = seatAssignments[i];
         if (!uId) continue;
         const u = teacherMap.get(uId)!;
@@ -1363,7 +1842,7 @@ function solveThptSeats(
     // 3b. Trong cùng buổi: chuyển 1 suất M1_ONLY (không có M2) từ u sang v đang rảnh buổi đó
     for (const g of sessions) {
       for (const i of g.m1Indices) {
-        if (lockedSeats.has(i)) continue;
+        if (lockedSeats.has(i) || isProtected(i)) continue;
         const uId = seatAssignments[i];
         if (!uId || hasInM2(g, uId)) continue;
         const u = teacherMap.get(uId)!;
@@ -1733,6 +2212,7 @@ function parseClassNumericSuffix(className: string): number {
 function buildThcsCampusPlan(
   campusKey: 'THCSDBK' | 'THCSTK',
   classes: ClassGroup[],
+  slots: Array<{ classId: string; subjectId?: string; teacherId?: string }>,
   teachers: Teacher[],
   proctoringMap: ExamProctoringPeriodsMap,
   manualOverrides?: Record<string, string>
@@ -1838,7 +2318,18 @@ function buildThcsCampusPlan(
   }
 
   const eligible = getEligibleTeachers(teachers, campusKey, proctoringMap);
-  const solvedSeats = solveCampusSeats(campusKey, rawSeats, eligible, manualOverrides);
+  const expertiseByTeacher = buildTeacherExpertiseMap(teachers, classes, slots);
+  const reqsBySlotKey = new Map<string, SlotSubjectRequirement[]>();
+  for (const shift of ['K8_9', 'K6_7'] as const) {
+    const session: Ck1Session = shift === 'K8_9' ? 'Sáng' : 'Chiều';
+    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+      const slotKey = `${campusKey}_${sub.dateStr}_${session}_M${sub.slotIndexInSession}`;
+      reqsBySlotKey.set(slotKey, buildThcsSlotRequirements(sub.key, shift));
+    }
+  }
+  const subjectCtx: SubjectConstraintsContext = { expertiseByTeacher, reqsBySlotKey };
+
+  const solvedSeats = solveCampusSeats(campusKey, rawSeats, eligible, manualOverrides, subjectCtx);
   const seatById = new Map(solvedSeats.map(s => [s.seatId, s]));
 
   const thcsRooms: Ck1ThcsRoomRow[] = allMetas.map(rm => {
@@ -1853,18 +2344,37 @@ function buildThcsCampusPlan(
     };
   });
 
+  const thcsSubjectCoverageByShift: Record<'K8_9' | 'K6_7', Record<string, Ck1SubjectCoverageItem[]>> = {
+    K8_9: {},
+    K6_7: {},
+  };
+  for (const shift of ['K8_9', 'K6_7'] as const) {
+    const session: Ck1Session = shift === 'K8_9' ? 'Sáng' : 'Chiều';
+    for (const sub of CK1_THCS_SUBJECT_SLOTS) {
+      const slotKey = `${campusKey}_${sub.dateStr}_${session}_M${sub.slotIndexInSession}`;
+      const slotSeats = solvedSeats.filter(s => s.slotKey === slotKey);
+      thcsSubjectCoverageByShift[shift][sub.key] = computeSlotCoverage(
+        slotSeats,
+        reqsBySlotKey.get(slotKey) ?? [],
+        eligible,
+        subjectCtx
+      );
+    }
+  }
+
   const audit = computeCampusAudit(campusKey, solvedSeats, eligible);
   return {
     ...audit,
     thcsRooms,
     thcsK89Count: k89Count,
     thcsK67Count: k67Count,
+    thcsSubjectCoverageByShift,
   };
 }
 
 function buildThptCampusPlan(
   classes: ClassGroup[],
-  slots: Array<{ classId: string; subjectId?: string }>,
+  slots: Array<{ classId: string; subjectId?: string; teacherId?: string }>,
   teachers: Teacher[],
   proctoringMap: ExamProctoringPeriodsMap,
   thptRoomsMap: Ck1ThptRoomsMap,
@@ -2028,11 +2538,20 @@ function buildThptCampusPlan(
   }
 
   const eligible = getEligibleTeachers(teachers, 'THPTDBK', proctoringMap);
-  const solvedSeats = solveThptSeats(rawSeats, eligible, manualOverrides);
+  const expertiseByTeacher = buildTeacherExpertiseMap(teachers, classes, slots);
+  const reqsBySlotKey = new Map<string, SlotSubjectRequirement[]>();
+  for (const def of CK1_THPT_SLOT_DEFS) {
+    const slotKey = `THPT_${def.dateStr}_${def.session}_M${def.slotIndexInSession}`;
+    reqsBySlotKey.set(slotKey, buildThptSlotRequirements(def));
+  }
+  const subjectCtx: SubjectConstraintsContext = { expertiseByTeacher, reqsBySlotKey };
+
+  const solvedSeats = solveThptSeats(rawSeats, eligible, manualOverrides, subjectCtx);
 
   const rawThptSlots: Ck1ThptSlotComputed[] = metaList.map(m => {
     const slotSeats = solvedSeats.filter(s => s.seatId.startsWith(`${m.def.id}_`));
     const totalSlotPeriods = roundPeriods(slotSeats.reduce((sum, s) => sum + s.periods, 0));
+    const slotKey = `THPT_${m.def.dateStr}_${m.def.session}_M${m.def.slotIndexInSession}`;
     return {
       ...m,
       hallwayPeriodsEach: roundPeriods(m.hallwayMinutes / 45),
@@ -2040,6 +2559,12 @@ function buildThptCampusPlan(
       seats: slotSeats,
       leavingAfterM1: [],
       joiningAtM2: [],
+      subjectCoverage: computeSlotCoverage(
+        slotSeats,
+        reqsBySlotKey.get(slotKey) ?? [],
+        eligible,
+        subjectCtx
+      ),
     };
   });
 
@@ -2081,7 +2606,7 @@ export function generateCk1InvigilationPlan(params: {
   config: SchoolConfig;
   teachers: Teacher[];
   classes: ClassGroup[];
-  slots: Array<{ classId: string; subjectId?: string }>;
+  slots: Array<{ classId: string; subjectId?: string; teacherId?: string }>;
   proctoringMap: ExamProctoringPeriodsMap;
   thptRoomsMap?: Ck1ThptRoomsMap;
   studentsPerRoom?: number;
@@ -2103,6 +2628,7 @@ export function generateCk1InvigilationPlan(params: {
   const dbkPlan = buildThcsCampusPlan(
     'THCSDBK',
     params.classes,
+    params.slots,
     params.teachers,
     params.proctoringMap,
     params.manualOverrides
@@ -2110,6 +2636,7 @@ export function generateCk1InvigilationPlan(params: {
   const tkPlan = buildThcsCampusPlan(
     'THCSTK',
     params.classes,
+    params.slots,
     params.teachers,
     params.proctoringMap,
     params.manualOverrides
@@ -2252,7 +2779,7 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
 
   ws.columns = [
     { width: 14 },
-    { width: 22 },
+    { width: 27 },
     { width: 18 },
     { width: 42 },
     { width: 32 },
@@ -2311,17 +2838,30 @@ function buildThptSheet(wb: ExcelJS.Workbook, plan: Ck1CampusPlan, academicYear:
         diffText = parts.join('\n\n');
       }
 
-      ws.getCell(r, 1).value = `${sl.def.dayOfWeek}\n${sl.def.dateStr}`;
-      ws.getCell(r, 2).value = sl.def.gradeGroup === 'K11_12'
+      const covLines = (sl.subjectCoverage ?? [])
+        .filter(c => c.assignedTeachers.length > 0)
+        .map(c =>
+          c.isEnglish
+            ? `GV Tiếng Anh (${c.assignedTeachers.length}/${c.totalEligibleSubjectTeachers}): ${c.assignedTeachers.map(t => t.teacherName).join(', ')}`
+            : `GV trực đề ${c.label}: ${c.assignedTeachers.map(t => `${t.teacherName} (${t.taughtGradesLabel})`).join(', ')}`
+        );
+      const subjectCellBase = sl.def.gradeGroup === 'K11_12'
         ? `${sl.def.subjectLabel}\n(${roomTotal}P + ${sl.hallwayCount} HL = ${uniqueNames.length} GT)\nK11: ${sl.roomsK11}P | K12: ${sl.roomsK12}P`
         : `${sl.def.subjectLabel}\n(${roomTotal}P + ${sl.hallwayCount} HL = ${uniqueNames.length} GT)`;
+
+      ws.getCell(r, 1).value = `${sl.def.dayOfWeek}\n${sl.def.dateStr}`;
+      ws.getCell(r, 2).value = covLines.length > 0 ? `${subjectCellBase}\n${covLines.join('\n')}` : subjectCellBase;
       ws.getCell(r, 3).value = `${sl.def.timeDisplay}\n${sl.def.durationDisplay}`;
       ws.getCell(r, 4).value = teacherListText;
       ws.getCell(r, 5).value = diffText;
       ws.getCell(r, 6).value = sl.totalSlotPeriods;
 
+      const subjectCellText = String(ws.getCell(r, 2).value ?? '');
+      const subjectLines = subjectCellText
+        .split('\n')
+        .reduce((sum, ln) => sum + Math.max(1, Math.ceil(ln.length / 26)), 0);
       const diffLines = diffText.split('\n').length;
-      const lineCount = Math.max(uniqueNames.length, diffLines, 4);
+      const lineCount = Math.max(uniqueNames.length, diffLines, subjectLines, 4);
       ws.getRow(r).height = Math.max(42, lineCount * 14.5 + 8);
 
       for (let c = 1; c <= totalCols; c++) {
@@ -2444,6 +2984,35 @@ function buildThcsSheet(wb: ExcelJS.Workbook, sheetName: string, title: string, 
         if (r % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
         applyThinBorder(cell);
       }
+      r++;
+    }
+    const shiftKey: 'K8_9' | 'K6_7' = session === 'Sáng' ? 'K8_9' : 'K6_7';
+    const covMap = plan.thcsSubjectCoverageByShift?.[shiftKey];
+    if (covMap) {
+      ws.getCell(r, 1).value = 'GV chuyên môn /\nGV Anh trực nghe';
+      ws.getCell(r, 1).font = { name: 'Times New Roman', size: 8.5, bold: true, color: { argb: 'FF065F46' } };
+      ws.getCell(r, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+      ws.getCell(r, 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      applyThinBorder(ws.getCell(r, 1), 'FF6EE7B7');
+      let maxLines = 2;
+      CK1_THCS_SUBJECT_SLOTS.forEach((sub, idx) => {
+        const items = covMap[sub.key] ?? [];
+        const txt = items
+          .map(it =>
+            it.isEnglish
+              ? `Anh (${it.assignedTeachers.length}/${it.totalEligibleSubjectTeachers}):\n${it.assignedTeachers.map(t => t.teacherName).join('\n')}`
+              : it.assignedTeachers.map(t => `${t.teacherName} (${t.taughtGradesLabel})`).join('\n')
+          )
+          .join('\n');
+        maxLines = Math.max(maxLines, txt.split('\n').length);
+        const cell = ws.getCell(r, idx + 2);
+        cell.value = txt;
+        cell.font = { name: 'Times New Roman', size: 8.5, bold: false, color: { argb: 'FF064E3B' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+        cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+        applyThinBorder(cell, 'FF6EE7B7');
+      });
+      ws.getRow(r).height = Math.max(24, maxLines * 12.5 + 6);
       r++;
     }
     return r;
