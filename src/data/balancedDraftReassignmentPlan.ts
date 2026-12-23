@@ -33,9 +33,10 @@ export interface BalancedDraftTransferRule {
 }
 
 /**
- * Phương án Dự thảo HK2 tối ưu V4 — 65 dòng điều chuyển (0 / 101 GV thừa giờ):
+ * Phương án Dự thảo HK2 tối ưu V4.1 — 65 dòng điều chuyển (0 / 101 GV thừa giờ):
  * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 19/34 dòng chéo THPT → THCS (256t)
- * - Đợt 2 — Tuần 28 (36 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, Văn 6A9, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t) — KHÔNG có dòng đổi lẻ T29/T33
+ * - Đợt 2 — Tuần 28 (35 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t)
+ * - Không dạy chéo Ngữ văn 6A9: Cô Vân Nhi -> Cô Nguyễn Hiền Vi (cùng điểm THCS Tân Kiều, gom 6A7/6A8/6A9) từ T29 (7 tuần = 28t, đúng 0,0t); Thầy Nghĩa giữ 100% tại THCS ĐBK
  * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
  * - Quỹ Ôn thi TN THPT (17 GV): 600t → 613t (+13t / +2,2%)
  */
@@ -480,9 +481,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Quy mô lớp)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-v-tk-vi',
+    toTeacherId: 'tch-t-2',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Hiền Vi',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Thầy Trần Quốc Huy (nhường suất cho Cô Hiền Vi nhận Ngữ văn 6A9 cùng điểm TK)',
   },
   {
     id: 39,
@@ -492,9 +493,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-v-tk-vi',
+    toTeacherId: 'tch-t-2',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Hiền Vi',
+    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Thầy Trần Quốc Huy (nhường suất cho Cô Hiền Vi nhận Ngữ văn 6A9 cùng điểm TK)',
   },
   {
     id: 40,
@@ -711,9 +712,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'VAN',
     subjectLabel: 'Ngữ văn',
     fromTeacherId: 'tch-v-3',
-    toTeacherId: 'tch-v-2',
-    startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (32t): Cô Vân Nhi -> Thầy Trương Văn Nghĩa',
+    toTeacherId: 'tch-v-tk-vi',
+    startWeek: 29,
+    reason: 'Cùng điểm THCS Tân Kiều (0 dạy chéo), 7 tuần T29–T35 (28t): Cô Vân Nhi -> Cô Nguyễn Hiền Vi (gom 6A7/6A8/6A9, đúng 0,0t); Thầy Nghĩa giữ 100% tại ĐBK',
   },
   {
     id: 59,

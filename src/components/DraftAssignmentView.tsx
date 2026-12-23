@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v23_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v23_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v24_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v24_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -573,6 +573,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v23',
+        'docbinhkieu_draft_sandbox_v23_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v22',
         'docbinhkieu_draft_sandbox_v22_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v21',
@@ -1041,9 +1043,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án V4 — 65 Dòng (Gom Trọn Tuần 28 • Không Chia Lẻ T29/T33 • 0/101 GV Thừa Giờ)',
+    title: 'Đã Cập Nhật Phương Án V4.1 — 65 Dòng (0 Dạy Chéo Ngữ Văn 6A9 • 0/101 GV Thừa Giờ)',
     detail:
-      'Đợt 1 Tuần 19 (25 dòng, 0 đổi GVCN & môn thi tập trung, rút 19/34 dòng chéo THPT→THCS); Đợt 2 Tuần 28 (36 dòng: gom trọn 8 tuần T28–T35 cho 8A7–8A10 HĐTNHN, Toán 6A1/6A2, Văn 6A9, GDTC 6A7/6A8/8A7 — bỏ hết các dòng đổi lẻ T29/T33); riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, không thi CK2) để cân đúng 0,0t / -2,0t. Quỹ TN 613t (17 GV), đạt 0/101 GV thừa giờ.',
+      'Đợt 1 Tuần 19 (25 dòng, 0 đổi GVCN & môn thi tập trung); Đợt 2 Tuần 28 (35 dòng gom trọn 8 tuần 8A7–8A10 HĐTNHN, Toán 6A1/6A2, GDTC 6A7/6A8/8A7); Ngữ văn 6A9 giữ 100% tại THCS Tân Kiều (Cô Vân Nhi → Cô Nguyễn Hiền Vi, gom 6A7/6A8/6A9 từ Tuần 29 = 28t, đúng 0,0t; Thầy Nghĩa giữ 100% tại ĐBK); Mỹ thuật & Âm nhạc (4 dòng từ T30). Quỹ TN 613t (17 GV), 0/101 GV thừa giờ.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1685,9 +1687,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Phương Án V4 — 65 Dòng (Gom Trọn Tuần 28 • 0/101 GV Thừa Giờ)!',
+      title: 'Đã Khôi Phục Phương Án V4.1 — 65 Dòng (0 Dạy Chéo Ngữ Văn 6A9 • 0/101 GV Thừa Giờ)!',
       detail:
-        'Toàn bộ 65 dòng điều chuyển (T19: 25 dòng giữ nguyên 100% GVCN & môn chính; T28: 36 dòng gom trọn 8 tuần T28–T35 cho 8A7–8A10 HĐTNHN, Toán 6A1/6A2, Văn 6A9, GDTC 6A7/6A8/8A7; T30: 4 dòng Mỹ thuật/Âm nhạc; TN 17 GV = 613t) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 65 dòng điều chuyển (T19: 25 dòng; T28: 35 dòng gom trọn 8 tuần; T29: Ngữ văn 6A9 nội bộ THCS Tân Kiều Cô Vân Nhi → Cô Nguyễn Hiền Vi = 28t, Thầy Nghĩa giữ 100% tại ĐBK; T30: 4 dòng Mỹ thuật/Âm nhạc; TN 17 GV = 613t) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
       onShowToast('✓ Đã nạp lại phương án Dự thảo V4 — 65 dòng (0/101 GV thừa giờ)!');
