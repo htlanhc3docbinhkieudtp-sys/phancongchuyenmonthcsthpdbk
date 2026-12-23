@@ -67,6 +67,7 @@ import {
   loadExamProctoringPeriods,
   roundPeriods,
 } from './examProctoringPeriodsHelper';
+import { applyDraftPostAdjustmentRulesForWeek } from '../data/balancedDraftReassignmentPlan';
 
 const STAFF_BY_ID_MAP = new Map<string, Teacher>(
   officialStaffList.map((t) => [t.id, t])
@@ -1246,7 +1247,10 @@ export function getSlotsForWeek(
   const cnAdjusted = adjustCongNgheSlotsForWeek(khtnAdjusted, weekNumber);
   const lsdlAdjusted = adjustLsdlSlotsForWeek(cnAdjusted, weekNumber);
   const suThptAdjusted = adjustThptHistorySlotsForWeek(lsdlAdjusted, weekNumber);
-  return adjustTeacherAssignmentsForWeek(suThptAdjusted, weekNumber, isDraftContext);
+  const adjusted = adjustTeacherAssignmentsForWeek(suThptAdjusted, weekNumber, isDraftContext);
+  return isDraftContext
+    ? applyDraftPostAdjustmentRulesForWeek(adjusted, weekNumber, options?.teachers)
+    : adjusted;
 }
 
 /**

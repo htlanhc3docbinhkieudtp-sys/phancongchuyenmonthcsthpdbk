@@ -227,29 +227,29 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
 };
 
 /**
- * Mức tối đa Ôn thi tốt nghiệp THPT trong Bản Dự Thảo (80 dòng / 2 mốc T19 & T28):
- * - Rút Thầy Cao Văn Tùng khỏi danh sách TN (24t -> 0t)
- * - Chan hòa theo tỉ lệ số lớp 12 cho Toán (72/72/36 = 180t) và Ngữ văn Mức A (60/60/30 = 150t)
- * - Phân bổ quỹ TN cho 16 GV còn lại = 852 tiết (0/33 GV THPT thừa giờ)
+ * Mức tối ưu Ôn thi tốt nghiệp THPT trong Bản Dự Thảo V3 (69 dòng | 0 / 101 GV thừa giờ):
+ * - Giảm 101t ở 5 GV đang dư (Thơ 24→0, Lắm 48→15, Huỳnh 24→1, Ny 48→42, Sơn 24→9)
+ * - Tăng 114t bù cho 4 GV vừa rút sạch AI/GDĐP về đúng điểm trường (Trang 48→67, Rỡ 48→82, Tới 48→89, Thùy 24→44)
+ * - Giữ nguyên 8 GV TN còn lại → Tổng quỹ 17 GV = 613 tiết (+13t / +2,2% so với 600t chính thức)
  */
 export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
-  'tch-khtn-5': 0,   // Cao Văn Tùng (rút khỏi TN, nhận 11CB1 Sinh ở Tuần 28)
-  'tch-ls-7': 68,    // Ngô Anh Tuấn
-  'tch-t-1': 72,     // Nguyễn Văn Tới (2 lớp 12 -> +24t)
-  'tch-t-6': 72,     // Lê Văn Toàn (2 lớp 12 -> +24t)
-  'tch-ls-5': 60,    // Trần Văn Rỡ
-  'tch-ls-6': 60,    // Trần Phước Hòa
-  'tch-ls-4': 60,    // Nguyễn Thị Bé Trang
-  'tch-v-1': 60,     // Tô Thị Lắm (2 lớp 12 -> +12t)
-  'tch-v-5': 60,     // Lê Thị Mỹ Ny (2 lớp 12 -> +12t)
-  'tch-t-7': 36,     // Võ Thị Ngọc Hương (1 lớp 12 -> +12t)
-  'tch-v-6': 30,     // Trương Thị Mỹ Duyên (1 lớp 12 -> +6t)
-  'tch-khtn-3': 60,  // Phạm Biên Thùy
-  'tch-av-2': 60,    // Nguyễn Trung Hiếu
-  'tch-ls-8': 60,    // Phạm Nguyễn Văn Trường
-  'tch-khtn-7': 36,  // Phan Thị Ngọc Thơ
-  'tch-ls-2': 34,    // Trịnh Văn Sơn
-  'tch-khtn-1': 24,  // Bùi Kim Huỳnh
+  'tch-khtn-7': 0,   // Phan Thị Ngọc Thơ (24 -> 0, -24t)
+  'tch-v-1': 15,     // Tô Thị Lắm (48 -> 15, -33t)
+  'tch-khtn-1': 1,   // Bùi Kim Huỳnh (24 -> 1, -23t)
+  'tch-v-5': 42,     // Lê Thị Mỹ Ny (48 -> 42, -6t)
+  'tch-ls-2': 9,     // Trịnh Văn Sơn (24 -> 9, -15t)
+  'tch-ls-4': 67,    // Nguyễn Thị Bé Trang (48 -> 67, +19t)
+  'tch-ls-5': 82,    // Trần Văn Rỡ (48 -> 82, +34t)
+  'tch-t-1': 89,     // Nguyễn Văn Tới (48 -> 89, +41t)
+  'tch-khtn-3': 44,  // Phạm Biên Thùy (24 -> 44, +20t)
+  'tch-khtn-5': 24,  // Cao Văn Tùng (giữ nguyên)
+  'tch-av-2': 24,    // Nguyễn Trung Hiếu (giữ nguyên)
+  'tch-ls-8': 24,    // Phạm Nguyễn Văn Trường (giữ nguyên)
+  'tch-ls-6': 48,    // Trần Phước Hòa (giữ nguyên)
+  'tch-ls-7': 48,    // Ngô Anh Tuấn (giữ nguyên)
+  'tch-v-6': 24,     // Trương Thị Mỹ Duyên (giữ nguyên)
+  'tch-t-6': 48,     // Lê Văn Toàn (giữ nguyên)
+  'tch-t-7': 24,     // Võ Thị Ngọc Hương (giữ nguyên)
 };
 
 export function applyDraftOptimizedTnPeriods(

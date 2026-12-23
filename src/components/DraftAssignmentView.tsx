@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v21_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v21_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v22_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v22_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -549,7 +549,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // Helper to create the balanced 80-row Draft Plan (2 milestones T19 & T28, built on live Số tiết thực dạy)
+  // Helper to create the balanced 69-row V3 Draft Plan (T19: 24 dòng, T28–T33: 45 dòng, 0/101 GV thừa giờ)
   const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
     const cleanDraft = createCleanDraftFromActual();
     return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
@@ -567,12 +567,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v19 cache or balanced 80-row plan)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v22 cache or balanced 69-row V3 plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v21',
+        'docbinhkieu_draft_sandbox_v21_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v20',
         'docbinhkieu_draft_sandbox_v20_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v19',
@@ -803,7 +805,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v21: persist balanced 80-row draft (2 mốc T19 & T28) + 852t TN + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v22: persist balanced 69-row V3 draft (T19: 24, T28–T33: 45, 0/101 surplus) + 613t TN + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
@@ -832,7 +834,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo cân đối 80 dòng (2 mốc Tuần 19 & Tuần 28, AI T19–T30, TN 852t)',
+              'Áp dụng phương án Dự thảo V3 — 69 dòng (T19: 24, T28–T33: 45 • Rút 19/34 dòng chéo • TN 613t • 0/101 GV thừa giờ)',
               projected
             );
           }
@@ -1037,9 +1039,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án Chốt 80 Dòng (2 Mốc Tuần 19 & Tuần 28 • AI T19–T30 • TN 852t)',
+    title: 'Đã Cập Nhật Phương Án V3 — 69 Dòng (0/101 GV Thừa Giờ • Rút 19/34 Dòng Chéo • TN 613t)',
     detail:
-      'Gom gọn toàn trường theo đúng 2 mốc Tuần 19 (52 dòng, gồm 12CB3 HĐTNHN sang Thầy Lê Cao Toàn) & Tuần 28 (28 dòng); rút Thầy Cao Văn Tùng khỏi Ôn thi TN (nhận 11CB1 Sinh); chan hòa TN Toán (72/72/36) & Ngữ văn Mức A (60/60/30) = 852t (0/33 GV THPT thừa giờ), giữ quỹ âm 3 GV Anh dự phòng hộ sản và đảm bảo đúng chuyên môn Sử–Địa–GDCD tại THCS ĐBK.',
+      'Giữ nguyên 100% GVCN và 0 đổi môn kiểm tra tập trung ở Tuần 19 (24 dòng: rút 10/14 dòng về THCS Tân Kiều, 9/20 dòng về THCS ĐBK); Đợt 2 Tuần 28–33 (45 dòng gồm 34 dòng T28 và 11 dòng tinh chỉnh T29–T33); Ôn thi TN THPT 613t / 17 GV (+13t so với hiện hành). Toàn trường đạt 0/101 GV thừa giờ.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1647,7 +1649,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     }
   };
 
-  // 2c. ACTION: Restore the 80-row balanced plan (2 mốc T19 & T28) + 852t TN + 3 rounds of proctoring
+  // 2c. ACTION: Restore the 69-row V3 zero-surplus plan (T19: 24, T28–T33: 45) + 613t TN + 3 rounds of proctoring
   const handleResetToBalancedPlan = () => {
     const balancedDraft = createBalancedReassignmentDraftPlan();
     const balancedGddp = getBalancedDraftGddpMap();
@@ -1676,17 +1678,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo chốt 80 dòng (2 mốc T19 & T28, AI T19–T30, TN 852t & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo V3 — 69 dòng (T19: 24, T28–T33: 45, TN 613t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Đúng Phương Án Chốt 80 Dòng (2 Mốc T19 & T28) & 852t Ôn Thi TN!',
+      title: 'Đã Khôi Phục Phương Án V3 — 69 Dòng (0/101 GV Thừa Giờ • TN 613t)!',
       detail:
-        'Toàn bộ 80 dòng điều chuyển (Tuần 19: 52 dòng gồm 12CB3 sang Thầy Lê Cao Toàn; Tuần 28: 28 dòng gồm 11CB1 Sinh sang Thầy Tùng; giữ quỹ âm 3 GV Anh dự phòng hộ sản; TN 16 GV = 852t) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 69 dòng điều chuyển (T19: 24 dòng giữ nguyên 100% GVCN & môn chính, rút 19/34 dòng chéo THPT→THCS; T28–T33: 45 dòng tinh chỉnh triệt tiêu thừa giờ; TN 17 GV = 613t) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
-      onShowToast('✓ Đã nạp lại phương án Dự thảo chốt 80 dòng (2 mốc Tuần 19 & Tuần 28)!');
+      onShowToast('✓ Đã nạp lại phương án Dự thảo V3 — 69 dòng (0/101 GV thừa giờ)!');
     }
   };
 
@@ -2525,14 +2527,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Restore 80-row balanced draft plan */}
+            {/* Restore 69-row V3 zero-surplus draft plan */}
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án chốt 80 dòng theo 2 mốc Tuần 19 & Tuần 28 (kèm 852t Ôn thi TN & 3 đợt Coi KT)"
+              title="Áp dụng lại toàn bộ phương án V3 — 69 dòng (T19: 24, T28–T33: 45, TN 613t, 0/101 GV thừa giờ & 3 đợt Coi KT)"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Phương Án 80 Dòng</span>
+              <span>Nạp Phương Án 69 Dòng V3</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
@@ -4647,7 +4649,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
                   </h3>
                   <p className="text-[11px] text-blue-200">
-                    Gom theo từng Giáo viên • Đầy đủ lớp bàn giao/nhận mới, AI T19–T30, Ôn thi TN (852t) & Quỹ dự phòng hộ sản Tiếng Anh
+                    Gom theo từng Giáo viên • Phương án V3 (69 dòng, 0/101 GV thừa giờ) • Ôn thi TN 613t / 17 GV
                   </p>
                 </div>
               </div>
@@ -4691,7 +4693,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               </div>
               <div className="text-[11px] font-semibold text-slate-600">
                 Tổng mục đổi lớp: <b className="text-blue-700">{schoolWideComparisonReport.transfers.length}</b> • Ôn TN:{' '}
-                <b className="text-purple-700">852t / 16 GV</b>
+                <b className="text-purple-700">613t / 17 GV</b>
               </div>
             </div>
 
