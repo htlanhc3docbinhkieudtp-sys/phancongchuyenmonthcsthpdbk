@@ -985,26 +985,31 @@ function solveCampusSeats(
   };
 
   if (subjectCtx) {
-    // 1.5a. Tiếng Anh trước (ưu tiên buổi đông phòng hơn trước)
+    // 1.5a. Tiếng Anh trước (2 lượt): lượt 1 bảo đảm MỖI ca thi đều có ít nhất minCount GV Tiếng Anh,
+    // lượt 2 phân bổ phần định mức Tiếng Anh còn lại (ưu tiên buổi đông phòng hơn trước)
     const engSlots = Array.from(subjectCtx.reqsBySlotKey.entries())
       .filter(([sk, reqs]) => reqs.some(r => r.isEnglish) && slotIndicesMap.has(sk))
       .sort((a, b) => (slotIndicesMap.get(b[0])?.length ?? 0) - (slotIndicesMap.get(a[0])?.length ?? 0) || a[0].localeCompare(b[0]));
 
     const engAssignedCount = new Map<string, number>();
-    for (const [slotKey, reqs] of engSlots) {
-      const engReq = reqs.find(r => r.isEnglish)!;
-      const seatIdxs = slotIndicesMap.get(slotKey) ?? [];
-      if (seatIdxs.length === 0) continue;
+    const assignEngForSlot = (slotKey: string, engReq: SlotSubjectRequirement, seatIdxs: number[], limitToMin: boolean) => {
       const engPeriods = rawSeats[seatIdxs[0]].periods;
       const pool = getEligibleForReq(eligibleTeachers, subjectCtx, engReq);
+      const presentNow = slotSeatTeacherIds(slotKey);
+      const poolIds = new Set(pool.map(p => p.id));
+      let alreadyCount = 0;
+      for (const id of presentNow) {
+        if (poolIds.has(id)) {
+          protectedSlotTeachers.add(`${slotKey}__${id}`);
+          alreadyCount++;
+        }
+      }
+      if (limitToMin && alreadyCount >= engReq.minCount) return;
 
       for (const cand of pool) {
+        if (limitToMin && alreadyCount >= engReq.minCount) break;
         const present = slotSeatTeacherIds(slotKey);
-        if (present.has(cand.id)) {
-          protectedSlotTeachers.add(`${slotKey}__${cand.id}`);
-          engAssignedCount.set(cand.id, (engAssignedCount.get(cand.id) ?? 0) + 1);
-          continue;
-        }
+        if (present.has(cand.id)) continue;
         const st = teacherMap.get(cand.id)!;
         const maxSessions = Math.max(1, Math.floor((st.target + 0.6) / engPeriods));
         const used = engAssignedCount.get(cand.id) ?? 0;
@@ -1019,7 +1024,23 @@ function solveCampusSeats(
         else st.roomCount++;
         protectedSlotTeachers.add(`${slotKey}__${st.id}`);
         engAssignedCount.set(st.id, used + 1);
+        alreadyCount++;
       }
+    };
+
+    // Lượt 1: đảm bảo mỗi ca thi có đủ minCount GV Tiếng Anh
+    for (const [slotKey, reqs] of engSlots) {
+      const engReq = reqs.find(r => r.isEnglish)!;
+      const seatIdxs = slotIndicesMap.get(slotKey) ?? [];
+      if (seatIdxs.length === 0) continue;
+      assignEngForSlot(slotKey, engReq, seatIdxs, true);
+    }
+    // Lượt 2: phân bổ tiếp các GV Tiếng Anh còn dư định mức vào các ca đông phòng hơn
+    for (const [slotKey, reqs] of engSlots) {
+      const engReq = reqs.find(r => r.isEnglish)!;
+      const seatIdxs = slotIndicesMap.get(slotKey) ?? [];
+      if (seatIdxs.length === 0) continue;
+      assignEngForSlot(slotKey, engReq, seatIdxs, false);
     }
 
     // 1.5b. Các môn còn lại: bắt buộc ít nhất 01 GV bộ môn (ưu tiên dạy khối 9/7,6 hoặc khối đang thi)

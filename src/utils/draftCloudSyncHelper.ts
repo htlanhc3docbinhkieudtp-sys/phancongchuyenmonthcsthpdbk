@@ -14,8 +14,8 @@ export const DRAFT_COLLECTION_NAME = 'draft_assignments';
 export const DRAFT_ACTIVE_DOC_ID = 'draft_active_plan';
 export const OFFICIAL_GDDP_AI_DOC_ID = 'official_gddp_ai_plan';
 export const DRAFT_WEEK_BATCHES_SUBCOLLECTION = 'week_batches';
-export const DRAFT_CLOUD_VERSION = 26;
-export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v26';
+export const DRAFT_CLOUD_VERSION = 27;
+export const DRAFT_LOCAL_CACHE_KEY = 'docbinhkieu_draft_sandbox_cloud_cache_v27';
 
 export interface KeptIndexRange {
   s: number;
@@ -71,6 +71,9 @@ export function stripUndefined<T>(value: T): T {
  * Compact a TimetableSlot safely without undefined fields to keep Firestore document size small
  */
 export function compactSlot(slot: TimetableSlot): TimetableSlot {
+  const rawName = slot.teacherName || '';
+  const isNguyenQuocTan =
+    slot.teacherId === 'tch-ls-10' || /nguyễn\s+quốc\s+t[aấâ]n/i.test(rawName);
   const compacted: TimetableSlot = {
     id: slot.id || `${slot.classId || 'cls'}_${slot.dayOfWeek ?? 2}_${slot.session || 'SANG'}_${slot.period ?? 1}`,
     classId: slot.classId || '',
@@ -81,8 +84,8 @@ export function compactSlot(slot: TimetableSlot): TimetableSlot {
     subjectId: slot.subjectId || '',
     subjectName: slot.subjectName || '',
     teacherId: slot.teacherId || '',
-    teacherName: slot.teacherName || '',
-    teacherCode: slot.teacherCode || '',
+    teacherName: isNguyenQuocTan ? 'Nguyễn Quốc Tân' : rawName,
+    teacherCode: isNguyenQuocTan ? 'Tân.NQ' : (slot.teacherCode || ''),
   };
   if (slot.room && slot.room.trim() !== '') {
     compacted.room = slot.room;

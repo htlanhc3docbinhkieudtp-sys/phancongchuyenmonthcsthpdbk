@@ -34,9 +34,10 @@ export interface BalancedDraftTransferRule {
 }
 
 /**
- * Phương án Dự thảo HK2 tối ưu V5.2 — 78 dòng điều chuyển (0 / 101 GV thừa giờ):
+ * Phương án Dự thảo HK2 tối ưu V5.3 — 80 dòng điều chuyển (0 / 101 GV thừa giờ):
  * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 22/34 dòng chéo THPT → THCS (thêm 8A1–8A3 AI về nội bộ THCS ĐBK)
- * - Đợt 2 — Tuần 28 (35 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t)
+ * - Đợt 2 — Tuần 28 (37 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, GDTC 6A7/6A8/8A7/9A1/9A2, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t)
+ * - Đổi GDTC (Lê Văn Nguyên ↔ Lê Ngọc Ẩn từ T28, cân đúng 32t ↔ 32t): thầy Nguyên (thoái hóa cột sống) không dạy 6A7/6A8 ở Tân Kiều; thầy Ẩn thay 6A7/6A8 từ Cô Điệp, đổi lại thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK
  * - Không dạy chéo Ngữ văn 6A9: Cô Vân Nhi -> Cô Nguyễn Hiền Vi (cùng điểm THCS Tân Kiều, gom 6A7/6A8/6A9) từ T29 (7 tuần = 28t, đúng 0,0t); Thầy Nghĩa giữ 100% tại THCS ĐBK
  * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
  * - Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1, THCS Tân Kiều) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): bố trí 3 GV nhóm dự phòng hộ sản dạy thay 5 lớp Tiếng Anh (90t) + Thầy Lê Phước Hậu dạy thay AI 9A8 (1t T30); miễn ĐM & kiêm nhiệm TT T30–T35
@@ -727,9 +728,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'GDTC',
     subjectLabel: 'Giáo dục thể chất',
     fromTeacherId: 'tch-td-3',
-    toTeacherId: 'tch-td-1',
+    toTeacherId: 'tch-td-6',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Văn Nguyên',
+    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Ngọc Ẩn (thay Thầy Nguyên bị thoái hóa cột sống)',
   },
   {
     id: 60,
@@ -738,9 +739,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'GDTC',
     subjectLabel: 'Giáo dục thể chất',
     fromTeacherId: 'tch-td-3',
-    toTeacherId: 'tch-td-1',
+    toTeacherId: 'tch-td-6',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Văn Nguyên',
+    reason: 'Trọn 8 tuần T28–T35 (16t): Cô Điệp -> Thầy Lê Ngọc Ẩn (thay Thầy Nguyên bị thoái hóa cột sống)',
   },
   {
     id: 61,
@@ -955,6 +956,31 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     toTeacherId: 'tch-ls-12',
     startWeek: 19,
     reason: 'Rút AI 8A3 về nội bộ THCS ĐBK (Cô Vân Anh -> Cô Nguyễn Thị Lý, 0 thừa giờ)',
+  },
+  // =========================================================================
+  // ĐỔI LỚP GDTC T28 — THẦY LÊ VĂN NGUYÊN ↔ THẦY LÊ NGỌC ẨN (32t ↔ 32t)
+  // =========================================================================
+  {
+    id: 79,
+    group: 'D_THCSDBK',
+    className: '9A1',
+    subjectKind: 'GDTC',
+    subjectLabel: 'Giáo dục thể chất',
+    fromTeacherId: 'tch-td-6',
+    toTeacherId: 'tch-td-1',
+    startWeek: 28,
+    reason: 'Đổi GDTC điểm THCS ĐBK (16t T28–T35): Thầy Lê Ngọc Ẩn -> Thầy Lê Văn Nguyên (cân bằng khi Thầy Ẩn nhận 6A7/6A8 Tân Kiều)',
+  },
+  {
+    id: 80,
+    group: 'D_THCSDBK',
+    className: '9A2',
+    subjectKind: 'GDTC',
+    subjectLabel: 'Giáo dục thể chất',
+    fromTeacherId: 'tch-td-6',
+    toTeacherId: 'tch-td-1',
+    startWeek: 28,
+    reason: 'Đổi GDTC điểm THCS ĐBK (16t T28–T35): Thầy Lê Ngọc Ẩn -> Thầy Lê Văn Nguyên (cân bằng khi Thầy Ẩn nhận 6A7/6A8 Tân Kiều)',
   },
 ];
 

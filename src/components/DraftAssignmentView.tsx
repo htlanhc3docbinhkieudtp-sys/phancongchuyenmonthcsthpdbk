@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v26_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v26_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v27_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v27_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -549,7 +549,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // Helper to create the balanced 78-row V5.2 Draft Plan (22/34 rút liên trường, Hiếu 100% AI tại THPT, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)
+  // Helper to create the balanced 80-row V5.3 Draft Plan (22/34 rút liên trường, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)
   const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
     const cleanDraft = createCleanDraftFromActual();
     return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
@@ -567,12 +567,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v26 cache or balanced 78-row V5.2 plan)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v27 cache or balanced 80-row V5.3 plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v26',
+        'docbinhkieu_draft_sandbox_v26_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v25',
         'docbinhkieu_draft_sandbox_v25_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v24',
@@ -813,7 +815,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v26: persist balanced 78-row V5.2 draft (Phụ đạo HS12 525t, Hiếu CNTT stopped T19 + 4 THPT AI, Tuyền maternity T30) + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v27: persist balanced 80-row V5.3 draft (Đổi GDTC Nguyên↔Ẩn T28, Phụ đạo HS12 525t, Hiếu CNTT stopped T19 + 4 THPT AI, Tuyền maternity T30) + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
@@ -842,7 +844,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo V5.2 — 78 dòng (22/34 rút chéo • Hiếu 100% AI tại THPT, thôi CNTT T19 • Nghỉ HS Cô Tuyền T30 • Phụ đạo HS12 525t • 0/101 GV thừa giờ)',
+              'Áp dụng phương án Dự thảo V5.3 — 80 dòng (22/34 rút chéo • Đổi GDTC Nguyên↔Ẩn T28 • Hiếu 100% AI tại THPT, thôi CNTT T19 • Nghỉ HS Cô Tuyền T30 • Phụ đạo HS12 525t • 0/101 GV thừa giờ)',
               projected
             );
           }
@@ -1047,9 +1049,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án V5.2 — 78 Dòng (Phụ Đạo HS12: 525t • Hiếu 100% AI Tại THPT • 0/101 GV Thừa Giờ)',
+    title: 'Đã Cập Nhật Phương Án V5.3 — 80 Dòng (Đổi GDTC Nguyên↔Ẩn T28 • Phụ Đạo HS12: 525t • 0/101 GV Thừa Giờ)',
     detail:
-      'Giữ trọn 22/34 dòng rút AI/GDĐP liên trường (thêm 8A1–8A3 về nội bộ THCS ĐBK), giải phóng tối đa GV lớp 12 khỏi môn phụ; Phụ đạo HS12 khống chế đúng trần 24t/suất (tổng 525t / 17 GV); Thầy Nguyễn Trung Hiếu thôi kiêm nhiệm CNTT từ Tuần 19 & nhận 4 lớp AI tại THPT (12CB5, 12CB4, 11CB4, 10CB5); Cô Lê Thị Ngọc Tuyền nghỉ hộ sản từ Tuần 30 (05/04/2027).',
+      'Đổi GDTC T28 cân đúng 32t↔32t: Thầy Lê Ngọc Ẩn thay Thầy Lê Văn Nguyên (thoái hóa cột sống) dạy 6A7/6A8 Tân Kiều, đổi lại Thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK; sửa chuẩn tên Thầy Nguyễn Quốc Tân; giữ trọn 22/34 dòng rút AI/GDĐP liên trường, Phụ đạo HS12 525t / 17 GV, Thầy Hiếu thôi CNTT T19 & 4 AI THPT, Cô Tuyền nghỉ hộ sản T30.',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1686,17 +1688,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo V5.2 — 78 dòng (22/34 rút chéo, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo V5.3 — 80 dòng (22/34 rút chéo, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Phương Án V5.2 — 78 Dòng (Phụ Đạo HS12: 525t • Hiếu 100% AI Tại THPT • 0/101 GV Thừa Giờ)!',
+      title: 'Đã Khôi Phục Phương Án V5.3 — 80 Dòng (Đổi GDTC Nguyên↔Ẩn T28 • Phụ Đạo HS12: 525t • 0/101 GV Thừa Giờ)!',
       detail:
-        'Toàn bộ 78 dòng điều chuyển (22/34 rút liên trường, 8A1–8A3 về nội bộ THCS ĐBK; Thầy Hiếu thôi CNTT T19 & nhận 12CB5, 12CB4, 11CB4, 10CB5 AI; Cô Tuyền nghỉ hộ sản T30; Phụ đạo HS12 đúng trần 24t/suất = 525t / 17 GV) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 80 dòng điều chuyển (22/34 rút liên trường, 8A1–8A3 về nội bộ THCS ĐBK; Thầy Ẩn thay Thầy Nguyên dạy 6A7/6A8 Tân Kiều, Thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK; Thầy Hiếu thôi CNTT T19 & nhận 12CB5, 12CB4, 11CB4, 10CB5 AI; Cô Tuyền nghỉ hộ sản T30; Phụ đạo HS12 đúng trần 24t/suất = 525t / 17 GV) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
-      onShowToast('✓ Đã nạp lại phương án Dự thảo V5.2 — 78 dòng (0/101 GV thừa giờ)!');
+      onShowToast('✓ Đã nạp lại phương án Dự thảo V5.3 — 80 dòng (0/101 GV thừa giờ)!');
     }
   };
 
@@ -2535,14 +2537,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Restore 78-row V5.2 zero-surplus draft plan */}
+            {/* Restore 80-row V5.3 zero-surplus draft plan */}
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án V5.2 — 78 dòng (22/34 rút chéo, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)"
+              title="Áp dụng lại toàn bộ phương án V5.3 — 80 dòng (22/34 rút chéo, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Phương Án 78 Dòng V5.2</span>
+              <span>Nạp Phương Án 80 Dòng V5.3</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
@@ -4657,7 +4659,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
                   </h3>
                   <p className="text-[11px] text-blue-200">
-                    Gom theo từng Giáo viên • Phương án V5.2 (78 dòng, 22/34 rút chéo, 0/101 GV thừa giờ) • Phụ đạo HS12: 525t / 17 GV
+                    Gom theo từng Giáo viên • Phương án V5.3 (80 dòng, 22/34 rút chéo, 0/101 GV thừa giờ) • Phụ đạo HS12: 525t / 17 GV
                   </p>
                 </div>
               </div>
