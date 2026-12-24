@@ -532,10 +532,10 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
             <div>
               <h4 className="font-black text-sm text-indigo-950 uppercase tracking-tight flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-indigo-600 shrink-0" />
-                Bảng Kê Tiết Coi Kiểm Tra, BDHSG & Ôn Thi TN (KTGK1 • KTCK1 • KTGK2 • KTCK2 • BDHSG • TN)
+                Bảng Kê Tiết Coi Kiểm Tra, BDHSG & Phụ Đạo HS12 (KTGK1 • KTCK1 • KTGK2 • KTCK2 • BDHSG • TN)
               </h4>
               <p className="text-xs text-slate-600 mt-0.5">
-                Đã nhập chính thức <b>{proctoringTotals.gk1Count} GV</b> coi KTGK1 (<b>{formatPeriodNumber(proctoringTotals.sumGk1)}t</b>), <b>{proctoringTotals.bdhsgCount} GV BDHSG</b> (<b>{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b>) và <b>{proctoringTotals.tnCount} GV Ôn thi TN</b> (<b>{formatPeriodNumber(proctoringTotals.sumTn)}t</b>) • Có thể nhập trực tiếp để tự động đồng bộ sang tab <b>Số tiết thực dạy</b>.
+                Đã nhập chính thức <b>{proctoringTotals.gk1Count} GV</b> coi KTGK1 (<b>{formatPeriodNumber(proctoringTotals.sumGk1)}t</b>), <b>{proctoringTotals.bdhsgCount} GV BDHSG</b> (<b>{formatPeriodNumber(proctoringTotals.sumBdhsg)}t</b>) và <b>{proctoringTotals.tnCount} GV Phụ đạo HS12</b> (<b>{formatPeriodNumber(proctoringTotals.sumTn)}t</b>) • Có thể nhập trực tiếp để tự động đồng bộ sang tab <b>Số tiết thực dạy</b>.
               </p>
             </div>
 
@@ -552,7 +552,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                   <option value="gk2">Coi KTGK2</option>
                   <option value="ck2">Coi KTCK2</option>
                   <option value="bdhsg">BDHSG</option>
-                  <option value="tn">TN (Ôn thi tốt nghiệp)</option>
+                  <option value="tn">TN (Phụ đạo HS12)</option>
                 </select>
                 <input
                   ref={fileInputRef}
@@ -655,7 +655,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                 <th className="py-2.5 px-1.5 bg-indigo-600 text-white border-r border-indigo-500 w-20">Coi KTCK2</th>
                 <th className="py-2.5 px-1.5 bg-rose-700 text-white border-r border-rose-600 w-20" title="Trừ tiết kiểm tra định kỳ Cuối kỳ 2">Trừ KTCK2</th>
                 <th className="py-2.5 px-2 bg-teal-700 text-white border-r border-teal-600 w-20" title="Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)">BDHSG</th>
-                <th className="py-2.5 px-2 bg-amber-600 text-white border-r border-amber-500 w-20" title="Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)">TN</th>
+                <th className="py-2.5 px-2 bg-amber-600 text-white border-r border-amber-500 w-20" title="Phụ đạo HS12 (cộng 1 lần cho cả năm)">TN</th>
                 <th className="py-2.5 px-2.5 bg-emerald-50 text-emerald-950 border-r border-slate-200 w-24">Tổng QĐ (Sau trừ)</th>
                 <th className="py-2.5 px-2.5 bg-amber-50 text-amber-950 w-28">Thừa/Thiếu Cả Năm</th>
               </tr>
@@ -822,7 +822,7 @@ export const ExamInvigilationView: React.FC<ExamInvigilationViewProps> = ({
                         <ProctoringCellInput
                           value={row.tn}
                           onCommit={(val) => handleUpdateTeacherRound(row.teacher.id, 'tn', val)}
-                          title={`Ôn thi tốt nghiệp (cả năm) - ${row.teacher.name}`}
+                          title={`Phụ đạo HS12 (cả năm) - ${row.teacher.name}`}
                           className={`w-14 px-1 py-1 text-center text-xs rounded-lg border focus:outline-hidden focus:ring-2 focus:ring-amber-500 ${
                             row.tn > 0
                               ? 'font-black text-amber-900 bg-white border-amber-300'

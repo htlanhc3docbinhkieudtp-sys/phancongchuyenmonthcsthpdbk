@@ -22,7 +22,7 @@ export interface ExamProctoringPeriodsRecord {
   gk2?: number; // Coi kiểm tra giữa kỳ 2
   ck2?: number; // Coi kiểm tra cuối kỳ 2
   bdhsg?: number; // Bồi dưỡng học sinh giỏi văn hóa (cộng 1 lần cho cả năm)
-  tn?: number; // Ôn thi tốt nghiệp (cộng 1 lần cho cả năm)
+  tn?: number; // Phụ đạo HS12 (cộng 1 lần cho cả năm)
   deductGk1?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra giữa kỳ 1 (lưu giá trị dương >= 0)
   deductCk1?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra cuối kỳ 1
   deductGk2?: number; // Tùy chọn sửa tay số tiết trừ kiểm tra giữa kỳ 2
@@ -46,7 +46,7 @@ export const EXAM_ROUND_META: Array<{
   { key: 'gk2', shortLabel: 'Coi KTGK2', compactTag: 'KTGK2', deductLabel: 'Trừ KTGK2', deductCompactTag: 'KTGK2', fullLabel: 'Coi kiểm tra giữa kỳ 2', semester: 'HK2' },
   { key: 'ck2', shortLabel: 'Coi KTCK2', compactTag: 'KTCK2', deductLabel: 'Trừ KTCK2', deductCompactTag: 'KTCK2', fullLabel: 'Coi kiểm tra cuối kỳ 2', semester: 'HK2' },
   { key: 'bdhsg', shortLabel: 'BDHSG', compactTag: 'BDHSG', fullLabel: 'Bồi dưỡng học sinh giỏi văn hóa (cả năm)', semester: 'HK2' },
-  { key: 'tn', shortLabel: 'TN', compactTag: 'TN', fullLabel: 'Ôn thi tốt nghiệp (cả năm)', semester: 'HK2' },
+  { key: 'tn', shortLabel: 'TN', compactTag: 'TN', fullLabel: 'Phụ đạo HS12 (cả năm)', semester: 'HK2' },
 ];
 
 export function roundPeriods(value: number): number {
@@ -199,7 +199,7 @@ export const OFFICIAL_BDHSG_PERIODS: Record<string, number> = {
 };
 
 /**
- * Dữ liệu chính thức Ôn thi tốt nghiệp (TN - cộng 1 lần cho cả năm, 17 giáo viên = 600 tiết):
+ * Dữ liệu chính thức Phụ đạo HS12 (mã cột TN - cộng 1 lần cho cả năm, 17 giáo viên = 600 tiết):
  * 1/ Phạm Biên Thùy, Phan Thị Ngọc Thơ, Bùi Kim Huỳnh, Trịnh Văn Sơn, Cao Văn Tùng, Nguyễn Trung Hiếu, Phạm Nguyễn Văn Trường: +24 tiết/người
  * 2/ Trần Văn Rỡ, Trần Phước Hòa, Nguyễn Thị Bé Trang, Ngô Anh Tuấn: +48 tiết/người
  * 3/ Ngữ văn & Toán Khối 12 (+24 tiết/lớp):
@@ -227,29 +227,29 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
 };
 
 /**
- * Mức tối ưu Ôn thi tốt nghiệp THPT trong Bản Dự Thảo V3 (69 dòng | 0 / 101 GV thừa giờ):
- * - Giảm 101t ở 5 GV đang dư (Thơ 24→0, Lắm 48→15, Huỳnh 24→1, Ny 48→42, Sơn 24→9)
- * - Tăng 114t bù cho 4 GV vừa rút sạch AI/GDĐP về đúng điểm trường (Trang 48→67, Rỡ 48→82, Tới 48→89, Thùy 24→44)
- * - Giữ nguyên 8 GV TN còn lại → Tổng quỹ 17 GV = 613 tiết (+13t / +2,2% so với 600t chính thức)
+ * Mức tối ưu Phụ đạo HS12 trong Bản Dự Thảo V5.2 (78 dòng | 0 / 101 GV thừa giờ):
+ * - Khống chế đúng trần theo suất gốc (≤ 24t cho GV 1 suất, ≤ 48t cho GV 2 suất — không ai vượt 48t)
+ * - Giữ sạch 0 lớp AI/GDĐP liên trường cho GV dạy lớp 12 (Tới, Rỡ, Trang, Thùy, Sơn)
+ * - Tổng quỹ 17 GV = 525 tiết (-75t / -12,5% so với 600t chính thức; -88t so với V4.2 613t)
  */
 export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
-  'tch-khtn-7': 0,   // Phan Thị Ngọc Thơ (24 -> 0, -24t)
-  'tch-v-1': 15,     // Tô Thị Lắm (48 -> 15, -33t)
-  'tch-khtn-1': 1,   // Bùi Kim Huỳnh (24 -> 1, -23t)
-  'tch-v-5': 42,     // Lê Thị Mỹ Ny (48 -> 42, -6t)
-  'tch-ls-2': 9,     // Trịnh Văn Sơn (24 -> 9, -15t)
-  'tch-ls-4': 67,    // Nguyễn Thị Bé Trang (48 -> 67, +19t)
-  'tch-ls-5': 82,    // Trần Văn Rỡ (48 -> 82, +34t)
-  'tch-t-1': 89,     // Nguyễn Văn Tới (48 -> 89, +41t)
-  'tch-khtn-3': 44,  // Phạm Biên Thùy (24 -> 44, +20t)
-  'tch-khtn-5': 24,  // Cao Văn Tùng (giữ nguyên)
-  'tch-av-2': 24,    // Nguyễn Trung Hiếu (giữ nguyên)
-  'tch-ls-8': 24,    // Phạm Nguyễn Văn Trường (giữ nguyên)
-  'tch-ls-6': 48,    // Trần Phước Hòa (giữ nguyên)
-  'tch-ls-7': 48,    // Ngô Anh Tuấn (giữ nguyên)
-  'tch-v-6': 24,     // Trương Thị Mỹ Duyên (giữ nguyên)
-  'tch-t-6': 48,     // Lê Văn Toàn (giữ nguyên)
-  'tch-t-7': 24,     // Võ Thị Ngọc Hương (giữ nguyên)
+  'tch-khtn-7': 11,  // Phan Thị Ngọc Thơ (trần 24t)
+  'tch-v-1': 15,     // Tô Thị Lắm (trần 48t)
+  'tch-khtn-1': 1,   // Bùi Kim Huỳnh (trần 24t)
+  'tch-v-5': 42,     // Lê Thị Mỹ Ny (trần 48t)
+  'tch-ls-2': 24,    // Trịnh Văn Sơn (rút khỏi 12CB5 AI, trần 24t)
+  'tch-ls-4': 48,    // Nguyễn Thị Bé Trang (trần 48t)
+  'tch-ls-5': 48,    // Trần Văn Rỡ (trần 48t)
+  'tch-t-1': 48,     // Nguyễn Văn Tới (trần 48t)
+  'tch-khtn-3': 24,  // Phạm Biên Thùy (trần 24t)
+  'tch-khtn-5': 24,  // Cao Văn Tùng (trần 24t)
+  'tch-av-2': 24,    // Nguyễn Trung Hiếu (trần 24t)
+  'tch-ls-8': 24,    // Phạm Nguyễn Văn Trường (trần 24t)
+  'tch-ls-6': 48,    // Trần Phước Hòa (trần 48t)
+  'tch-ls-7': 48,    // Ngô Anh Tuấn (trần 48t)
+  'tch-v-6': 24,     // Trương Thị Mỹ Duyên (trần 24t)
+  'tch-t-6': 48,     // Lê Văn Toàn (trần 48t)
+  'tch-t-7': 24,     // Võ Thị Ngọc Hương (trần 24t)
 };
 
 export function applyDraftOptimizedTnPeriods(
@@ -692,7 +692,7 @@ export async function exportProctoring4RoundsExcel(
 
   ws.mergeCells('A4:P4');
   const titleCell = ws.getCell('A4');
-  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA, TRỪ TIẾT ĐỊNH KỲ, BDHSG & ÔN THI TN - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  titleCell.value = `BẢNG KÊ TIẾT COI KIỂM TRA, TRỪ TIẾT ĐỊNH KỲ, BDHSG & PHỤ ĐẠO HS12 - NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
   titleCell.font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FF1E3A8A' } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEEF2FF' } };
   titleCell.alignment = { horizontal: 'center', vertical: 'middle' };

@@ -204,20 +204,23 @@ function buildTeacherStatusNote(
   if (MATERNITY_RESERVE_TEACHER_IDS.has(teacherId)) {
     notes.push('Nhận dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (05/04/2027)');
   }
-  if (teacherId === 'tch-khtn-5') {
-    notes.push('Rút khỏi Ôn thi TN (24t -> 0t), nhận 11CB1 Sinh từ T28');
+  if (teacherId === 'tch-khtn-5' && row.newTn === 0) {
+    notes.push('Rút khỏi Phụ đạo HS12 (24t -> 0t), nhận 11CB1 Sinh từ T28');
+  }
+  if (teacherId === 'tch-av-2') {
+    notes.push('Thôi kiêm nhiệm CNTT từ Tuần 19; nhận 4 lớp AI tại THPT ĐBK (12CB5, 12CB4, 11CB4, 10CB5)');
   }
   if (teacherId === 'tch-bgh-1' || teacherId === 'tch-bgh-2') {
     notes.push('BGH đạt chuẩn cân đối 0,0t (đã tính đủ 35t Chào cờ)');
   }
   if (teacherId === 'tch-t-5' && row.received.some((r) => r.className === '12CB3')) {
-    notes.push('Nhận phụ tiết 12CB3 HĐTNHN (T19) giúp Thầy Rỡ ôn TN');
+    notes.push('Nhận phụ tiết 12CB3 HĐTNHN (T19) giúp Thầy Rỡ tập trung Phụ đạo HS12');
   }
   if (['tch-ls-12', 'tch-ls-11', 'tch-ls-10', 'tch-ls-9', 'tch-ls-1', 'tch-ls-13'].includes(teacherId)) {
     notes.push('Bảo đảm đúng chuyên môn Sử–Địa–GDCD tại THCS ĐBK');
   }
   if (row.newTn > row.oldTn) {
-    notes.push(`Tăng Ôn thi TN THPT (+${formatPeriodNumber(row.newTn - row.oldTn)}t)`);
+    notes.push(`Tăng Phụ đạo HS12 (+${formatPeriodNumber(row.newTn - row.oldTn)}t)`);
   }
   if (notes.length === 0) {
     if (row.newYearBalance === 0) notes.push('Cân bằng chuẩn 0,0t');
@@ -612,7 +615,7 @@ export function generateZaloWholeSchoolSummaryText(
   lines.push(`1) Gom gọn đúng 02 ĐỢT: Đợt 1 từ Tuần 19 (${totalT19} mục) và Đợt 2 từ Tuần 28 (${totalT28} mục), không đổi lẻ tẻ giữa các tuần.`);
   lines.push('2) Môn Trí tuệ nhân tạo (AI): Dời lịch giảng dạy sang Tuần 19 – Tuần 30 (12 tuần x 1 tiết/tuần = 12 tiết/lớp; Tuần 15–18 chưa dạy).');
   lines.push('3) Giữ nguyên 35t HĐTNHN (Chào cờ) Điểm chính (Thầy Cường 10t, Thầy Trí 23t, Cô Rạng 1t, Thầy Trường 1t).');
-  lines.push('4) Chi tiết thay đổi từng Giáo viên (Lớp bàn giao / Lớp nhận mới / Ôn thi TN / Sau coi KT):');
+  lines.push('4) Chi tiết thay đổi từng Giáo viên (Lớp bàn giao / Lớp nhận mới / Phụ đạo HS12 / Sau coi KT):');
 
   const campusesToShow: CampusGroupKey[] =
     campusFilter === 'ALL' ? ['THPTDBK', 'THCSDBK', 'THCSTK'] : [campusFilter];
@@ -652,7 +655,7 @@ export function generateZaloWholeSchoolSummaryText(
       }
       if (t.oldTn !== t.newTn || t.newTn > 0) {
         parts.push(
-          `   [TN] Ôn thi Tốt nghiệp: ${formatPeriodNumber(t.oldTn)}t -> ${formatPeriodNumber(t.newTn)}t (${formatSigned(t.tnDelta)}t)`
+          `   [PĐ12] Phụ đạo HS12: ${formatPeriodNumber(t.oldTn)}t -> ${formatPeriodNumber(t.newTn)}t (${formatSigned(t.tnDelta)}t)`
         );
       }
       parts.push(
@@ -665,11 +668,11 @@ export function generateZaloWholeSchoolSummaryText(
   if (campusFilter === 'ALL' || campusFilter === 'THPTDBK') {
     lines.push('');
     lines.push('════════════════════════════════════════');
-    lines.push('II. ÔN THI TỐT NGHIỆP THPT & DỰ PHÒNG HỘ SẢN TIẾNG ANH:');
+    lines.push('II. PHỤ ĐẠO HS12 & DẠY THAY HỘ SẢN TIẾNG ANH:');
     const activeTn = report.tnTeachers.filter((t) => t.newTn > 0);
     const totalNewTn = activeTn.reduce((s, t) => s + t.newTn, 0);
     lines.push(
-      `• Tổng quỹ Ôn thi TN THPT mới: ${formatPeriodNumber(totalNewTn)} tiết / ${activeTn.length} GV (0/33 GV THPT thừa giờ; Thầy Cao Văn Tùng rút khỏi TN về 0t, nhận 11CB1 Sinh T28).`
+      `• Tổng quỹ Phụ đạo HS12 mới: ${formatPeriodNumber(totalNewTn)} tiết / ${activeTn.length} GV (khống chế đúng trần 24t/suất, không ai vượt 48t; 0/33 GV THPT thừa giờ).`
     );
     activeTn.forEach((t) => {
       lines.push(
@@ -773,7 +776,7 @@ export async function exportSchoolWideComparisonExcel(
   ws1.getRow(1).height = 28;
 
   ws1.mergeCells('A2:O2');
-  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V4.2 (71 dòng): 65 dòng nền (T19/T28/T29/T30) + 6 dòng dạy thay nghỉ hộ sản Cô Tuyền từ T30 (05/04/2027) | Rút 19/34 dòng chéo THPT→THCS | Ôn thi TN: 613t (17 GV) | 0/101 GV thừa giờ`;
+  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V5.2 (78 dòng): Rút 22/34 dòng chéo THPT→THCS | Hiếu thôi CNTT T19, nhận 4 AI tại THPT | Nghỉ HS Cô Tuyền T30 | Phụ đạo HS12: 525t (17 GV, ≤ 24t/suất) | 0/101 GV thừa giờ`;
   ws1.getCell('A2').font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1E293B' } };
   ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
   ws1.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -791,7 +794,7 @@ export async function exportSchoolWideComparisonExcel(
     'Dạy lớp\nHiện nay',
     'Dạy lớp\nMới',
     'Chênh\nlệch lớp',
-    'Ôn thi TN THPT\n(Cũ -> Mới)',
+    'Phụ đạo HS12\n(Cũ -> Mới)',
     'Trước coi\nKT 3 đợt',
     'Coi KT\n3 đợt sau',
     'Chung cuộc\nHiện nay',
@@ -991,9 +994,9 @@ export async function exportSchoolWideComparisonExcel(
   });
 
   // =========================================================================
-  // SHEET 3: ÔN THI TN THPT & DỰ PHÒNG HỘ SẢN TIẾNG ANH
+  // SHEET 3: PHỤ ĐẠO HS12 & DẠY THAY HỘ SẢN TIẾNG ANH
   // =========================================================================
-  const ws3 = wb.addWorksheet('Ôn Thi TN & Dự Phòng Hộ Sản', {
+  const ws3 = wb.addWorksheet('Phụ Đạo HS12 & Hộ Sản', {
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
   });
   ws3.columns = [
@@ -1010,14 +1013,14 @@ export async function exportSchoolWideComparisonExcel(
   ];
 
   ws3.mergeCells('A1:J1');
-  ws3.getCell('A1').value = 'CHI TIẾT ÔN THI TỐT NGHIỆP THPT & QUỸ DỰ PHÒNG HỘ SẢN TỔ TIẾNG ANH';
+  ws3.getCell('A1').value = 'CHI TIẾT PHỤ ĐẠO HS12 & DẠY THAY HỘ SẢN TỔ TIẾNG ANH';
   ws3.getCell('A1').font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
   ws3.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF6D28D9' } };
   ws3.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
   ws3.getRow(1).height = 28;
 
   ws3.mergeCells('A3:J3');
-  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC ÔN THI TỐT NGHIỆP THPT (17 GV ÔN THI = 613 TIẾT; PHƯƠNG ÁN V4.2 — 0/101 GV THỪA GIỜ)';
+  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC PHỤ ĐẠO HS12 (17 GV = 525 TIẾT, TRẦN 24t/SUẤT; PHƯƠNG ÁN V5.2 — 0/101 GV THỪA GIỜ)';
   ws3.getCell('A3').font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF4C1D95' } };
   ws3.getRow(3).height = 22;
 
@@ -1067,8 +1070,8 @@ export async function exportSchoolWideComparisonExcel(
   tnTotalRow.height = 24;
   [
     '',
-    'TỔNG CỘNG ÔN THI TN THPT',
-    `${report.tnTeachers.filter((x) => x.newTn > 0).length} GV dạy TN`,
+    'TỔNG CỘNG PHỤ ĐẠO HS12',
+    `${report.tnTeachers.filter((x) => x.newTn > 0).length} GV phụ đạo`,
     roundPeriods(report.tnTeachers.reduce((s, x) => s + x.oldTn, 0)),
     roundPeriods(report.tnTeachers.reduce((s, x) => s + x.newTn, 0)),
     roundPeriods(report.tnTeachers.reduce((s, x) => s + x.tnDelta, 0)),
@@ -1158,7 +1161,7 @@ export async function exportSchoolWideComparisonExcel(
     'Dạy lớp\nMới',
     'Chênh\nlệch lớp',
     'BDHSG',
-    'Ôn thi TN\nMới',
+    'Phụ đạo HS12\nMới',
     'Coi KT\n4 đợt',
     'Chung cuộc\nHiện nay',
     'Chung cuộc\nMới',

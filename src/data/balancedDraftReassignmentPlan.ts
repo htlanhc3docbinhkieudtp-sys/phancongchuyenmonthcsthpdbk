@@ -34,13 +34,14 @@ export interface BalancedDraftTransferRule {
 }
 
 /**
- * Phương án Dự thảo HK2 tối ưu V4.2 — 71 dòng điều chuyển (0 / 101 GV thừa giờ):
- * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 19/34 dòng chéo THPT → THCS (256t)
+ * Phương án Dự thảo HK2 tối ưu V5.2 — 78 dòng điều chuyển (0 / 101 GV thừa giờ):
+ * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 22/34 dòng chéo THPT → THCS (thêm 8A1–8A3 AI về nội bộ THCS ĐBK)
  * - Đợt 2 — Tuần 28 (35 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t)
  * - Không dạy chéo Ngữ văn 6A9: Cô Vân Nhi -> Cô Nguyễn Hiền Vi (cùng điểm THCS Tân Kiều, gom 6A7/6A8/6A9) từ T29 (7 tuần = 28t, đúng 0,0t); Thầy Nghĩa giữ 100% tại THCS ĐBK
  * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
  * - Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1, THCS Tân Kiều) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): bố trí 3 GV nhóm dự phòng hộ sản dạy thay 5 lớp Tiếng Anh (90t) + Thầy Lê Phước Hậu dạy thay AI 9A8 (1t T30); miễn ĐM & kiêm nhiệm TT T30–T35
- * - Quỹ Ôn thi TN THPT (17 GV): 600t → 613t (+13t / +2,2%)
+ * - Thầy Nguyễn Trung Hiếu (tch-av-2, THPT ĐBK): thôi kiêm nhiệm CNTT (3t/tuần) từ Tuần 19 (chỉ trong Dự thảo), bù 4 lớp AI 100% tại điểm chính THPT (12CB5, 12CB4, 11CB4, 10CB5 = +48t), không xuống THCS/Tân Kiều
+ * - Quỹ Phụ đạo HS12 (17 GV): 600t gốc → 525t (-75t / -12,5%), khống chế đúng trần 24t/suất (không ai vượt 48t), giải phóng tối đa GV lớp 12 khỏi môn phụ
  */
 export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
   // =========================================================================
@@ -872,6 +873,88 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     startWeek: 30,
     endWeek: 30,
     reason: 'Dạy thay nghỉ hộ sản Cô Tuyền tuần cuối AI (T30, 1t): 9A8 AI -> Thầy Lê Phước Hậu (cùng điểm THCS Tân Kiều & Tổ Ngoại ngữ - Tin học)',
+  },
+
+  // =========================================================================
+  // 7) V5.2 — Thầy Nguyễn Trung Hiếu thôi CNTT từ Tuần 19 (bù 4 lớp AI 100% tại THPT ĐBK)
+  //    & rút thêm 3 lớp AI (8A1–8A3) về nội bộ THCS ĐBK (nâng tổng rút chéo lên 22/34 dòng)
+  // =========================================================================
+  {
+    id: 72,
+    group: 'C_THPTDBK',
+    className: '12CB5',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-ls-2',
+    toTeacherId: 'tch-av-2',
+    startWeek: 19,
+    reason: 'Giải phóng Thầy Trịnh Văn Sơn khỏi AI 12CB5 để tập trung Phụ đạo HS12; Thầy Nguyễn Trung Hiếu gom trọn 5/5 lớp AI khối 12 (T19–T30, 12t)',
+  },
+  {
+    id: 73,
+    group: 'C_THPTDBK',
+    className: '12CB4',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-8',
+    toTeacherId: 'tch-av-2',
+    startWeek: 19,
+    reason: 'Bù giờ cho Thầy Hiếu sau khi thôi CNTT từ T19 (Cô Đào Thị Ngọc Liên -> Thầy Nguyễn Trung Hiếu, T19–T30, 12t)',
+  },
+  {
+    id: 74,
+    group: 'C_THPTDBK',
+    className: '11CB4',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-8',
+    toTeacherId: 'tch-av-2',
+    startWeek: 19,
+    reason: 'Bù giờ cho Thầy Hiếu sau khi thôi CNTT từ T19 (Cô Đào Thị Ngọc Liên -> Thầy Nguyễn Trung Hiếu, T19–T30, 12t)',
+  },
+  {
+    id: 75,
+    group: 'C_THPTDBK',
+    className: '10CB5',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-9',
+    toTeacherId: 'tch-av-2',
+    startWeek: 19,
+    reason: 'Bù giờ cho Thầy Hiếu sau khi thôi CNTT từ T19 (Cô Lê Thị Thu Diễm -> Thầy Nguyễn Trung Hiếu, T19–T30, 12t)',
+  },
+  {
+    id: 76,
+    group: 'D_THCSDBK',
+    className: '8A1',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-7',
+    toTeacherId: 'tch-t-12',
+    startWeek: 19,
+    reason: 'Rút AI 8A1 về nội bộ THCS ĐBK (Cô Vân Anh -> Thầy Nguyễn Văn Tài, 0 thừa giờ; giảm tải T30 khi Cô Vân Anh dạy thay 8A7)',
+  },
+  {
+    id: 77,
+    group: 'D_THCSDBK',
+    className: '8A2',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-7',
+    toTeacherId: 'tch-khtn-12',
+    startWeek: 19,
+    reason: 'Rút AI 8A2 về nội bộ THCS ĐBK (Cô Vân Anh -> Thầy Võ Hoàng Toàn, 0 thừa giờ)',
+  },
+  {
+    id: 78,
+    group: 'D_THCSDBK',
+    className: '8A3',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-av-7',
+    toTeacherId: 'tch-ls-12',
+    startWeek: 19,
+    reason: 'Rút AI 8A3 về nội bộ THCS ĐBK (Cô Vân Anh -> Cô Nguyễn Thị Lý, 0 thừa giờ)',
   },
 ];
 

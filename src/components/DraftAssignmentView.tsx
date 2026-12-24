@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v25_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v25_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v26_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v26_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -549,7 +549,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // Helper to create the balanced 71-row V4.2 Draft Plan (65 dòng nền + 6 dòng dạy thay hộ sản Cô Tuyền từ T30, 0/101 GV thừa giờ)
+  // Helper to create the balanced 78-row V5.2 Draft Plan (22/34 rút liên trường, Hiếu 100% AI tại THPT, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)
   const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
     const cleanDraft = createCleanDraftFromActual();
     return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
@@ -567,12 +567,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v25 cache or balanced 71-row V4.2 plan)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v26 cache or balanced 78-row V5.2 plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v25',
+        'docbinhkieu_draft_sandbox_v25_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v24',
         'docbinhkieu_draft_sandbox_v24_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v23',
@@ -811,7 +813,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v25: persist balanced 71-row V4.2 draft (incl. Cô Tuyền maternity leave from T30) + 613t TN + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v26: persist balanced 78-row V5.2 draft (Phụ đạo HS12 525t, Hiếu CNTT stopped T19 + 4 THPT AI, Tuyền maternity T30) + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
@@ -840,7 +842,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo V4.2 — 71 dòng (kèm nghỉ hộ sản & dạy thay Cô Tuyền từ Tuần 30 • 05/04/2027 • TN 613t • 0/101 GV thừa giờ)',
+              'Áp dụng phương án Dự thảo V5.2 — 78 dòng (22/34 rút chéo • Hiếu 100% AI tại THPT, thôi CNTT T19 • Nghỉ HS Cô Tuyền T30 • Phụ đạo HS12 525t • 0/101 GV thừa giờ)',
               projected
             );
           }
@@ -1045,9 +1047,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án V4.2 — 71 Dòng (Nghỉ Hộ Sản Cô Tuyền Từ T30 • 0/101 GV Thừa Giờ)',
+    title: 'Đã Cập Nhật Phương Án V5.2 — 78 Dòng (Phụ Đạo HS12: 525t • Hiếu 100% AI Tại THPT • 0/101 GV Thừa Giờ)',
     detail:
-      'Gồm 65 dòng nền (T19: 25, T28: 35, T29: Ngữ văn 6A9 nội bộ TK, T30: 4 MT/ÂN) + 6 dòng dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): 6A8/6A9/6A10 → Thầy Ngô Bảo Quốc, 8A7 → Cô Nguyễn Thị Vân Anh, 8A9 → Cô Võ Thị Hiền Thi, AI 9A8 (1t T30) → Thầy Lê Phước Hậu; miễn ĐM & kiêm nhiệm TT T30–T35 cho Cô Tuyền. Quỹ TN 613t (17 GV), 0/101 GV thừa giờ.',
+      'Giữ trọn 22/34 dòng rút AI/GDĐP liên trường (thêm 8A1–8A3 về nội bộ THCS ĐBK), giải phóng tối đa GV lớp 12 khỏi môn phụ; Phụ đạo HS12 khống chế đúng trần 24t/suất (tổng 525t / 17 GV); Thầy Nguyễn Trung Hiếu thôi kiêm nhiệm CNTT từ Tuần 19 & nhận 4 lớp AI tại THPT (12CB5, 12CB4, 11CB4, 10CB5); Cô Lê Thị Ngọc Tuyền nghỉ hộ sản từ Tuần 30 (05/04/2027).',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1684,17 +1686,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo V4.2 — 71 dòng (kèm nghỉ hộ sản & dạy thay Cô Tuyền từ Tuần 30, TN 613t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo V5.2 — 78 dòng (22/34 rút chéo, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Phương Án V4.2 — 71 Dòng (Nghỉ Hộ Sản Cô Tuyền Từ T30 • 0/101 GV Thừa Giờ)!',
+      title: 'Đã Khôi Phục Phương Án V5.2 — 78 Dòng (Phụ Đạo HS12: 525t • Hiếu 100% AI Tại THPT • 0/101 GV Thừa Giờ)!',
       detail:
-        'Toàn bộ 71 dòng điều chuyển (65 dòng nền + 6 dòng dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 — 05/04/2027: 6A8/6A9/6A10 → Bảo Quốc, 8A7 → Vân Anh, 8A9 → Hiền Thi, AI 9A8 → Phước Hậu; TN 17 GV = 613t) cùng 3 đợt coi KT đã được áp dụng.',
+        'Toàn bộ 78 dòng điều chuyển (22/34 rút liên trường, 8A1–8A3 về nội bộ THCS ĐBK; Thầy Hiếu thôi CNTT T19 & nhận 12CB5, 12CB4, 11CB4, 10CB5 AI; Cô Tuyền nghỉ hộ sản T30; Phụ đạo HS12 đúng trần 24t/suất = 525t / 17 GV) cùng 3 đợt coi KT đã được áp dụng.',
     });
     if (onShowToast) {
-      onShowToast('✓ Đã nạp lại phương án Dự thảo V4.2 — 71 dòng (0/101 GV thừa giờ)!');
+      onShowToast('✓ Đã nạp lại phương án Dự thảo V5.2 — 78 dòng (0/101 GV thừa giờ)!');
     }
   };
 
@@ -2533,14 +2535,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Restore 71-row V4.2 zero-surplus draft plan */}
+            {/* Restore 78-row V5.2 zero-surplus draft plan */}
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án V4.2 — 71 dòng (kèm nghỉ hộ sản & dạy thay Cô Tuyền từ Tuần 30, TN 613t, 0/101 GV thừa giờ & 3 đợt Coi KT)"
+              title="Áp dụng lại toàn bộ phương án V5.2 — 78 dòng (22/34 rút chéo, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Phương Án 71 Dòng V4.2</span>
+              <span>Nạp Phương Án 78 Dòng V5.2</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
@@ -3841,7 +3843,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               onClick={handleExportSchoolWideExcel}
               disabled={isExportingComparisonExcel}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Xuất bảng đối chiếu chi tiết toàn trường (4 sheet: Theo từng GV, Chi tiết 2 đợt T19 & T28, Ôn thi TN & Dự phòng hộ sản, Tổng hợp 101 GV)"
+              title="Xuất bảng đối chiếu chi tiết toàn trường (4 sheet: Theo từng GV, Chi tiết 2 đợt T19 & T28, Phụ đạo HS12 & Hộ sản, Tổng hợp 101 GV)"
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExportingComparisonExcel ? 'Đang tạo Excel...' : 'Xuất Excel Đối Chiếu (.xlsx)'}
@@ -4655,7 +4657,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
                   </h3>
                   <p className="text-[11px] text-blue-200">
-                    Gom theo từng Giáo viên • Phương án V4.2 (71 dòng, kèm nghỉ hộ sản Cô Tuyền từ T30, 0/101 GV thừa giờ) • Ôn thi TN 613t / 17 GV
+                    Gom theo từng Giáo viên • Phương án V5.2 (78 dòng, 22/34 rút chéo, 0/101 GV thừa giờ) • Phụ đạo HS12: 525t / 17 GV
                   </p>
                 </div>
               </div>
@@ -4698,8 +4700,8 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                 ))}
               </div>
               <div className="text-[11px] font-semibold text-slate-600">
-                Tổng mục đổi lớp: <b className="text-blue-700">{schoolWideComparisonReport.transfers.length}</b> • Ôn TN:{' '}
-                <b className="text-purple-700">613t / 17 GV</b>
+                Tổng mục đổi lớp: <b className="text-blue-700">{schoolWideComparisonReport.transfers.length}</b> • Phụ đạo HS12:{' '}
+                <b className="text-purple-700">525t / 17 GV</b>
               </div>
             </div>
 

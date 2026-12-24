@@ -1528,12 +1528,13 @@ export function calculateTeacherSingleWeek(
           if (weekNumber < 10) return;
         }
 
-        // Thầy Nguyễn Trung Hiếu: Phụ trách CNTT (3 tiết/tuần) chỉ bắt đầu tính từ Tuần 10
+        // Thầy Nguyễn Trung Hiếu: Phụ trách CNTT (3 tiết/tuần) chỉ tính từ Tuần 10; riêng trong Dự thảo HK2 thôi tính từ Tuần 19 (có NV hợp đồng mới)
         if (
           (teacher.id === 'tch-av-2' || teacher.name === 'Nguyễn Trung Hiếu') &&
           (d.type === 'PhuTrachCNTT' || (d.type as string) === 'CNTT' || d.name?.includes('CNTT') || d.name?.includes('Công nghệ thông tin'))
         ) {
           if (weekNumber < 10) return;
+          if (isDraftContext && weekNumber >= 19) return;
         }
 
         // Cô Nguyễn Thị Vân Anh (tch-av-7): Con nhỏ đến hết tháng 12/2026 (Tuần 17). Từ tháng 1/2027 (Tuần 18) hết chế độ con nhỏ
@@ -1720,9 +1721,20 @@ export function calculateTeacherSingleWeek(
       }
     }
 
-    // 4/ Thầy Nguyễn Trung Hiếu (tch-av-2): Nhận nhiệm vụ phụ trách CNTT được tính 3 tiết/tuần từ Tuần 10 đến hết năm học
+    // 4/ Thầy Nguyễn Trung Hiếu (tch-av-2): Nhận nhiệm vụ phụ trách CNTT được tính 3 tiết/tuần từ Tuần 10
+    //    Riêng trong Dự thảo HK2 (isDraftContext): thôi kiêm nhiệm CNTT từ Tuần 19 (đã có NV hợp đồng CNTT mới)
     if (teacher.id === 'tch-av-2' || teacher.name === 'Nguyễn Trung Hiếu') {
-      if (weekNumber >= 10) {
+      if (isDraftContext && weekNumber >= 19) {
+        const idx = dutyList.indexOf('Phụ trách CNTT');
+        if (idx !== -1) {
+          dutyList.splice(idx, 1);
+          reductionPeriods -= 3;
+        }
+        const stoppedLabel = 'Thôi kiêm nhiệm CNTT từ Tuần 19 (có NV hợp đồng mới)';
+        if (!dutyList.includes(stoppedLabel)) {
+          dutyList.push(stoppedLabel);
+        }
+      } else if (weekNumber >= 10) {
         if (!dutyList.includes('Phụ trách CNTT')) {
           dutyList.push('Phụ trách CNTT');
           reductionPeriods += 3;
