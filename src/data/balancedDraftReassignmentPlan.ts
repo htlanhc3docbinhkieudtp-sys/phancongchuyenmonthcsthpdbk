@@ -28,16 +28,18 @@ export interface BalancedDraftTransferRule {
   altFromTeacherIds?: string[];
   toTeacherId: string;
   startWeek: number;
+  endWeek?: number;
   onlyWeeks?: number[];
   reason: string;
 }
 
 /**
- * Phương án Dự thảo HK2 tối ưu V4.1 — 65 dòng điều chuyển (0 / 101 GV thừa giờ):
+ * Phương án Dự thảo HK2 tối ưu V4.2 — 71 dòng điều chuyển (0 / 101 GV thừa giờ):
  * - Đợt 1 — Tuần 19 (25 dòng): 0 đổi GVCN, 0 đổi môn kiểm tra tập trung; rút 19/34 dòng chéo THPT → THCS (256t)
  * - Đợt 2 — Tuần 28 (35 dòng): gom trọn các môn chính & HĐTNHN (Toán 6A1/6A2, GDTC 6A7/6A8/8A7, Sinh 9A3–9A6, Anh 7A2/6A7, trọn 8 tuần 8A7–8A10 không chia lẻ 5t+3t)
  * - Không dạy chéo Ngữ văn 6A9: Cô Vân Nhi -> Cô Nguyễn Hiền Vi (cùng điểm THCS Tân Kiều, gom 6A7/6A8/6A9) từ T29 (7 tuần = 28t, đúng 0,0t); Thầy Nghĩa giữ 100% tại THCS ĐBK
  * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
+ * - Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1, THCS Tân Kiều) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): bố trí 3 GV nhóm dự phòng hộ sản dạy thay 5 lớp Tiếng Anh (90t) + Thầy Lê Phước Hậu dạy thay AI 9A8 (1t T30); miễn ĐM & kiêm nhiệm TT T30–T35
  * - Quỹ Ôn thi TN THPT (17 GV): 600t → 613t (+13t / +2,2%)
  */
 export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
@@ -142,7 +144,8 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     fromTeacherId: 'tch-bgh-2',
     toTeacherId: 'tch-av-1',
     startWeek: 19,
-    reason: 'Rút AI 9A8 về đúng điểm Tân Kiều (Thầy Trí -> Cô Tuyền, -15 -> -3)',
+    endWeek: 29,
+    reason: 'Rút AI 9A8 về đúng điểm Tân Kiều (Thầy Trí -> Cô Tuyền, T19–T29; T30 Cô Tuyền nghỉ hộ sản -> Thầy Phước Hậu)',
   },
   {
     id: 10,
@@ -797,6 +800,79 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     startWeek: 30,
     reason: '6 tuần T30–T35: Cô Tuyết Xanh -> Thầy Anh Văn (không thi CK2, cân đúng 0,0t / -2,0t)',
   },
+
+  // =========================================================================
+  // 6) Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần)
+  //    5 lớp Tiếng Anh (90t) giao đúng nhóm 3 GV dự phòng hộ sản + AI 9A8 (1t T30) giao Thầy Phước Hậu
+  // =========================================================================
+  {
+    id: 66,
+    group: 'B_THCSTK',
+    className: '6A8',
+    subjectKind: 'ANH',
+    subjectLabel: 'Tiếng Anh',
+    fromTeacherId: 'tch-av-1',
+    toTeacherId: 'tch-av-5',
+    startWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền (6 tuần T30–T35, 18t): 6A8 -> Thầy Ngô Bảo Quốc (nhận trọn 3 lớp khối 6)',
+  },
+  {
+    id: 67,
+    group: 'B_THCSTK',
+    className: '6A9',
+    subjectKind: 'ANH',
+    subjectLabel: 'Tiếng Anh',
+    fromTeacherId: 'tch-av-1',
+    toTeacherId: 'tch-av-5',
+    startWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền (6 tuần T30–T35, 18t): 6A9 -> Thầy Ngô Bảo Quốc (nhận trọn 3 lớp khối 6)',
+  },
+  {
+    id: 68,
+    group: 'B_THCSTK',
+    className: '6A10',
+    subjectKind: 'ANH',
+    subjectLabel: 'Tiếng Anh',
+    fromTeacherId: 'tch-av-1',
+    toTeacherId: 'tch-av-5',
+    startWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền (6 tuần T30–T35, 18t): 6A10 -> Thầy Ngô Bảo Quốc (nhận trọn 3 lớp khối 6)',
+  },
+  {
+    id: 69,
+    group: 'B_THCSTK',
+    className: '8A7',
+    subjectKind: 'ANH',
+    subjectLabel: 'Tiếng Anh',
+    fromTeacherId: 'tch-av-1',
+    toTeacherId: 'tch-av-7',
+    startWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền (6 tuần T30–T35, 18t): 8A7 -> Cô Nguyễn Thị Vân Anh (đã hết chế độ con nhỏ từ T18)',
+  },
+  {
+    id: 70,
+    group: 'B_THCSTK',
+    className: '8A9',
+    subjectKind: 'ANH',
+    subjectLabel: 'Tiếng Anh',
+    fromTeacherId: 'tch-av-1',
+    toTeacherId: 'tch-av-4',
+    startWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền (6 tuần T30–T35, 18t): 8A9 -> Cô Võ Thị Hiền Thi',
+  },
+  {
+    id: 71,
+    group: 'A_AI_TK',
+    className: '9A8',
+    subjectKind: 'AI',
+    subjectLabel: 'Trí tuệ nhân tạo (AI)',
+    fromTeacherId: 'tch-bgh-2',
+    altFromTeacherIds: ['tch-av-1'],
+    toTeacherId: 'tch-av-16',
+    startWeek: 30,
+    endWeek: 30,
+    reason: 'Dạy thay nghỉ hộ sản Cô Tuyền tuần cuối AI (T30, 1t): 9A8 AI -> Thầy Lê Phước Hậu (cùng điểm THCS Tân Kiều & Tổ Ngoại ngữ - Tin học)',
+  },
 ];
 
 export function matchSlotForBalancedSubjectKind(
@@ -855,6 +931,9 @@ export function matchSlotForBalancedSubjectKind(
 function isRuleActiveForWeek(rule: BalancedDraftTransferRule, week: number): boolean {
   if (rule.onlyWeeks && rule.onlyWeeks.length > 0) {
     return rule.onlyWeeks.includes(week);
+  }
+  if (rule.endWeek !== undefined && week > rule.endWeek) {
+    return false;
   }
   return week >= rule.startWeek;
 }
@@ -965,7 +1044,7 @@ export function applyBalancedAiMapOverrides(
 ): Record<string, string> {
   const next = { ...baseAiMap };
   for (const rule of BALANCED_DRAFT_TRANSFER_RULES) {
-    if (rule.subjectKind === 'AI') {
+    if (rule.subjectKind === 'AI' && rule.startWeek <= 19) {
       next[rule.className] = rule.toTeacherId;
     }
   }

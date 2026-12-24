@@ -1264,7 +1264,8 @@ export function calculateTeacherSingleWeek(
   departments: Department[],
   config: SchoolConfig,
   classMap: Map<string, ClassGroup>,
-  homeroomMap: Map<string, ClassGroup>
+  homeroomMap: Map<string, ClassGroup>,
+  isDraftContext: boolean = false
 ): {
   rows: TeacherSubjectRow[];
   duties: string;
@@ -1825,6 +1826,22 @@ export function calculateTeacherSingleWeek(
     weeklyBalance = 1;
   }
 
+  // Trường hợp đặc biệt (CHỈ trong Dự thảo): Cô Lê Thị Ngọc Tuyền (tch-av-1) nghỉ hộ sản từ tháng 4 (Tuần 30: 05/04/2027 – Tuần 35: 15/05/2027)
+  // Miễn định mức tuần và không tính kiêm nhiệm Tổ trưởng trong thời gian nghỉ hộ sản; toàn bộ tiết dạy đã chuyển cho GV dạy thay.
+  const isTuyenMaternityDraft =
+    isDraftContext &&
+    (teacher.id === 'tch-av-1' || teacher.name === 'Lê Thị Ngọc Tuyền') &&
+    weekNumber >= 30;
+  let effectiveStandardPeriods = standardPeriods;
+  if (isTuyenMaternityDraft) {
+    dutyList.length = 0;
+    dutyList.push('Nghỉ hộ sản (từ Tuần 30 — 05/04/2027, miễn ĐM & kiêm nhiệm TT)');
+    reductionPeriods = 0;
+    effectiveStandardPeriods = 0;
+    totalPeriods = teachingPeriods;
+    weeklyBalance = totalPeriods - effectiveStandardPeriods;
+  }
+
   return {
     rows,
     duties: dutyList.length > 0 ? dutyList.join(', ') : '—',
@@ -1832,7 +1849,7 @@ export function calculateTeacherSingleWeek(
     reductionPeriods,
     teachingPeriods,
     totalPeriods,
-    standardPeriods,
+    standardPeriods: effectiveStandardPeriods,
     weeklyBalance,
     level,
   };
@@ -2095,6 +2112,14 @@ export function calculateAllActualWorkloads(
 
   const deptMap = new Map(departments.map((d) => [d.id, d.name]));
 
+  // Identify Draft Sandbox context so draft-only maternity leave rules do not alter Official Số tiết thực dạy
+  const isDraftContext =
+    fallbackTimetable?.id === 'draft-master-timetable' ||
+    Boolean(
+      weeklyTimetables &&
+        Object.values(weeklyTimetables).some((t) => t?.id?.startsWith('draft-'))
+    );
+
   // Cache slots per week to avoid redundant queries
   const weekSlotsCache = new Map<number, TimetableSlot[]>();
   for (let w = startWeek; w <= effectiveEndWeek; w++) {
@@ -2203,7 +2228,8 @@ export function calculateAllActualWorkloads(
       departments,
       config,
       classMap,
-      homeroomMap
+      homeroomMap,
+      isDraftContext
     );
 
     // Calculate multi-week statistics across the semester weeks
@@ -2228,7 +2254,8 @@ export function calculateAllActualWorkloads(
             departments,
             config,
             classMap,
-            homeroomMap
+            homeroomMap,
+            isDraftContext
           );
       weeklyTotals[w] = wData.totalPeriods;
       weeklyTeaching[w] = wData.teachingPeriods;
