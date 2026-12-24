@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { ClassGroup, SchoolConfig, SchoolTimetable, Teacher } from '../types';
+import { ClassGroup, SchoolConfig, SchoolTimetable, Teacher, TimetableSlot } from '../types';
 import { ExamProctoringPeriodsMap, roundPeriods } from './examProctoringPeriodsHelper';
 
 export type Ck1CampusKey = 'THPTDBK' | 'THCSDBK' | 'THCSTK';
@@ -659,7 +659,7 @@ export function buildDefaultThptRoomsMap(
 export function getLatestAvailableSlots(
   weeklyTimetables?: Record<number, SchoolTimetable>,
   timetable?: SchoolTimetable
-): Array<{ classId: string; subjectId?: string; teacherId?: string }> {
+): TimetableSlot[] {
   if (weeklyTimetables) {
     const weeks = Object.keys(weeklyTimetables)
       .map(Number)

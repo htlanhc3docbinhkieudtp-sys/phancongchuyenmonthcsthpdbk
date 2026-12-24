@@ -147,7 +147,7 @@ const PERIOD_TEXT_META: Record<
     defaultDateWords: 'Đồng Tháp, ngày 19 tháng 12 năm 2026',
     defaultDateSlash: '19/12/2026',
     defaultWorkingTime:
-      'Ban tổ chức, thư ký: làm việc từ 13 giờ 30 phút ngày 25/12/2026. Giám thị, văn phòng, bảo vệ, y tế: làm việc từ 06 giờ 45 phút ngày 28/12/2026.',
+      'Ban tổ chức, thư ký: làm việc từ 13 giờ 30 phút ngày 03/01/2027. Giám thị, văn phòng, bảo vệ, y tế: làm việc từ 06 giờ 45 phút ngày 04/01/2027.',
   },
   gk2: {
     lower: 'giữa kỳ 2',
@@ -561,10 +561,15 @@ export function buildInvigilationDecisionSummary(
     const periods = roundPeriods(proctoringMap[tch.id]?.[periodKey] || 0);
     const nfSubs = nonFocusedByTeacherId.get(tch.id);
 
+    const safeName =
+      tch.id === 'tch-ls-10' || /nguyễn\s+quốc\s+t[aấâ]n/i.test(tch.name)
+        ? 'Nguyễn Quốc Tân'
+        : tch.name;
+
     if (periods > 0) {
       proctorsByCampus[campusKey].push({
         stt: 0,
-        fullName: tch.name,
+        fullName: safeName,
         position: 'Giáo viên',
         shortTask: 'Giám thị',
         detailedTask:
@@ -580,7 +585,7 @@ export function buildInvigilationDecisionSummary(
       const subList = Array.from(nfSubs);
       extrasByCampus[campusKey].push({
         stt: 0,
-        fullName: tch.name,
+        fullName: safeName,
         position: 'Giáo viên',
         shortTask: 'Giám thị',
         detailedTask: `Giám thị coi kiểm tra theo phân công của Trưởng ban; Thực hiện nhiệm vụ được quy định theo Quy chế kiểm tra; (Tự ra đề, chấm tại lớp: ${subList.join(
@@ -883,7 +888,17 @@ export async function patchInvigilationDecisionDocxTemplate(
     )}</w:t></w:r></w:p>`;
   });
 
-  // 3) Cập nhật căn cứ Kế hoạch P08 (giữ nguyên căn cứ QĐ 2606/QĐ-UBND ở P07!)
+  // 3) Chuẩn hóa căn cứ QĐ 2606/QĐ-UBND (sửa lỗi chính tả "Trung hộc" / "sát nhập" trong file mẫu) & cập nhật căn cứ Kế hoạch P08
+  docXml = replaceParagraphByMarker(docXml, '2606/QĐ-UBND', original => {
+    const pPrMatch = original.match(/<w:pPr>.*?<\/w:pPr>/s);
+    const pPr = pPrMatch ? pPrMatch[0] : '';
+    const decreeText =
+      'Căn cứ Quyết định số 2606/QĐ-UBND ngày 13/8/2026 của UBND tỉnh Đồng Tháp về việc sáp nhập Trường Trung học cơ sở Đốc Binh Kiều, Trường Trung học cơ sở Tân Kiều, Trường Trung học Phổ thông Đốc Binh Kiều thành Trường Trung học cơ sở và Trung học phổ thông Đốc Binh Kiều;';
+    return `<w:p>${pPr}<w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman"/><w:i/><w:sz w:val="26"/><w:szCs w:val="26"/></w:rPr><w:t>${xmlEscape(
+      decreeText
+    )}</w:t></w:r></w:p>`;
+  });
+
   docXml = replaceParagraphByMarker(docXml, 'Căn cứ Kế hoạch số', original => {
     const pPrMatch = original.match(/<w:pPr>.*?<\/w:pPr>/s);
     const pPr = pPrMatch ? pPrMatch[0] : '';
@@ -984,6 +999,12 @@ export async function patchInvigilationDecisionDocxTemplate(
       `Tổng cộng danh sách có ${summary.totalCount} (${summary.totalCountWords}) thành viên.`
     )}</w:t></w:r></w:p>`;
   });
+
+  // 10) Đồng bộ lề dưới 20mm (1134 dxa) chuẩn Nghị định 30 giống file Quyết định ra đề CK1
+  docXml = docXml.replace(
+    /(<w:pgMar\b[^>]*?w:bottom=")\d+(")/g,
+    '$11134$2'
+  );
 
   zip.file('word/document.xml', docXml);
   return zip.generateAsync({

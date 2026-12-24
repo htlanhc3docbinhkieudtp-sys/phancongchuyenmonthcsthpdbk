@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
+  FileText,
   Printer,
   RefreshCw,
   Search,
@@ -28,6 +29,7 @@ import {
 } from '../utils/examProctoringPeriodsHelper';
 import {
   InvigilationSourceMode,
+  exportInvigilationDecisionDocxByPeriod,
   resolveDraftProctoringMap,
 } from '../utils/examInvigilationDecisionDocxExportHelper';
 import {
@@ -99,6 +101,7 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
   const [reconcileCampusFilter, setReconcileCampusFilter] = useState<'ALL' | Ck1CampusKey>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isExporting, setIsExporting] = useState(false);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
 
   // Nguồn định mức CK1 (mặc định: Bảng Dự thảo phân công — khớp 100% Quyết định Hội đồng coi KT)
   const resolvedSource = useMemo(() => {
@@ -272,6 +275,37 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
       onShowToast?.('Có lỗi khi xuất file Excel lịch coi kiểm tra CK1.');
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  const handleExportDecisionDocx = async () => {
+    try {
+      setIsExportingDocx(true);
+      const summary = await exportInvigilationDecisionDocxByPeriod(
+        'ck1',
+        config,
+        teachers,
+        departments,
+        classes,
+        subjects,
+        latestSlots,
+        weeklyTimetables,
+        timetable,
+        officialProctoringPeriods,
+        {
+          sourceMode,
+          includeLocalEducation: true,
+          includeExperientialActivities: false,
+        }
+      );
+      onShowToast?.(
+        `Đã xuất QĐ Hội đồng coi KT cuối kỳ 1 (Word A4): ${summary.totalCount} thành viên (${summary.leadershipCount} BGH/TK + ${summary.proctorCount} giám thị + ${summary.nonFocusedExtraCount} GV môn không KT tập trung + ${summary.staffCount} NV cứng).`
+      );
+    } catch (err) {
+      console.error(err);
+      onShowToast?.('Có lỗi khi xuất file Word Quyết định Hội đồng coi kiểm tra CK1.');
+    } finally {
+      setIsExportingDocx(false);
     }
   };
 
@@ -558,6 +592,16 @@ export const Ck1InvigilationScheduleView: React.FC<Ck1InvigilationScheduleViewPr
             >
               <Printer className="w-3.5 h-3.5" />
               In A4
+            </button>
+            <button
+              type="button"
+              onClick={handleExportDecisionDocx}
+              disabled={isExportingDocx}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors disabled:opacity-60"
+              title="Xuất Quyết định thành lập Hội đồng coi kiểm tra cuối kỳ 1 (Word A4 đúng thể thức) gồm toàn bộ GV coi KT + GV môn không kiểm tra tập trung + NV hỗ trợ"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              {isExportingDocx ? 'Đang xuất QĐ...' : 'Xuất QĐ Word (A4)'}
             </button>
             <button
               type="button"
