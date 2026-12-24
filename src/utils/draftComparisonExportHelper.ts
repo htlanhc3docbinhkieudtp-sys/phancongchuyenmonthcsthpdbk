@@ -776,7 +776,7 @@ export async function exportSchoolWideComparisonExcel(
   ws1.getRow(1).height = 28;
 
   ws1.mergeCells('A2:O2');
-  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V5.3 (80 dòng): Rút 22/34 dòng chéo THPT→THCS | Đổi GDTC Nguyên↔Ẩn T28 (32t↔32t, Nguyên không đi TK) | Hiếu thôi CNTT T19, nhận 4 AI tại THPT | Nghỉ HS Cô Tuyền T30 | Phụ đạo HS12: 525t (17 GV, ≤ 24t/suất) | 0/101 GV thừa giờ`;
+  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V5.4 (80 dòng): Giữ nguyên chuyên môn V5.3 | Ưu tiên coi KT 3 đợt: Giang/Nhịnh ≤ 23t/đợt, Nghĩa ≤ 18t/đợt | Phụ đạo HS12: 525t (17 GV, ≤ 24t/suất) | 0/101 GV thừa giờ`;
   ws1.getCell('A2').font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1E293B' } };
   ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
   ws1.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1020,7 +1020,7 @@ export async function exportSchoolWideComparisonExcel(
   ws3.getRow(1).height = 28;
 
   ws3.mergeCells('A3:J3');
-  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC PHỤ ĐẠO HS12 (17 GV = 525 TIẾT, TRẦN 24t/SUẤT; PHƯƠNG ÁN V5.3 — 0/101 GV THỪA GIỜ)';
+  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC PHỤ ĐẠO HS12 (17 GV = 525 TIẾT, TRẦN 24t/SUẤT; PHƯƠNG ÁN V5.4 — 0/101 GV THỪA GIỜ)';
   ws3.getCell('A3').font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF4C1D95' } };
   ws3.getRow(3).height = 22;
 

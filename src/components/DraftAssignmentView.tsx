@@ -115,8 +115,8 @@ interface DraftAssignmentViewProps {
   onPublishedToOfficial?: () => void;
 }
 
-const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v27_plan';
-const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v27_plan';
+const DRAFT_SANDBOX_STORAGE_KEY = 'docbinhkieu_draft_sandbox_v28_plan';
+const DRAFT_SANDBOX_ADJUSTMENT_PREFIX = 'docbinhkieu_draft_sandbox_v28_plan';
 
 /**
  * Helper to render options for native <select> elements, strictly:
@@ -549,7 +549,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return cleanDraft;
   };
 
-  // Helper to create the balanced 80-row V5.3 Draft Plan (22/34 rút liên trường, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)
+  // Helper to create the balanced 80-row V5.4 Draft Plan (giữ nguyên chuyên môn V5.3, nâng trần coi KT ưu tiên Giang/Nhịnh 23t & Nghĩa 18t/đợt, 0/101 GV thừa giờ)
   const createBalancedReassignmentDraftPlan = (): Record<number, SchoolTimetable> => {
     const cleanDraft = createCleanDraftFromActual();
     return applyBalancedReassignmentRulesToDraftWeeks(cleanDraft, teachers);
@@ -567,12 +567,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     [proctoringPeriods]
   );
 
-  // 2. Independent Sandbox Weekly Timetables State (initialized from v27 cache or balanced 80-row V5.3 plan)
+  // 2. Independent Sandbox Weekly Timetables State (initialized from v28 cache or balanced 80-row V5.4 plan)
   const [draftWeeklyTimetables, setDraftWeeklyTimetables] = useState<
     Record<number, SchoolTimetable>
   >(() => {
     try {
       [
+        'docbinhkieu_draft_sandbox_cloud_cache_v27',
+        'docbinhkieu_draft_sandbox_v27_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v26',
         'docbinhkieu_draft_sandbox_v26_plan',
         'docbinhkieu_draft_sandbox_cloud_cache_v25',
@@ -815,7 +817,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               setDraftProctoringPeriods(localV16.draftProctoringPeriods);
             }
           } else {
-            // First mount after upgrading to v27: persist balanced 80-row V5.3 draft (Đổi GDTC Nguyên↔Ẩn T28, Phụ đạo HS12 525t, Hiếu CNTT stopped T19 + 4 THPT AI, Tuyền maternity T30) + 3 projected rounds to Cloud & Local Cache
+            // First mount after upgrading to v28: persist balanced 80-row V5.4 draft (priority proctoring Giang/Nhịnh 23t, Nghĩa 18t) + 3 projected rounds to Cloud & Local Cache
             const balancedDraft = createBalancedReassignmentDraftPlan();
             const balancedGddp = getBalancedDraftGddpMap();
             const balancedAi = getBalancedDraftAiMap();
@@ -844,7 +846,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               balancedDraft,
               balancedGddp,
               balancedAi,
-              'Áp dụng phương án Dự thảo V5.3 — 80 dòng (22/34 rút chéo • Đổi GDTC Nguyên↔Ẩn T28 • Hiếu 100% AI tại THPT, thôi CNTT T19 • Nghỉ HS Cô Tuyền T30 • Phụ đạo HS12 525t • 0/101 GV thừa giờ)',
+              'Áp dụng phương án Dự thảo V5.4 — 80 dòng (giữ nguyên chuyên môn V5.3 • ưu tiên coi KT Giang/Nhịnh 23t/đợt, Nghĩa 18t/đợt • 0/101 GV thừa giờ)',
               projected
             );
           }
@@ -1049,9 +1051,9 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     detail: string;
   } | null>({
     type: 'success',
-    title: 'Đã Cập Nhật Phương Án V5.3 — 80 Dòng (Đổi GDTC Nguyên↔Ẩn T28 • Phụ Đạo HS12: 525t • 0/101 GV Thừa Giờ)',
+    title: 'Đã Cập Nhật Phương Án V5.4 — 80 Dòng (Giảm Âm Coi KT: Giang -12,7t • Nhịnh -8,7t • Nghĩa -8,0t)',
     detail:
-      'Đổi GDTC T28 cân đúng 32t↔32t: Thầy Lê Ngọc Ẩn thay Thầy Lê Văn Nguyên (thoái hóa cột sống) dạy 6A7/6A8 Tân Kiều, đổi lại Thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK; sửa chuẩn tên Thầy Nguyễn Quốc Tân; giữ trọn 22/34 dòng rút AI/GDĐP liên trường, Phụ đạo HS12 525t / 17 GV, Thầy Hiếu thôi CNTT T19 & 4 AI THPT, Cô Tuyền nghỉ hộ sản T30.',
+      'Giữ nguyên 100% phân công chuyên môn 80 dòng V5.3; chỉ tái phân bổ giờ coi kiểm tra 3 đợt (CK1, GK2, CK2) trong cùng điểm trường: nâng trần riêng Thầy Giang & Thầy Nhịnh lên 23t/đợt (+12t/thầy), Thầy Nghĩa lên 18t/đợt (+9t), rút nhẹ 1–2t ở nhóm GV âm ít. Toàn trường 0/101 GV thừa giờ, khoảng chênh lệch [-15,0 ; 0,0].',
   });
   const [showAnnualBreakdownTable, setShowAnnualBreakdownTable] = useState(false);
 
@@ -1623,7 +1625,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       type: 'success',
       title: 'Đã đồng bộ 100% dữ liệu từ Số Tiết Thực Dạy & bổ sung dự kiến Coi KT 3 đợt (CK1, GK2, CK2)!',
       detail:
-        'Toàn bộ 35 tuần từ Số tiết thực dạy đã được nạp nguyên vẹn sang Dự thảo. Cả 3 đợt Coi KT còn lại (CK1, GK2, CK2) đã phân bổ theo từng điểm trường bằng tổng GK1 (THPT: 287,3t/đợt ≤ 19t; THCS ĐBK: 216,65t/đợt ≤ 15t; THCS Tân Kiều: 135t/đợt ≤ 15t), ưu tiên GV âm tiết nhiều và 0 đụng GV thừa tiết.',
+        'Toàn bộ 35 tuần từ Số tiết thực dạy đã được nạp nguyên vẹn sang Dự thảo. Cả 3 đợt Coi KT còn lại (CK1, GK2, CK2) đã phân bổ theo từng điểm trường bằng tổng GK1 (THPT: 287,3t/đợt ≤ 19t, riêng Giang/Nhịnh ≤ 23t; THCS ĐBK: 216,65t/đợt ≤ 15t, riêng Nghĩa ≤ 18t; THCS Tân Kiều: 135t/đợt ≤ 15t), ưu tiên GV âm tiết nhiều và 0 đụng GV thừa tiết.',
     });
 
     if (onShowToast) {
@@ -1688,17 +1690,17 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       balancedDraft,
       balancedGddp,
       balancedAi,
-      'Khôi phục phương án Dự thảo V5.3 — 80 dòng (22/34 rút chéo, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ & 3 đợt Coi KT)',
+      'Khôi phục phương án Dự thảo V5.4 — 80 dòng (giữ nguyên chuyên môn V5.3, ưu tiên coi KT Giang/Nhịnh 23t/đợt, Nghĩa 18t/đợt, 0/101 GV thừa giờ & 3 đợt Coi KT)',
       projected
     );
     setActionBannerMessage({
       type: 'success',
-      title: 'Đã Khôi Phục Phương Án V5.3 — 80 Dòng (Đổi GDTC Nguyên↔Ẩn T28 • Phụ Đạo HS12: 525t • 0/101 GV Thừa Giờ)!',
+      title: 'Đã Khôi Phục Phương Án V5.4 — 80 Dòng (Giang -12,7t • Nhịnh -8,7t • Nghĩa -8,0t • 0/101 Thừa Giờ)!',
       detail:
-        'Toàn bộ 80 dòng điều chuyển (22/34 rút liên trường, 8A1–8A3 về nội bộ THCS ĐBK; Thầy Ẩn thay Thầy Nguyên dạy 6A7/6A8 Tân Kiều, Thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK; Thầy Hiếu thôi CNTT T19 & nhận 12CB5, 12CB4, 11CB4, 10CB5 AI; Cô Tuyền nghỉ hộ sản T30; Phụ đạo HS12 đúng trần 24t/suất = 525t / 17 GV) cùng 3 đợt coi KT đã được áp dụng.',
+        'Giữ nguyên toàn bộ 80 dòng phân công chuyên môn V5.3; đã tái phân bổ giờ coi kiểm tra 3 đợt (CK1, GK2, CK2) nâng trần riêng Thầy Giang & Thầy Nhịnh lên 23t/đợt (+12t), Thầy Nghĩa lên 18t/đợt (+9t) từ nhóm GV âm ít cùng điểm trường, đồng bộ sang lịch CK1.',
     });
     if (onShowToast) {
-      onShowToast('✓ Đã nạp lại phương án Dự thảo V5.3 — 80 dòng (0/101 GV thừa giờ)!');
+      onShowToast('✓ Đã nạp lại phương án Dự thảo V5.4 — 80 dòng (0/101 GV thừa giờ)!');
     }
   };
 
@@ -2537,14 +2539,14 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               <span>{isPublishingOfficial ? 'Đang áp dụng...' : 'Áp Dụng GDĐP, AI & Địa Lí Sang Thực Dạy'}</span>
             </button>
 
-            {/* Restore 80-row V5.3 zero-surplus draft plan */}
+            {/* Restore 80-row V5.4 zero-surplus draft plan */}
             <button
               onClick={handleResetToBalancedPlan}
               className="px-3 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Áp dụng lại toàn bộ phương án V5.3 — 80 dòng (22/34 rút chéo, đổi GDTC Nguyên↔Ẩn T28, Hiếu 100% AI tại THPT, thôi CNTT T19, nghỉ HS Cô Tuyền T30, Phụ đạo HS12 525t, 0/101 GV thừa giờ)"
+              title="Áp dụng lại toàn bộ phương án V5.4 — 80 dòng (giữ nguyên chuyên môn V5.3, ưu tiên coi KT Giang/Nhịnh 23t/đợt & Nghĩa 18t/đợt, 0/101 GV thừa giờ)"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Nạp Phương Án 80 Dòng V5.3</span>
+              <span>Nạp Phương Án 80 Dòng V5.4</span>
             </button>
 
             {/* Sync from Actual Teaching + Recompute 3 Rounds Proctoring */}
@@ -3968,7 +3970,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                         +{formatPeriodNumber(roundPeriods(projected3RoundsSummary.reduce((s, c) => s + c.ck1Sum + c.gk2Sum + c.ck2Sum, 0)))} tiết/năm
                       </div>
                       <p className="text-[11px] text-slate-300 leading-tight">
-                        Mỗi đợt: THPT 287,3t (≤19t), THCS ĐBK 216,65t (≤15t), THCS Tân Kiều 135t (≤15t).
+                        Mỗi đợt: THPT 287,3t (≤19t, riêng Giang/Nhịnh ≤23t), THCS ĐBK 216,65t (≤15t, riêng Nghĩa ≤18t), THCS Tân Kiều 135t (≤15t).
                       </p>
                     </div>
 
@@ -4451,7 +4453,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         isAdmin={isAdmin}
         storageKeyPrefix={DRAFT_SANDBOX_ADJUSTMENT_PREFIX}
         customTitle="Dự Thảo Phân Công Mới (Đã Đồng Bộ Thực Dạy + Coi KT CK1, GK2, CK2)"
-        customDescription="Sao chép 100% dữ liệu từ tab Số Tiết Thực Dạy và bổ sung dự kiến Coi kiểm tra 3 đợt (CK1, GK2, CK2: ưu tiên GV âm tiết, không đụng GV thừa tiết, THCS ≤ 15t/đợt, THPT ≤ 19t/đợt). Mọi điều chỉnh thử nghiệm ở đây KHÔNG ảnh hưởng tab Số Tiết Thực Dạy."
+        customDescription="Sao chép 100% dữ liệu từ tab Số Tiết Thực Dạy và bổ sung dự kiến Coi kiểm tra 3 đợt (CK1, GK2, CK2: ưu tiên GV âm tiết, không đụng GV thừa tiết, trần chung THCS ≤ 15t / THPT ≤ 19t, riêng Giang/Nhịnh ≤ 23t & Nghĩa ≤ 18t). Mọi điều chỉnh thử nghiệm ở đây KHÔNG ảnh hưởng tab Số Tiết Thực Dạy."
         defaultLevelScope="ALL"
         changedTeachersMap={changedTeachersMap}
         proctoringPeriods={draftProctoringPeriods}
@@ -4659,7 +4661,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
                     Bản Thông Báo Chi Tiết Gửi Nhóm Zalo Toàn Trường
                   </h3>
                   <p className="text-[11px] text-blue-200">
-                    Gom theo từng Giáo viên • Phương án V5.3 (80 dòng, 22/34 rút chéo, 0/101 GV thừa giờ) • Phụ đạo HS12: 525t / 17 GV
+                    Gom theo từng Giáo viên • Phương án V5.4 (80 dòng, ưu tiên coi KT Giang/Nhịnh 23t & Nghĩa 18t, 0/101 GV thừa giờ) • Phụ đạo HS12: 525t / 17 GV
                   </p>
                 </div>
               </div>

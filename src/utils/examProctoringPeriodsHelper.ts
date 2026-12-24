@@ -1014,9 +1014,16 @@ export interface WorkloadForProctoringProjection {
  * chỉ dùng trong tab Dự thảo phân công mới:
  * - Ưu tiên giáo viên âm tiết nhiều (water-filling 3 đợt và chia đều từng đợt)
  * - Tuyệt đối không đụng đến giáo viên đang thừa tiết (preBalance > 0 -> 0t)
- * - Trần tối đa mỗi người/đợt: THCS <= 15 tiết, THPT <= 19 tiết
+ * - Trần chung mỗi người/đợt: THCS <= 15 tiết, THPT <= 19 tiết
+ * - Trần ưu tiên riêng (không thay đổi phân công chuyên môn): Trần Văn Giang & Hồ Văn Nhịnh <= 23t/đợt (THPT), Trương Văn Nghĩa <= 18t/đợt (THCS ĐBK)
  * - Tổng tiết mỗi điểm trường ở từng đợt (CK1, GK2, CK2) bằng chính xác tổng Coi KTGK1 của điểm trường đó
  */
+export const DRAFT_PRIORITY_PROCTORING_CAP_OVERRIDES: Record<string, number> = {
+  'tch-t-4': 23, // Trần Văn Giang (THPT ĐBK)
+  'tch-v-4': 23, // Hồ Văn Nhịnh (THPT ĐBK)
+  'tch-v-2': 18, // Trương Văn Nghĩa (THCS ĐBK)
+};
+
 export function buildProjected3RoundsProctoringMap(
   baseWorkloads: WorkloadForProctoringProjection[],
   sourceProctoringMap: ExamProctoringPeriodsMap
@@ -1207,6 +1214,61 @@ export function buildProjected3RoundsProctoringMap(
         };
       }
     });
+
+    // 4. Priority rebalancing for deep-deficit teachers (Giang/Nhịnh -> 23t/đợt, Nghĩa -> 18t/đợt)
+    // Pull 1t/step from the least-negative non-priority teacher in the same campus & same round
+    const campusPriorityIds = members
+      .map((m) => m.teacherId)
+      .filter((id) => DRAFT_PRIORITY_PROCTORING_CAP_OVERRIDES[id] !== undefined);
+
+    if (campusPriorityIds.length > 0) {
+      const rounds: Array<'ck1' | 'gk2' | 'ck2'> = ['ck1', 'gk2', 'ck2'];
+      const initBalById = new Map(members.map((m) => [m.teacherId, m.initBal]));
+      const getEstBal = (tId: string) => {
+        const rec = nextMap[tId] || {};
+        return roundPeriods(
+          (initBalById.get(tId) ?? 0) + (rec.ck1 || 0) + (rec.gk2 || 0) + (rec.ck2 || 0)
+        );
+      };
+
+      for (const rKey of rounds) {
+        for (const pid of campusPriorityIds) {
+          const cap = DRAFT_PRIORITY_PROCTORING_CAP_OVERRIDES[pid];
+          while ((nextMap[pid]?.[rKey] || 0) + 1e-9 < cap) {
+            const pBal = getEstBal(pid);
+            if (pBal + 1 > 0 + 1e-9) break;
+
+            const donors = members
+              .filter(
+                (m) =>
+                  !campusPriorityIds.includes(m.teacherId) &&
+                  (nextMap[m.teacherId]?.[rKey] || 0) >= 2
+              )
+              .map((m) => ({
+                id: m.teacherId,
+                estBal: getEstBal(m.teacherId),
+                curR: nextMap[m.teacherId]?.[rKey] || 0,
+              }))
+              .sort((a, b) => b.estBal - a.estBal || b.curR - a.curR || a.id.localeCompare(b.id));
+
+            if (donors.length === 0) break;
+            const donor = donors[0];
+            if (donor.estBal - 1 < pBal + 1 - 1e-9) break;
+
+            nextMap[donor.id] = {
+              ...(nextMap[donor.id] || {}),
+              [rKey]: roundPeriods((nextMap[donor.id]?.[rKey] || 0) - 1),
+              updatedAt: Date.now(),
+            };
+            nextMap[pid] = {
+              ...(nextMap[pid] || {}),
+              [rKey]: roundPeriods((nextMap[pid]?.[rKey] || 0) + 1),
+              updatedAt: Date.now(),
+            };
+          }
+        }
+      }
+    }
   }
 
   return nextMap;
