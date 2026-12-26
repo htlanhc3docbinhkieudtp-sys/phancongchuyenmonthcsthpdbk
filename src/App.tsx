@@ -36,6 +36,7 @@ import { buildOfficialWeek13Timetable, loadOfficialWeek13Timetable } from './dat
 import { buildOfficialWeek14Timetable, loadOfficialWeek14Timetable } from './data/officialWeek14Timetable';
 import { buildOfficialWeek15Timetable, loadOfficialWeek15Timetable } from './data/officialWeek15Timetable';
 import { buildOfficialWeek16Timetable, loadOfficialWeek16Timetable } from './data/officialWeek16Timetable';
+import { buildOfficialWeek17Timetable, loadOfficialWeek17Timetable } from './data/officialWeek17Timetable';
 import {
   calculateTeacherWorkloads,
   auditAssignmentConflicts
@@ -516,7 +517,7 @@ export default function App() {
 
   const [currentWeek, setCurrentWeek] = useState<number>(() => {
     const saved = localStorage.getItem(`${STORAGE_KEY}_current_week`);
-    return saved ? Number(saved) : 16;
+    return saved ? Number(saved) : 17;
   });
 
   // Timetable is the Master Source of Truth
@@ -586,6 +587,7 @@ export default function App() {
           parsed[14] = buildOfficialWeek14Timetable(initialSchoolConfig.academicYear);
           parsed[15] = buildOfficialWeek15Timetable(initialSchoolConfig.academicYear);
           parsed[16] = buildOfficialWeek16Timetable(initialSchoolConfig.academicYear);
+          parsed[17] = buildOfficialWeek17Timetable(initialSchoolConfig.academicYear);
 
           return parsed;
         }
@@ -614,6 +616,7 @@ export default function App() {
     const week14Tkb = buildOfficialWeek14Timetable(initialSchoolConfig.academicYear);
     const week15Tkb = buildOfficialWeek15Timetable(initialSchoolConfig.academicYear);
     const week16Tkb = buildOfficialWeek16Timetable(initialSchoolConfig.academicYear);
+    const week17Tkb = buildOfficialWeek17Timetable(initialSchoolConfig.academicYear);
 
     if (emergencyW1) {
       try {
@@ -635,7 +638,8 @@ export default function App() {
             13: week13Tkb,
             14: week14Tkb,
             15: week15Tkb,
-            16: week16Tkb
+            16: week16Tkb,
+            17: week17Tkb
           };
         }
       } catch { /* ignore */ }
@@ -659,7 +663,8 @@ export default function App() {
       13: week13Tkb,
       14: week14Tkb,
       15: week15Tkb,
-      16: week16Tkb
+      16: week16Tkb,
+      17: week17Tkb
     };
   });
 
@@ -761,7 +766,10 @@ export default function App() {
     if (currentWeek === 16) {
       return buildOfficialWeek16Timetable(config.academicYear);
     }
-    // Weeks 17 to 35: Empty by default as requested by user
+    if (currentWeek === 17) {
+      return buildOfficialWeek17Timetable(config.academicYear);
+    }
+    // Weeks 18 to 35: Empty by default as requested by user
     return createEmptyTimetableForWeek(currentWeek, config.academicYear);
   }, [weeklyTimetables, currentWeek, config.academicYear, classes, subjects, teachers, assignments, config]);
 
@@ -1070,6 +1078,19 @@ export default function App() {
           }
         })
         .catch(error => console.error('Failed to load official week 16 timetable', error));
+
+      return () => {
+        isMounted = false;
+      };
+    } else if (currentWeek === 17) {
+      let isMounted = true;
+      loadOfficialWeek17Timetable(config.academicYear, initialClasses, initialSubjects, initialTeachers)
+        .then(week17 => {
+          if (isMounted) {
+            setWeeklyTimetables(prev => ({ ...prev, 17: week17 }));
+          }
+        })
+        .catch(error => console.error('Failed to load official week 17 timetable', error));
 
       return () => {
         isMounted = false;
