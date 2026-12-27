@@ -285,9 +285,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'GDDP',
     subjectLabel: 'GD Địa phương',
     fromTeacherId: 'tch-bgh-3',
-    toTeacherId: 'tch-v-2',
+    toTeacherId: 'tch-ls-12',
     startWeek: 19,
-    reason: 'Giảm tải PHT Thảo sang Thầy Nghĩa từ Tuần 19 (-36 -> -17)',
+    reason: 'Chốt Ý kiến 1 & 7: Cô Nguyễn Thị Lý nhận GDĐP 7A3 (19t) thay vì dạy AI 8A3',
   },
   {
     id: 22,
@@ -367,9 +367,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-9',
-    toTeacherId: 'tch-khtn-6',
+    toTeacherId: 'tch-t-5',
     startWeek: 28,
-    reason: 'Cân bằng cho Cô Kiều & Cô Hiền từ Tuần 28 (-17 -> -1)',
+    reason: 'Chốt Ý kiến 5: Đổi chéo 10CB3 ↔ 10CB4 (Thầy Lê Cao Toàn nhận 10CB3, 16t ↔ 16t)',
   },
   {
     id: 29,
@@ -378,9 +378,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-9',
-    toTeacherId: 'tch-t-5',
+    toTeacherId: 'tch-khtn-6',
     startWeek: 28,
-    reason: 'Cô Kiều về -4,0t; Thầy Lê Cao Toàn về -4,1t từ Tuần 28',
+    reason: 'Chốt Ý kiến 5: Đổi chéo 10CB3 ↔ 10CB4 (Cô Trần Thị Ngọc Hiền nhận 10CB4, 16t ↔ 16t)',
   },
   {
     id: 30,
@@ -437,9 +437,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'HDTN_CD',
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-24',
-    toTeacherId: 'tch-khtn-12',
+    toTeacherId: 'tch-khtn-16',
     startWeek: 28,
-    reason: 'Cô Lê Kim Ngân về -7,0t; Thầy Võ Hoàng Toàn về -10,0t từ Tuần 28',
+    reason: 'Chốt Ý kiến 4 (Tổ KHTN): Cô Cẩm Nhung nhận HĐTNHN CĐ 6A6 (8t) từ Tuần 28',
   },
 
   // =========================================================================
@@ -510,9 +510,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Quy mô lớp)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-khtn-14',
+    toTeacherId: 'tch-ls-16',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Bích Phượng',
+    reason: 'Chốt Ý kiến 6: Đổi chéo 8A8 ↔ 8A9 -> Cô Mỹ Ngân nhận HĐTNHN QML 8A9 (8t)',
   },
   {
     id: 41,
@@ -522,9 +522,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-khtn-14',
+    toTeacherId: 'tch-ls-16',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Bích Phượng',
+    reason: 'Chốt Ý kiến 6: Đổi chéo 8A8 ↔ 8A9 -> Cô Mỹ Ngân nhận HĐTNHN CĐ 8A9 (8t)',
   },
   {
     id: 42,
@@ -534,9 +534,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Quy mô lớp)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-ls-16',
+    toTeacherId: 'tch-khtn-14',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Mỹ Ngân',
+    reason: 'Chốt Ý kiến 6: Cô Bích Phượng (GVCN 8A8) nhận đúng lớp CN HĐTNHN QML 8A8 (8t)',
   },
   {
     id: 43,
@@ -546,9 +546,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectLabel: 'HĐTNHN (Chuyên đề)',
     fromTeacherId: 'tch-khtn-26',
     altFromTeacherIds: ['tch-khtn-2'],
-    toTeacherId: 'tch-ls-16',
+    toTeacherId: 'tch-khtn-14',
     startWeek: 28,
-    reason: 'Trọn 8 tuần T28–T35 (gồm 5t lịch Thầy Tặt + 3t lịch Thầy Tiến) -> Cô Mỹ Ngân',
+    reason: 'Chốt Ý kiến 6: Cô Bích Phượng (GVCN 8A8) nhận đúng lớp CN HĐTNHN CĐ 8A8 (8t)',
   },
   {
     id: 44,
@@ -623,17 +623,6 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
   // 4) Môn kiểm tra tập trung & GDTC — gom trọn từ Tuần 28 (12 dòng, KHÔNG T29/T33)
   // =========================================================================
   {
-    id: 50,
-    group: 'D_THCSDBK',
-    className: '9A3',
-    subjectKind: 'SINH_KHTN',
-    subjectLabel: 'Sinh học (KHTN)',
-    fromTeacherId: 'tch-khtn-4',
-    toTeacherId: 'tch-khtn-12',
-    startWeek: 28,
-    reason: 'Cô Hiếu -> Thầy Võ Hoàng Toàn từ Tuần 28',
-  },
-  {
     id: 51,
     group: 'D_THCSDBK',
     className: '9A4',
@@ -654,17 +643,6 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     toTeacherId: 'tch-khtn-18',
     startWeek: 28,
     reason: 'Cô Hiếu -> Cô Hồ Thị Ngọc Tài từ Tuần 28',
-  },
-  {
-    id: 53,
-    group: 'D_THCSDBK',
-    className: '9A6',
-    subjectKind: 'SINH_KHTN',
-    subjectLabel: 'Sinh học (KHTN)',
-    fromTeacherId: 'tch-khtn-4',
-    toTeacherId: 'tch-khtn-16',
-    startWeek: 28,
-    reason: 'Cô Hiếu -> Cô Cẩm Nhung từ Tuần 28',
   },
   {
     id: 54,
@@ -953,9 +931,9 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     subjectKind: 'AI',
     subjectLabel: 'Trí tuệ nhân tạo (AI)',
     fromTeacherId: 'tch-av-7',
-    toTeacherId: 'tch-ls-12',
+    toTeacherId: 'tch-khtn-22',
     startWeek: 19,
-    reason: 'Rút AI 8A3 về nội bộ THCS ĐBK (Cô Vân Anh -> Cô Nguyễn Thị Lý, 0 thừa giờ)',
+    reason: 'Chốt Ý kiến 7: Thầy Trần Phi Hải nhận AI 8A3 (12t) thay cho Cô Lý',
   },
   // =========================================================================
   // ĐỔI LỚP GDTC T28 — THẦY LÊ VĂN NGUYÊN ↔ THẦY LÊ NGỌC ẨN (32t ↔ 32t)
@@ -981,6 +959,42 @@ export const BALANCED_DRAFT_TRANSFER_RULES: BalancedDraftTransferRule[] = [
     toTeacherId: 'tch-td-1',
     startWeek: 28,
     reason: 'Đổi GDTC điểm THCS ĐBK (16t T28–T35): Thầy Lê Ngọc Ẩn -> Thầy Lê Văn Nguyên (cân bằng khi Thầy Ẩn nhận 6A7/6A8 Tân Kiều)',
+  },
+  // =========================================================================
+  // CHỐT Ý KIẾN 1 (GDĐP 9A3 SÁNG) & Ý KIẾN 4 (VÒNG ĐỔI TỔ KHTN T28–T35)
+  // =========================================================================
+  {
+    id: 81,
+    group: 'D_THCSDBK',
+    className: '9A3',
+    subjectKind: 'GDDP',
+    subjectLabel: 'GD Địa phương',
+    fromTeacherId: 'tch-khtn-22',
+    toTeacherId: 'tch-v-2',
+    startWeek: 19,
+    reason: 'Chốt Ý kiến 1: Thầy Trương Văn Nghĩa nhận GDĐP 9A3 buổi sáng từ Thầy Trần Phi Hải (19t)',
+  },
+  {
+    id: 82,
+    group: 'D_THCSDBK',
+    className: '7A2',
+    subjectKind: 'KHTN',
+    subjectLabel: 'Khoa học tự nhiên',
+    fromTeacherId: 'tch-khtn-4',
+    toTeacherId: 'tch-khtn-12',
+    startWeek: 28,
+    reason: 'Chốt Ý kiến 4 (Tổ KHTN): Cô Nguyễn Thị Hiếu giao KHTN 7A2 (32t) cho Thầy Võ Hoàng Toàn',
+  },
+  {
+    id: 83,
+    group: 'D_THCSDBK',
+    className: '8A1',
+    subjectKind: 'SINH_KHTN',
+    subjectLabel: 'Sinh học (KHTN)',
+    fromTeacherId: 'tch-khtn-12',
+    toTeacherId: 'tch-khtn-4',
+    startWeek: 28,
+    reason: 'Chốt Ý kiến 4 (Tổ KHTN): Thầy Võ Hoàng Toàn giao Sinh 8A1 (11t thực tế T28–T35) cho Cô Nguyễn Thị Hiếu',
   },
 ];
 

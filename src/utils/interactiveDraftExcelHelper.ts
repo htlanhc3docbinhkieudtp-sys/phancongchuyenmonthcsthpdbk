@@ -240,28 +240,67 @@ function getBalancedSubjectLabel(kind: BalancedSubjectKind): string {
   }
 }
 
+function getShortSubjectGroupLabel(subjectLabel: string): string {
+  const s = (subjectLabel || '').trim();
+  if (s === 'HĐTNHN (Quy mô lớp)') return 'HĐTNHN-QML';
+  if (s === 'HĐTNHN (Chuyên đề)') return 'HĐTNHN-CĐ';
+  if (s === 'GD Địa phương' || s === 'Giáo dục địa phương') return 'GDĐP';
+  if (s === 'Trí tuệ nhân tạo (AI)') return 'AI';
+  if (s === 'Giáo dục thể chất') return 'GDTC';
+  if (s === 'Giáo dục quốc phòng' || s === 'GDQPAN' || s === 'Giáo dục QP-AN') return 'GDQP';
+  if (s === 'Khoa học tự nhiên') return 'KHTN';
+  if (s === 'Sinh học (KHTN)' || s === 'Sinh học') return 'Sinh';
+  if (s === 'Vật lí (KHTN)' || s === 'Vật lý (KHTN)' || s === 'Vật lí' || s === 'Vật lý') return 'Lý';
+  if (s === 'Hóa học (KHTN)' || s === 'Hóa học') return 'Hóa';
+  if (s === 'Lịch sử (LS&ĐL)' || s === 'Lịch sử') return 'Sử';
+  if (s === 'Địa lí (LS&ĐL)' || s === 'Địa lý (LS&ĐL)' || s === 'Địa lí' || s === 'Địa lý') return 'Địa';
+  if (s === 'Lịch sử & Địa lí' || s === 'Lịch sử và Địa lí') return 'LSĐL';
+  if (s === 'Ngữ văn') return 'Văn';
+  if (s === 'Toán học') return 'Toán';
+  if (s === 'Tiếng Anh') return 'Anh';
+  if (s === 'Tin học') return 'Tin';
+  if (s === 'Công nghệ') return 'CN';
+  if (s === 'Mỹ thuật') return 'MT';
+  if (s === 'Âm nhạc') return 'ÂN';
+  if (s === 'Chào cờ') return 'CC';
+  if (s === 'Sinh hoạt lớp') return 'SHL';
+  if (s === 'GDKTPL' || s === 'Giáo dục KT&PL') return 'KTPL';
+  return s;
+}
+
 function buildCompactWeekAssignmentFormula(
   teacherCellRef: string,
-  candidateRows: Array<{ matrixRow: number; label: string }>,
+  candidateRows: Array<{ matrixRow: number; label: string; cls: string; subjectLabel: string }>,
   assignColLetter: string,
   matrixSheetQuoted: string,
-  maxFormulaChars = 6500
+  maxFormulaChars = 7200
 ): string {
   if (candidateRows.length === 0) return '=""';
-  // Group candidate labels nicely without exceeding Excel's 8,192-char formula limit
-  const parts: string[] = [];
-  let estLen = 20;
+  // Group candidate matrix rows by short subject prefix so Excel displays "GDTC: 6A1, 6A2, 6A3; Văn: 7A1"
+  const grouped = new Map<string, Array<{ matrixRow: number; cls: string }>>();
   for (const cand of candidateRows) {
-    const safeLbl = escapeExcelString(cand.label);
-    const term = `IF(${matrixSheetQuoted}!$${assignColLetter}$${cand.matrixRow}=${teacherCellRef},", ${safeLbl}","")`;
-    if (estLen + term.length > maxFormulaChars) {
-      parts.push(`"... (+xem Sheet 6)"`);
+    const grp = getShortSubjectGroupLabel(cand.subjectLabel);
+    if (!grouped.has(grp)) grouped.set(grp, []);
+    grouped.get(grp)!.push({ matrixRow: cand.matrixRow, cls: cand.cls });
+  }
+  const orderedGroups = [...grouped.entries()].sort((a, b) => a[0].localeCompare(b[0], 'vi'));
+  const groupParts: string[] = [];
+  let estLen = 25;
+  for (const [subjShort, items] of orderedGroups) {
+    const safeSubj = escapeExcelString(subjShort);
+    const cond = items.map((it) => `${matrixSheetQuoted}!$${assignColLetter}$${it.matrixRow}=${teacherCellRef}`).join(',');
+    const inner = items
+      .map((it) => `IF(${matrixSheetQuoted}!$${assignColLetter}$${it.matrixRow}=${teacherCellRef},", ${escapeExcelString(it.cls)}","")`)
+      .join('&');
+    const part = `IF(OR(${cond}),"; ${safeSubj}: "&MID(${inner},3,500),"")`;
+    if (estLen + part.length > maxFormulaChars) {
+      groupParts.push(`"; ... (+xem Ma trận)"`);
       break;
     }
-    parts.push(term);
-    estLen += term.length + 1;
+    groupParts.push(part);
+    estLen += part.length + 1;
   }
-  return `=IFERROR(MID(${parts.join('&')},3,2000),"")`;
+  return `=IFERROR(MID(${groupParts.join('&')},3,2000),"")`;
 }
 
 /**
@@ -507,176 +546,8 @@ export async function buildInteractiveDraftWorkbook(
     excelBaseTeachingByTeacherName.set(t.name, Math.round((draftTeach - netRuleDelta) * 100) / 100);
   }
 
-  // Append Feedback Suggestion rows (all initialized to "KHÔNG" so user can toggle freely!)
-  const feedbackSuggestions: Array<Omit<TransferExcelRow, 'stt' | 'active'>> = [
-    // Ý kiến 1 + 7: Chuỗi 3 chiều Nghĩa – Lý – Hải (T19–T35)
-    {
-      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
-      className: '7A3',
-      subjectLabel: 'GD Địa phương',
-      fromTeacherName: teacherNameById('tch-v-2'),
-      toTeacherName: teacherNameById('tch-ls-12'),
-      startWeek: 19,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 1 & 7] Cô Lý nhận GDĐP 7A3 từ thầy Nghĩa (khi bật CÓ, tắt dòng #21 & bật 2 dòng dưới)',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
-      className: '9A3',
-      subjectLabel: 'GD Địa phương',
-      fromTeacherName: teacherNameById('tch-khtn-22'),
-      toTeacherName: teacherNameById('tch-v-2'),
-      startWeek: 19,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 1] Thầy Nghĩa nhận GDĐP 9A3 buổi sáng từ thầy Hải (rảnh cả 2 tiết T2-S2 & T3-S3)',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
-      className: '8A3',
-      subjectLabel: 'Trí tuệ nhân tạo (AI)',
-      fromTeacherName: teacherNameById('tch-ls-12'),
-      toTeacherName: teacherNameById('tch-khtn-22'),
-      startWeek: 19,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 7] Cô Lý trả AI 8A3 (12t) cho thầy Hải (khi bật CÓ, chuyển dòng #78 sang KHÔNG)',
-      isFeedbackSuggestion: true,
-    },
-    // Ý kiến 4: Tổ KHTN vòng đổi 3 chiều (T28–T35)
-    {
-      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
-      className: '7A2',
-      subjectLabel: 'Khoa học tự nhiên',
-      fromTeacherName: teacherNameById('tch-khtn-4'),
-      toTeacherName: teacherNameById('tch-khtn-12'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý KHTN] Cô Hiếu giao KHTN 7A2 (32t) cho thầy Toàn',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
-      className: '9A3',
-      subjectLabel: 'Sinh học (KHTN)',
-      fromTeacherName: teacherNameById('tch-khtn-12'),
-      toTeacherName: teacherNameById('tch-khtn-4'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý KHTN] Đổi ngược dòng #50: thầy Toàn giao Sinh 9A3 (8t) cho cô Hiếu (khi bật CÓ, tắt dòng #50)',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
-      className: '9A6',
-      subjectLabel: 'Sinh học (KHTN)',
-      fromTeacherName: teacherNameById('tch-khtn-16'),
-      toTeacherName: teacherNameById('tch-khtn-4'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý KHTN] Đổi ngược dòng #53: cô Nhung giao Sinh 9A6 (8t) cho cô Hiếu (khi bật CÓ, tắt dòng #53)',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
-      className: '8A1',
-      subjectLabel: 'Sinh học (KHTN)',
-      fromTeacherName: teacherNameById('tch-khtn-12'),
-      toTeacherName: teacherNameById('tch-khtn-4'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý KHTN] Thầy Toàn giao Sinh 8A1 cho cô Hiếu (thực tế T28–T35 là 11t; ảnh ghi 10t)',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
-      className: '6A6',
-      subjectLabel: 'HĐTNHN (Chuyên đề)',
-      fromTeacherName: teacherNameById('tch-khtn-12'),
-      toTeacherName: teacherNameById('tch-khtn-16'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý KHTN] Đổi dòng #34: cô Nhung nhận HĐTNHN CĐ 6A6 (8t) từ thầy Toàn (khi bật CÓ, tắt dòng #34)',
-      isFeedbackSuggestion: true,
-    },
-    // Ý kiến 5: Đổi chéo Cao Toàn ↔ Hiền (T28–T35, 16t ↔ 16t)
-    {
-      groupLabel: 'Ý kiến 5 (Gợi ý)',
-      className: '10CB3',
-      subjectLabel: 'HĐTNHN (Chuyên đề)',
-      fromTeacherName: teacherNameById('tch-khtn-6'),
-      toTeacherName: teacherNameById('tch-t-5'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 5] Thầy Cao Toàn đổi lấy 10CB3 (16t) — khi bật CÓ, tắt dòng #28 & #29, bật dòng dưới',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 5 (Gợi ý)',
-      className: '10CB4',
-      subjectLabel: 'HĐTNHN (Chuyên đề)',
-      fromTeacherName: teacherNameById('tch-t-5'),
-      toTeacherName: teacherNameById('tch-khtn-6'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 5] Cô Hiền đổi lấy 10CB4 (16t) — chênh 0,0t cho cả hai người',
-      isFeedbackSuggestion: true,
-    },
-    // Ý kiến 6: Đổi chéo Phượng (GVCN 8A8) ↔ Mỹ Ngân (T28–T35, 16t ↔ 16t)
-    {
-      groupLabel: 'Ý kiến 6 (Gợi ý)',
-      className: '8A8',
-      subjectLabel: 'HĐTNHN (Quy mô lớp)',
-      fromTeacherName: teacherNameById('tch-ls-16'),
-      toTeacherName: teacherNameById('tch-khtn-14'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 6] Cô Phượng về đúng lớp CN 8A8 — khi bật CÓ, tắt #40–#43 & bật 3 dòng dưới',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 6 (Gợi ý)',
-      className: '8A8',
-      subjectLabel: 'HĐTNHN (Chuyên đề)',
-      fromTeacherName: teacherNameById('tch-ls-16'),
-      toTeacherName: teacherNameById('tch-khtn-14'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 6] Cô Phượng nhận HĐTNHN CĐ 8A8 (8t) — chênh 0,0t',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 6 (Gợi ý)',
-      className: '8A9',
-      subjectLabel: 'HĐTNHN (Quy mô lớp)',
-      fromTeacherName: teacherNameById('tch-khtn-14'),
-      toTeacherName: teacherNameById('tch-ls-16'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 6] Cô Mỹ Ngân nhận HĐTNHN QML 8A9 (8t) — chênh 0,0t',
-      isFeedbackSuggestion: true,
-    },
-    {
-      groupLabel: 'Ý kiến 6 (Gợi ý)',
-      className: '8A9',
-      subjectLabel: 'HĐTNHN (Chuyên đề)',
-      fromTeacherName: teacherNameById('tch-khtn-14'),
-      toTeacherName: teacherNameById('tch-ls-16'),
-      startWeek: 28,
-      endWeek: 35,
-      note: '[Gợi ý Ý kiến 6] Cô Mỹ Ngân nhận HĐTNHN CĐ 8A9 (8t) — chênh 0,0t',
-      isFeedbackSuggestion: true,
-    },
-  ];
-
-  let nextStt = transferRows.length + 1;
-  for (const fb of feedbackSuggestions) {
-    transferRows.push({
-      stt: nextStt++,
-      ...fb,
-      active: 'KHÔNG',
-    });
-  }
+  // All previously suggested feedback rows (Ý kiến 1, 4, 5, 6, 7) are now permanently committed
+  // inside BALANCED_DRAFT_TRANSFER_RULES (81 active rules, 0 double-hops, 0 duplicates).
 
   const BLANK_BUFFER_ROWS = 60;
   const TRANSFER_START_ROW = 5;
@@ -878,12 +749,12 @@ export async function buildInteractiveDraftWorkbook(
     row.getCell(3).value = mr.subjectLabel;
     row.getCell(4).value = mr.shortLabel;
     row.getCell(5).value = mr.baseTeacherName;
-    // Live GV at Week 19 and Week 28 via universal INDEX/MATCH on Sheet 4 helper columns K (Khóa_T19) & L (Khóa_T28)
+    // Live GV at Week 19 and Week 28 via universal INDEX/MATCH on Điều chuyển columns G (GV nhận), L (Khóa_T19) & M (Khóa_T28)
     row.getCell(6).value = {
-      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},0)),E${rIdx})`,
+      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$G$${TRANSFER_START_ROW}:$G$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},0)),E${rIdx})`,
     };
     row.getCell(7).value = {
-      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},0)),E${rIdx})`,
+      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$G$${TRANSFER_START_ROW}:$G$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$M$${TRANSFER_START_ROW}:$M$${TRANSFER_END_ROW},0)),E${rIdx})`,
     };
     for (let wi = 0; wi < 17; wi++) {
       const c = row.getCell(8 + wi);
@@ -1112,19 +983,19 @@ export async function buildInteractiveDraftWorkbook(
   ];
 
   // =========================================================================
-  // SHEET 4: ĐIỀU CHUYỂN (Interactive Workbench with Dropdowns & Live Period Lookup)
+  // SHEET 4: ĐIỀU CHUYỂN (Interactive Workbench with Tổ chuyên môn filter + Dropdowns)
   // =========================================================================
-  wsTrans.mergeCells('A1:N1');
+  wsTrans.mergeCells('A1:O1');
   wsTrans.getCell('A1').value =
-    'BẢNG ĐIỀU CHUYỂN PHÂN CÔNG (TÁC NGHIỆP) — CHỈ SỬA CÁC Ô NỀN XANH NHẠT';
+    'BẢNG ĐIỀU CHUYỂN PHÂN CÔNG (TÁC NGHIỆP) — CHỈ SỬA CÁC Ô NỀN XANH NHẠT (VÀ GHI CHÚ CỘT O)';
   wsTrans.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
   wsTrans.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
   wsTrans.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
   wsTrans.getRow(1).height = 28;
 
-  wsTrans.mergeCells('A2:N2');
+  wsTrans.mergeCells('A2:O2');
   wsTrans.getCell('A2').value =
-    '80 dòng đầu: Dự thảo V5.4 (mặc định CÓ) • Tiếp theo: Gợi ý 7 ý kiến góp ý (mặc định KHÔNG — bật CÓ để thử ngay) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức. Đổi Từ/Đến tuần là cột Số tiết tự nhảy!';
+    '81 dòng đầu: Đã chốt toàn bộ dự thảo + Ý kiến 1, 4, 5, 6, 7 (mặc định CÓ) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức. Dùng phễu lọc cột C ("Tổ chuyên môn") để sắp xếp theo tổ!';
   wsTrans.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
   wsTrans.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsTrans.getRow(2).height = 20;
@@ -1135,6 +1006,7 @@ export async function buildInteractiveDraftWorkbook(
   transHeader.values = [
     'STT',
     'Nhóm / Đợt',
+    'Tổ chuyên môn',
     'Lớp',
     'Môn học',
     'GV giao',
@@ -1150,12 +1022,12 @@ export async function buildInteractiveDraftWorkbook(
   ];
   transHeader.height = 28;
   transHeader.eachCell((c, col) => {
-    const isInput = col >= 3 && col <= 8 || col === 10;
+    const isInput = (col >= 4 && col <= 9) || col === 11;
     c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
     c.fill = {
       type: 'pattern',
       pattern: 'solid',
-      fgColor: { argb: isInput ? COLORS.BLUE_HEADER : col >= 11 && col <= 13 ? 'FF475569' : COLORS.INDIGO },
+      fgColor: { argb: isInput ? COLORS.BLUE_HEADER : col >= 12 && col <= 14 ? 'FF475569' : COLORS.INDIGO },
     };
     c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     c.border = THIN_BORDER;
@@ -1173,86 +1045,86 @@ export async function buildInteractiveDraftWorkbook(
     const row = wsTrans.getRow(rIdx);
     row.getCell(1).value = item ? item.stt : i + 1;
     row.getCell(2).value = item ? item.groupLabel : 'Tự thêm';
-    row.getCell(3).value = item ? item.className : '';
-    row.getCell(4).value = item ? item.subjectLabel : '';
-    row.getCell(5).value = item ? item.fromTeacherName : '';
-    row.getCell(6).value = item ? item.toTeacherName : '';
-    row.getCell(7).value = item ? item.startWeek : '';
-    row.getCell(8).value = item ? item.endWeek : '';
+    // Col C: Auto-lookup Tổ chuyên môn (based on GV nhận G, else GV giao F) for easy department filtering
+    row.getCell(3).value = {
+      formula: `IF(AND(F${rIdx}="",G${rIdx}=""),"",IFERROR(INDEX(${q(SHEET_NAMES.SUMMARY)}!$D$${SUMMARY_START_ROW}:$D$${SUMMARY_END_ROW},MATCH(IF(G${rIdx}<>"",G${rIdx},F${rIdx}),${q(SHEET_NAMES.SUMMARY)}!$B$${SUMMARY_START_ROW}:$B$${SUMMARY_END_ROW},0)),""))`,
+    };
+    row.getCell(4).value = item ? item.className : '';
+    row.getCell(5).value = item ? item.subjectLabel : '';
+    row.getCell(6).value = item ? item.fromTeacherName : '';
+    row.getCell(7).value = item ? item.toTeacherName : '';
+    row.getCell(8).value = item ? item.startWeek : '';
+    row.getCell(9).value = item ? item.endWeek : '';
 
-    // Period calculation formula (universal INDEX/SUM over Sheet 6 W19..W35 = H..X)
-    // For the rare onlyWeeks rows (e.g. 8A8/8A10 HĐTNHN), store exact value with clear note so V5.4 = 0.00 diff!
+    // Period calculation formula (universal INDEX/SUM over Matrix W19..W35 = H..X)
     if (item && item.fixedPeriodsOverride !== undefined) {
-      row.getCell(9).value = item.fixedPeriodsOverride;
+      row.getCell(10).value = item.fixedPeriodsOverride;
     } else {
-      row.getCell(9).value = {
-        formula: `IF(OR(C${rIdx}="",D${rIdx}="",G${rIdx}="",H${rIdx}="",G${rIdx}>H${rIdx}),0,IFERROR(SUM(INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(C${rIdx}&"|"&D${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MAX(1,G${rIdx}-18)):INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(C${rIdx}&"|"&D${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MIN(17,H${rIdx}-18))),0))`,
+      row.getCell(10).value = {
+        formula: `IF(OR(D${rIdx}="",E${rIdx}="",H${rIdx}="",I${rIdx}="",H${rIdx}>I${rIdx}),0,IFERROR(SUM(INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(D${rIdx}&"|"&E${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MAX(1,H${rIdx}-18)):INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(D${rIdx}&"|"&E${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MIN(17,I${rIdx}-18))),0))`,
       };
     }
 
-    row.getCell(10).value = item ? item.active : 'KHÔNG';
-    // Helper key columns for universal INDEX/MATCH on Sheet 6 (T19 / T28)
-    row.getCell(11).value = {
-      formula: `IF(AND(J${rIdx}="CÓ",C${rIdx}<>"",D${rIdx}<>"",ISNUMBER(G${rIdx}),ISNUMBER(H${rIdx}),G${rIdx}<=19,H${rIdx}>=19),C${rIdx}&"|"&D${rIdx},"")`,
-    };
+    row.getCell(11).value = item ? item.active : 'KHÔNG';
+    // Helper key columns for universal INDEX/MATCH on Matrix (T19 / T28)
     row.getCell(12).value = {
-      formula: `IF(AND(J${rIdx}="CÓ",C${rIdx}<>"",D${rIdx}<>"",ISNUMBER(G${rIdx}),ISNUMBER(H${rIdx}),G${rIdx}<=28,H${rIdx}>=28),C${rIdx}&"|"&D${rIdx},"")`,
+      formula: `IF(AND(K${rIdx}="CÓ",D${rIdx}<>"",E${rIdx}<>"",ISNUMBER(H${rIdx}),ISNUMBER(I${rIdx}),H${rIdx}<=19,I${rIdx}>=19),D${rIdx}&"|"&E${rIdx},"")`,
+    };
+    row.getCell(13).value = {
+      formula: `IF(AND(K${rIdx}="CÓ",D${rIdx}<>"",E${rIdx}<>"",ISNUMBER(H${rIdx}),ISNUMBER(I${rIdx}),H${rIdx}<=28,I${rIdx}>=28),D${rIdx}&"|"&E${rIdx},"")`,
     };
     // Instant duplicate-key conflict checker
-    row.getCell(13).value = {
-      formula: `IF(J${rIdx}<>"CÓ","",IF(AND(K${rIdx}<>"",COUNTIF($K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},K${rIdx})>1),"⚠ Trùng T19",IF(AND(L${rIdx}<>"",COUNTIF($L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},L${rIdx})>1),"⚠ Trùng T28","OK")))`,
+    row.getCell(14).value = {
+      formula: `IF(K${rIdx}<>"CÓ","",IF(AND(L${rIdx}<>"",COUNTIF($L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},L${rIdx})>1),"⚠ Trùng T19",IF(AND(M${rIdx}<>"",COUNTIF($M$${TRANSFER_START_ROW}:$M$${TRANSFER_END_ROW},M${rIdx})>1),"⚠ Trùng T28","OK")))`,
     };
-    row.getCell(14).value = item ? item.note : '';
+    row.getCell(15).value = item ? item.note : '';
 
     // Apply Data Validation dropdowns
-    row.getCell(3).dataValidation = { type: 'list', allowBlank: true, formulae: [classListFormula] };
-    row.getCell(4).dataValidation = { type: 'list', allowBlank: true, formulae: [subjectListFormula] };
-    row.getCell(5).dataValidation = { type: 'list', allowBlank: true, formulae: [teacherListFormula] };
+    row.getCell(4).dataValidation = { type: 'list', allowBlank: true, formulae: [classListFormula] };
+    row.getCell(5).dataValidation = { type: 'list', allowBlank: true, formulae: [subjectListFormula] };
     row.getCell(6).dataValidation = { type: 'list', allowBlank: true, formulae: [teacherListFormula] };
-    row.getCell(7).dataValidation = {
-      type: 'whole',
-      operator: 'between',
-      allowBlank: true,
-      formulae: [19, 35],
-    };
+    row.getCell(7).dataValidation = { type: 'list', allowBlank: true, formulae: [teacherListFormula] };
     row.getCell(8).dataValidation = {
       type: 'whole',
       operator: 'between',
       allowBlank: true,
       formulae: [19, 35],
     };
-    row.getCell(10).dataValidation = { type: 'list', allowBlank: false, formulae: [toggleListFormula] };
+    row.getCell(9).dataValidation = {
+      type: 'whole',
+      operator: 'between',
+      allowBlank: true,
+      formulae: [19, 35],
+    };
+    row.getCell(11).dataValidation = { type: 'list', allowBlank: false, formulae: [toggleListFormula] };
 
     // Guarantee all editable cells (including blank buffer rows) are explicitly unlocked
-    for (let col = 1; col <= 14; col++) {
-      const isInputCol = (col >= 3 && col <= 8) || col === 10 || col === 14;
+    for (let col = 1; col <= 15; col++) {
+      const isInputCol = (col >= 4 && col <= 9) || col === 11 || col === 15;
       row.getCell(col).protection = { locked: !isInputCol };
     }
 
     row.eachCell((cell, col) => {
-      const isEditable = (col >= 3 && col <= 8) || col === 10;
-      const isFb = item?.isFeedbackSuggestion;
+      const isEditable = (col >= 4 && col <= 9) || col === 11;
       cell.font = {
         name: FONT_NAME,
         size: 9.5,
-        bold: col === 9 || col === 10,
-        color: { argb: isEditable ? COLORS.INPUT_TEXT : col >= 11 && col <= 13 ? COLORS.MUTED : COLORS.TEXT },
+        bold: col === 10 || col === 11,
+        color: { argb: isEditable ? COLORS.INPUT_TEXT : col >= 12 && col <= 14 ? COLORS.MUTED : COLORS.TEXT },
       };
       cell.border = THIN_BORDER;
       if (isEditable) {
         cell.fill = {
           type: 'pattern',
           pattern: 'solid',
-          fgColor: { argb: isFb ? COLORS.AMBER_LIGHT : COLORS.INPUT_BG },
+          fgColor: { argb: COLORS.INPUT_BG },
         };
-      } else if (isFb) {
-        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
       } else if (i % 2 === 1) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
       }
-      if (col === 1 || col === 3 || col === 7 || col === 8 || col === 10 || col === 13) {
+      if (col === 1 || col === 4 || col === 8 || col === 9 || col === 11 || col === 14) {
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
-      } else if (col === 9) {
+      } else if (col === 10) {
         cell.numFmt = '0.##';
         cell.alignment = { horizontal: 'right', vertical: 'middle' };
       } else {
@@ -1263,7 +1135,7 @@ export async function buildInteractiveDraftWorkbook(
 
   // Conditional formatting for Active ("CÓ"/"KHÔNG") and Duplicate Warning
   wsTrans.addConditionalFormatting({
-    ref: `J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW}`,
+    ref: `K${TRANSFER_START_ROW}:K${TRANSFER_END_ROW}`,
     rules: [
       {
         type: 'cellIs',
@@ -1278,7 +1150,7 @@ export async function buildInteractiveDraftWorkbook(
     ],
   });
   wsTrans.addConditionalFormatting({
-    ref: `M${TRANSFER_START_ROW}:M${TRANSFER_END_ROW}`,
+    ref: `N${TRANSFER_START_ROW}:N${TRANSFER_END_ROW}`,
     rules: [
       {
         type: 'containsText',
@@ -1295,11 +1167,12 @@ export async function buildInteractiveDraftWorkbook(
 
   wsTrans.autoFilter = {
     from: { row: 4, column: 1 },
-    to: { row: TRANSFER_END_ROW, column: 14 },
+    to: { row: TRANSFER_END_ROW, column: 15 },
   };
   wsTrans.columns = [
     { width: 6 },
-    { width: 25 },
+    { width: 23 },
+    { width: 22 },
     { width: 9 },
     { width: 22 },
     { width: 23 },
@@ -1391,10 +1264,10 @@ export async function buildInteractiveDraftWorkbook(
     row.getCell(4).value = deptNameById.get(t.departmentId || '') || '';
     row.getCell(5).value = excelBaseTeachingByTeacherName.get(t.name) ?? 0;
     row.getCell(6).value = {
-      formula: `-SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$I$${TRANSFER_START_ROW}:$I$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$E$${TRANSFER_START_ROW}:$E$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},"CÓ")`,
+      formula: `-SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},"CÓ")`,
     };
     row.getCell(7).value = {
-      formula: `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$I$${TRANSFER_START_ROW}:$I$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},"CÓ")`,
+      formula: `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$G$${TRANSFER_START_ROW}:$G$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},"CÓ")`,
     };
     row.getCell(8).value = { formula: `ROUND(E${rIdx}+F${rIdx}+G${rIdx},2)` };
     row.getCell(9).value = dw?.semesterReductionPeriods ?? 0;
@@ -1607,9 +1480,11 @@ export async function buildInteractiveDraftWorkbook(
       .map((k) => {
         const mRowNum = matrixRowIdxByKey.get(k);
         const mr = unitMap.get(k);
-        return mRowNum && mr ? { matrixRow: mRowNum, label: mr.shortLabel, cls: mr.className } : null;
+        return mRowNum && mr
+          ? { matrixRow: mRowNum, label: mr.shortLabel, cls: mr.className, subjectLabel: mr.subjectLabel }
+          : null;
       })
-      .filter((x): x is { matrixRow: number; label: string; cls: string } => x !== null)
+      .filter((x): x is { matrixRow: number; label: string; cls: string; subjectLabel: string } => x !== null)
       .sort((a, b) => (classOrder.get(a.cls) ?? 999) - (classOrder.get(b.cls) ?? 999) || a.label.localeCompare(b.label, 'vi'));
 
     const qMat = q(SHEET_NAMES.MATRIX);
@@ -1692,7 +1567,7 @@ export async function buildInteractiveDraftWorkbook(
 
   wsDash.mergeCells('A2:H2');
   wsDash.getCell('A2').value =
-    'Nền gốc: Dự thảo V5.4 (80 dòng điều chuyển, 0/101 GV thừa giờ, chuẩn tên Nguyễn Quốc Tân). Mọi chỉ số bên dưới tự nhảy 100% bằng công thức.';
+    'Nền gốc: Đã chốt toàn bộ Ý kiến 1, 4, 5, 6, 7 (81 dòng điều chuyển, 0/101 GV thừa giờ, Công nghệ 12 không thi TN THPT -> Thầy Tùng tn=0). Mọi chỉ số tự nhảy 100% bằng công thức.';
   wsDash.getCell('A2').font = { name: FONT_NAME, size: 10, italic: true, color: { argb: COLORS.MUTED } };
   wsDash.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsDash.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1705,7 +1580,7 @@ export async function buildInteractiveDraftWorkbook(
     { colStart: 1, colEnd: 2, label: 'TỔNG SỐ GIÁO VIÊN', formula: `COUNTA(${q(SHEET_NAMES.SUMMARY)}!B${SUMMARY_START_ROW}:B${SUMMARY_END_ROW})`, bg: COLORS.INDIGO_LIGHT, fg: COLORS.INDIGO, fmt: '0' },
     { colStart: 3, colEnd: 4, label: 'SỐ GV THỪA GIỜ (> 0)', formula: `COUNTIF(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW},">0.01")`, bg: COLORS.EMERALD_LIGHT, fg: COLORS.EMERALD, fmt: '0' },
     { colStart: 5, colEnd: 6, label: 'SỐ GV ÂM SÂU (< -12)', formula: `COUNTIF(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW},"<-12")`, bg: COLORS.AMBER_LIGHT, fg: COLORS.AMBER, fmt: '0' },
-    { colStart: 7, colEnd: 8, label: 'DÒNG ĐIỀU CHUYỂN ĐANG BẬT', formula: `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW},"CÓ")`, bg: COLORS.INPUT_BG, fg: COLORS.INPUT_TEXT, fmt: '0' },
+    { colStart: 7, colEnd: 8, label: 'DÒNG ĐIỀU CHUYỂN ĐANG BẬT', formula: `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!K${TRANSFER_START_ROW}:K${TRANSFER_END_ROW},"CÓ")`, bg: COLORS.INPUT_BG, fg: COLORS.INPUT_TEXT, fmt: '0' },
   ];
   wsDash.getRow(4).height = 22;
   wsDash.getRow(5).height = 36;
@@ -1748,10 +1623,10 @@ export async function buildInteractiveDraftWorkbook(
     ['Âm nhiều nhất (MIN)', `MIN(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW})`, '+0.##;-0.##;0'],
     ['Dương cao nhất (MAX)', `MAX(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW})`, '+0.##;-0.##;0'],
     ['Tổng quỹ Phụ đạo HS12', `SUM(${q(SHEET_NAMES.PROCTORING)}!J${PROCT_START_ROW}:J${PROCT_END_ROW})`, '0.##'],
-    ['Tổng tiết giao (dòng "CÓ")', `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!I${TRANSFER_START_ROW}:I${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW},"CÓ")`, '0.##'],
+    ['Tổng tiết giao (dòng "CÓ")', `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!K${TRANSFER_START_ROW}:K${TRANSFER_END_ROW},"CÓ")`, '0.##'],
   ];
   const rightMetrics: Array<[string, string, string]> = [
-    ['Số dòng bị trùng khóa T19/T28', `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!M${TRANSFER_START_ROW}:M${TRANSFER_END_ROW},"*Trùng*")`, '0'],
+    ['Số dòng bị trùng khóa T19/T28', `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!N${TRANSFER_START_ROW}:N${TRANSFER_END_ROW},"*Trùng*")`, '0'],
     ['Lệch tổng Coi KT THPT ĐBK (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E4`, '+0.##;-0.##;0'],
     ['Lệch tổng Coi KT THCS ĐBK (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E5`, '+0.##;-0.##;0'],
     ['Lệch tổng Coi KT Tân Kiều (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E6`, '+0.##;-0.##;0'],
@@ -1791,11 +1666,11 @@ export async function buildInteractiveDraftWorkbook(
   wsDash.getRow(13).height = 24;
 
   const guideLines = [
-    '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ tuần / Đến tuần / Áp dụng ở sheet "Điều chuyển", và CK1/GK2/CK2/Phụ đạo HS12 ở sheet "Coi KT & Phụ đạo HS12").',
-    '2. Đổi trạng thái "CÓ" ↔ "KHÔNG" ở cột Áp dụng (sheet "Điều chuyển") để bật/tắt ngay bất kỳ dòng nào. Cuối bảng có sẵn 14 dòng gợi ý cho 7 ý kiến mới (mặc định "KHÔNG").',
-    '3. Khi bật dòng gợi ý thay thế dòng cũ (có ghi số dòng # cần tắt), nhớ chuyển dòng cũ sang "KHÔNG" — cột "Kiểm tra trùng" sẽ báo ĐỎ nếu còn trùng T19 hoặc T28.',
-    '4. Sheet "Phân công giảng dạy HK2" chốt sẵn Lớp CN + danh sách môn–lớp & tiết/tuần ở Tuần 19 & Tuần 28 cho cả 101 GV, định dạng sẵn A4 ngang để lọc & in ngay.',
-    '5. Xem cách thao tác chi tiết từng bước (đổi người, đổi lớp, tăng phụ đạo HS12, cân coi KT...) ngay tại sheet đầu tiên "Hướng dẫn sử dụng".',
+    '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ–Đến tuần / Áp dụng ở cột D–I, K và Ghi chú cột O của "Điều chuyển"; và CK1/GK2/CK2/Phụ đạo HS12 ở "Coi KT & Phụ đạo HS12").',
+    '2. Đã chốt sẵn 81 dòng điều chuyển (gồm toàn bộ Ý kiến 1, 4, 5, 6, 7) ở trạng thái "CÓ"; 60 dòng trống cuối bảng sẵn sàng thêm mới. Cột C ("Tổ chuyên môn") giúp lọc nhanh theo từng tổ.',
+    '3. Môn Công nghệ 12 KHÔNG thi tốt nghiệp THPT → Thầy Cao Văn Tùng đặt Phụ đạo HS12 = 0t và đã tự động cân bằng lại tiết coi KT (vẫn dưới trần 19t/đợt, 0/101 GV thừa giờ).',
+    '4. Sheet "Phân công giảng dạy HK2" tự gom gọn môn–lớp bằng công thức (VD: GDTC: 6A1, 6A2, 6A3) ở Tuần 19 & Tuần 28, sẵn sàng lọc theo Tổ và in khổ A4 ngang.',
+    '5. Toàn bộ ô công thức & sheet xem đã khóa bằng mật khẩu 68686868@# — chi tiết thao tác xem ngay tại tab đầu tiên "Hướng dẫn sử dụng".',
   ];
   guideLines.forEach((line, i) => {
     const rIdx = 14 + i;
@@ -1823,8 +1698,8 @@ export async function buildInteractiveDraftWorkbook(
   wsDash.mergeCells('A21:H22');
   const thoCell = wsDash.getCell('A21');
   thoCell.value =
-    '• Theo V5.4 (dòng #27 đang đặt Hóa 11CB1 từ Tuần 28 = 24t): cô Thơ đạt -0,8t (gồm Phụ đạo HS12 = 11t, BDHSG = 60t, GK1 = 4,2t), cô Kiều đạt -5,0t.\n' +
-    '• Để tự kiểm chứng: sang Sheet 4, sửa ô "Từ tuần" của dòng #27 từ 28 thành 19 → số tiết tự nhảy lên 51t (+27t), cô Thơ tụt xuống -27,8t và cô Kiều báo ĐỎ +22,0t (thừa giờ). Các bản cũ cô Thơ thấy gần bằng nhau là do khi đó đổi kèm cả Phụ đạo HS12 và coi KT.';
+    '• Đang đặt Hóa 11CB1 từ Tuần 28 = 24t (dòng #27, hàng Excel 31): cô Thơ đạt -0,8t (gồm Phụ đạo HS12 = 11t, BDHSG = 60t, GK1 = 4,2t), cô Kiều đạt -5,0t.\n' +
+    '• Để tự kiểm chứng: sang "Điều chuyển", sửa ô "Từ tuần" của dòng #27 (H31) từ 28 thành 19 → số tiết tự nhảy lên 51t (+27t), cô Thơ tụt xuống -27,8t và cô Kiều báo ĐỎ +22,0t (thừa giờ). Các bản cũ thấy gần bằng nhau là do khi đó đổi kèm Phụ đạo HS12 và coi KT.';
   thoCell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
   thoCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
   thoCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
@@ -1933,10 +1808,9 @@ export async function buildInteractiveDraftWorkbook(
   wsGuide.getRow(gr++).height = 10;
 
   // --- PHẦN 2: Ý NGHĨA MÀU SẮC ---
-  setBanner(gr++, 'PHẦN 2. NHÌN MÀU LÀ BIẾT NGAY — Ý NGHĨA 5 MÀU TRONG FILE', COLORS.NAVY);
+  setBanner(gr++, 'PHẦN 2. NHÌN MÀU LÀ BIẾT NGAY — Ý NGHĨA 4 MÀU TRONG FILE', COLORS.NAVY);
   const colorRows: Array<[string, string, string]> = [
-    ['NỀN XANH NHẠT', COLORS.INPUT_BG, 'Ô ĐƯỢC PHÉP SỬA — KHÔNG KHÓA (có mũi tên chọn Dropdown hoặc gõ số trực tiếp). Riêng cột N (Ghi chú) ở "Điều chuyển" cũng mở để bạn ghi chú thêm.'],
-    ['NỀN VÀNG NHẠT', COLORS.AMBER_LIGHT, '14 dòng gợi ý cho 7 ý kiến mới của GV (cuối bảng "Điều chuyển", hàng 85–98). Đang tắt sẵn ("KHÔNG"). Khi nào muốn áp dụng mới đổi sang "CÓ".'],
+    ['NỀN XANH NHẠT', COLORS.INPUT_BG, 'Ô ĐƯỢC PHÉP SỬA — KHÔNG KHÓA (có mũi tên chọn Dropdown hoặc gõ số trực tiếp). Riêng cột O (Ghi chú) ở "Điều chuyển" cũng mở để bạn ghi chú thêm.'],
     ['NỀN TRẮNG / XÁM', COLORS.SLATE_ALT, 'Ô TỰ ĐỘNG TÍNH — ĐÃ KHÓA BẰNG MẬT KHẨU (68686868@#) để bạn không bao giờ lỡ tay gõ mất công thức!'],
     ['NỀN ĐỎ NHẠT', COLORS.ROSE_LIGHT, 'CẢNH BÁO CẦN XỬ LÝ: GV bị thừa giờ (> 0), dòng bị trùng lớp–môn T19/T28, hoặc tổng Coi KT bị lệch khác 0.'],
     ['NỀN XANH LÁ NHẠT', COLORS.EMERALD_LIGHT, 'ĐẠT CHUẨN / ỔN ĐỊNH: Không thừa giờ (<= 0), không trùng lịch, tổng Coi KT khớp đúng 0.'],
@@ -1979,73 +1853,73 @@ export async function buildInteractiveDraftWorkbook(
   const howRows: Array<[string, string, string, string, string, string, string]> = [
     [
       '1',
-      'Đổi GV dạy 1 lớp (từ người A → người B)',
+      'Lọc nhanh các dòng điều chuyển theo Tổ',
       SHEET_NAMES.TRANSFERS,
-      'Cột F\n(GV nhận)',
-      '1) Tìm đúng dòng chứa Lớp & Môn cần đổi (có thể bấm bộ lọc hàng 4).\n2) Nhấn vào ô nền xanh nhạt ở cột F ("GV nhận").\n3) Bấm mũi tên nhỏ bên phải ô để chọn tên GV mới.',
-      'Chuyển môn Lý 10CB1 từ cô X sang thầy Y → chọn lại tên thầy Y ở cột F.',
-      'Sang "Tổng hợp cân đối 101 GV" xem cột R của cả 2 GV tự cộng/trừ.',
+      'Cột C\n(Lọc hàng 4)',
+      '1) Mở sheet "Điều chuyển".\n2) Bấm phễu lọc ở ô C4 ("Tổ chuyên môn").\n3) Tick chọn tổ cần xem/sắp xếp (cột này tự nhảy theo GV nhận/GV giao!).',
+      'Chỉ xem riêng Tổ Toán – Tin hoặc Tổ Lý – Hóa – Sinh – CN.',
+      'Cột C tự cập nhật khi bạn đổi GV ở cột F/G.',
     ],
     [
       '2',
-      'Bỏ / hủy 1 dòng điều chuyển cũ',
+      'Đổi GV dạy 1 lớp (từ người A → người B)',
       SHEET_NAMES.TRANSFERS,
-      'Cột J\n(Áp dụng)',
-      '1) Tìm dòng muốn hủy (không XÓA dòng!).\n2) Ở cột J ("Áp dụng"), bấm mũi tên chọn "KHÔNG".\n(Nếu muốn dùng lại thì đổi ngược về "CÓ".)',
-      'Hủy dòng #21 (GDĐP 7A3) → đổi ô J25 từ "CÓ" thành "KHÔNG".',
-      'Cột M hết trùng; số tiết tự hoàn trả về GV gốc ở "Tổng hợp cân đối 101 GV".',
+      'Cột G\n(GV nhận)',
+      '1) Tìm đúng dòng chứa Lớp & Môn cần đổi (có thể lọc theo cột C).\n2) Nhấn vào ô nền xanh nhạt ở cột G ("GV nhận").\n3) Bấm mũi tên nhỏ bên phải ô để chọn tên GV mới.',
+      'Chuyển môn Lý 10CB1 từ cô X sang thầy Y → chọn lại tên thầy Y ở cột G.',
+      'Sang "Tổng hợp cân đối 101 GV" xem cột R của cả 2 GV tự cộng/trừ.',
     ],
     [
       '3',
-      'Đổi chéo 2 lớp giữa 2 GV (A ↔ B)',
+      'Bỏ / hủy 1 dòng điều chuyển cũ',
       SHEET_NAMES.TRANSFERS,
-      'Cột E, F\nhoặc Cột J',
-      '• Nếu đã có sẵn 2 dòng: đổi chéo tên ở cột F của 2 dòng đó.\n• Nếu thuộc 7 ý kiến mới: tắt các dòng cũ ("KHÔNG") rồi bật các dòng vàng nhạt tương ứng ("CÓ").\n• Nếu mới hoàn toàn: thêm 2 dòng trống cuối bảng (xem mục 5).',
-      'Cao Toàn ↔ Hiền (10CB3 ↔ 10CB4): tắt #28, #29 → bật #89, #90 (vàng nhạt).',
-      'Cột R của 2 GV không đổi (0,0t) nếu 2 lớp bằng số tiết.',
+      'Cột K\n(Áp dụng)',
+      '1) Tìm dòng muốn hủy (KHÔNG xóa dòng — đã khóa chống xóa!).\n2) Ở cột K ("Áp dụng"), bấm mũi tên chọn "KHÔNG".\n(Muốn bật lại thì chọn "CÓ".)',
+      'Hủy dòng #21 (GDĐP 7A3) → đổi ô K25 từ "CÓ" thành "KHÔNG".',
+      'Cột N hết trùng; số tiết tự hoàn trả về GV gốc ở "Tổng hợp cân đối 101 GV".',
     ],
     [
       '4',
-      'Đổi từ lớp này sang lớp khác hoặc đổi môn khác',
+      'Đổi chéo 2 lớp giữa 2 GV (A ↔ B)',
       SHEET_NAMES.TRANSFERS,
-      'Cột C (Lớp)\nCột D (Môn)',
-      '1) Nhấn vào ô nền xanh nhạt cột C để chọn lại Lớp.\n2) Nhấn vào ô nền xanh nhạt cột D để chọn lại Môn học.\n3) Kiểm tra lại cột E (GV giao) phải đúng là người đang dạy lớp–môn đó trên TKB gốc.',
-      'Đổi từ 8A9 sang 8A8 → chọn 8A8 ở cột C. Lưu ý chọn đúng tên môn có trong Dropdown.',
-      'Nhìn cột I ("Số tiết"): nếu hiện đúng số tiết > 0 là khớp chuẩn TKB!',
+      'Cột F, G\nhoặc Cột K',
+      '• Nếu đã có sẵn 2 dòng: đổi chéo tên ở cột G của 2 dòng đó.\n• Nếu mới hoàn toàn: thêm 2 dòng trống ở cuối bảng (xem mục 6).',
+      'Đã chốt sẵn: Cao Toàn ↔ Hiền (10CB3 ↔ 10CB4), Phượng ↔ Mỹ Ngân (8A8 ↔ 8A9).',
+      'Cột R của 2 GV không đổi (0,0t) nếu 2 lớp bằng số tiết.',
     ],
     [
       '5',
-      'Thêm 1 dòng điều chuyển MỚI hoàn toàn',
+      'Đổi từ lớp này sang lớp khác hoặc đổi môn khác',
       SHEET_NAMES.TRANSFERS,
-      'Các cột\nC → D → E → F → G → H → J',
-      '1) Kéo xuống dưới cùng bảng (từ dòng #95 đến #154, tức hàng Excel 99–158 — đã chừa sẵn 60 dòng trống có công thức!).\n2) Chọn lần lượt bằng Dropdown: Lớp (C) → Môn (D) → GV giao (E) → GV nhận (F) → Từ tuần (G) → Đến tuần (H).\n3) Đổi cột J sang "CÓ".',
-      'Thêm dòng #95 chuyển Tin học 6A1 từ T28–T35: điền C99..H99 rồi chọn J99 = "CÓ".',
-      'KHÔNG gõ vào cột I, K, L, M — máy tự tính & tự kiểm tra trùng.',
+      'Cột D (Lớp)\nCột E (Môn)',
+      '1) Nhấn vào ô nền xanh nhạt cột D để chọn lại Lớp.\n2) Nhấn vào ô nền xanh nhạt cột E để chọn lại Môn học.\n3) Kiểm tra cột F (GV giao) đúng là người dạy lớp–môn đó trên TKB gốc.',
+      'Đổi từ 8A9 sang 8A8 → chọn 8A8 ở cột D. Chọn đúng tên môn có trong Dropdown.',
+      'Nhìn cột J ("Số tiết"): hiện đúng số tiết > 0 là khớp chuẩn TKB!',
     ],
     [
       '6',
-      'Thay đổi tuần bắt đầu / kết thúc (VD: T28 ↔ T19)',
+      'Thêm 1 dòng điều chuyển MỚI hoàn toàn',
       SHEET_NAMES.TRANSFERS,
-      'Cột G (Từ tuần)\nCột H (Đến tuần)',
-      '1) Tìm dòng cần đổi giai đoạn.\n2) Nhập lại số tuần bắt đầu ở cột G (từ 19 đến 35) và kết thúc ở cột H (từ 19 đến 35).\n(Luôn đảm bảo Từ tuần ≤ Đến tuần.)',
-      'Cô Thơ (dòng #27, hàng Excel 31): đổi G31 từ 28 → 19. Số tiết tự nhảy 24 → 51.',
-      'Xem biến động ngay tại cột R ở "Tổng hợp cân đối 101 GV" & cột H/J ở "Phân công giảng dạy HK2".',
+      'Các cột\nD → E → F → G → H → I → K',
+      '1) Kéo xuống cuối bảng (60 dòng trống cuối, từ dòng #82 đến #141 — hàng Excel 86–145).\n2) Chọn lần lượt bằng Dropdown: Lớp (D) → Môn (E) → GV giao (F) → GV nhận (G) → Từ tuần (H) → Đến tuần (I).\n3) Đổi cột K sang "CÓ" (có thể ghi lý do ở cột O).',
+      'Thêm dòng #82 chuyển Tin học 6A1 từ T28–T35: điền D86..I86 rồi chọn K86 = "CÓ".',
+      'Cột C (Tổ), J (Số tiết), L, M, N đều tự tính & đã khóa chống lỗi.',
     ],
     [
       '7',
-      'Bật thử 14 dòng gợi ý (7 ý kiến GV mới)',
+      'Thay đổi tuần bắt đầu / kết thúc (VD: T28 ↔ T19)',
       SHEET_NAMES.TRANSFERS,
-      'Cột J\n(hàng 85–98)',
-      '1) Kéo xuống các dòng NỀN VÀNG NHẠT (#81–#94, hàng Excel 85–98).\n2) Đọc cột N ("Ghi chú") — có ghi rõ số dòng cũ # cần chuyển sang "KHÔNG".\n3) Tắt dòng cũ trước → bật dòng gợi ý sang "CÓ" sau.',
-      'Ý kiến 6 (cô Phượng về 8A8): tắt #40–#43 → bật 4 dòng #91–#94.',
-      'Cột M ở mọi dòng đều phải báo "OK" (không báo đỏ "⚠ Trùng").',
+      'Cột H (Từ tuần)\nCột I (Đến tuần)',
+      '1) Tìm dòng cần đổi giai đoạn.\n2) Nhập lại số tuần bắt đầu ở cột H (19–35) và kết thúc ở cột I (19–35).\n(Luôn đảm bảo Từ tuần ≤ Đến tuần.)',
+      'Cô Thơ (dòng #27, hàng Excel 31): đổi H31 từ 28 → 19. Số tiết tự nhảy 24 → 51.',
+      'Xem ngay tại cột R ở "Tổng hợp cân đối 101 GV" & "Phân công giảng dạy HK2".',
     ],
     [
       '8',
       'Tăng / giảm tiết Phụ đạo HS12',
       SHEET_NAMES.PROCTORING,
       'Cột J\n(Phụ đạo HS12)',
-      '1) Mở sheet "Coi KT & Phụ đạo HS12", tìm tên GV cần điều chỉnh (lọc theo Điểm trường/Tổ ở hàng 8 nếu cần).\n2) Gõ thẳng số tiết mới vào ô nền xanh nhạt ở cột J.\n(Muốn tăng 4t thì lấy số cũ + 4; muốn giảm 4t thì trừ 4.)',
+      '1) Mở sheet "Coi KT & Phụ đạo HS12", tìm tên GV cần điều chỉnh.\n2) Gõ thẳng số tiết mới vào ô nền xanh nhạt ở cột J.\n(Lưu ý: Công nghệ 12 KHÔNG thi TN THPT → Thầy Cao Văn Tùng đã đặt 0t.)',
       'GV đang là 11t, muốn tăng thêm 4t → gõ 15 vào cột J của GV đó.',
       'Tổng quỹ HS12 tự nhảy ở "Dashboard & Hướng dẫn" (ô D10) và cân đối GV tự cập nhật.',
     ],
@@ -2054,7 +1928,7 @@ export async function buildInteractiveDraftWorkbook(
       'Điều chỉnh tiết Coi KT (CK1 / GK2 / CK2)',
       SHEET_NAMES.PROCTORING,
       'Cột F (CK1)\nCột G (GK2)\nCột H (CK2)',
-      '1) Khi bớt 1 GV bao nhiêu tiết coi KT thì phải cộng bù bấy nhiêu tiết cho GV khác cùng Điểm trường.\n2) Nhìn bảng kiểm tra ở đầu trang (hàng 4–6): THPT ĐBK = 287,3 | THCS ĐBK = 216,65 | Tân Kiều = 135.',
+      '1) Khi bớt 1 GV bao nhiêu tiết coi KT thì cộng bù bấy nhiêu tiết cho GV khác cùng Điểm trường.\n2) Nhìn bảng kiểm tra ở đầu trang (hàng 4–6): THPT ĐBK = 287,3 | THCS ĐBK = 216,65 | Tân Kiều = 135.',
       'Giảm 2t CK1 của GV A → tăng 2t CK1 của GV B cùng điểm trường để giữ tổng không đổi.',
       'Cột E ("Lệch") ở hàng 4, 5, 6 phải giữ bằng 0 (nền xanh lá).',
     ],
@@ -2063,7 +1937,7 @@ export async function buildInteractiveDraftWorkbook(
       'Sửa tiết Giảm trừ kiêm nhiệm (nếu đổi GVCN/Tổ trưởng)',
       SHEET_NAMES.SUMMARY,
       'Cột I\n(Giảm trừ KN)',
-      '1) Mở sheet "Tổng hợp cân đối 101 GV", tìm đúng tên GV.\n2) Chỉ gõ lại số tiết giảm trừ cả năm ở ô nền xanh nhạt cột I (không sửa các cột khác!).',
+      '1) Mở sheet "Tổng hợp cân đối 101 GV", tìm đúng tên GV.\n2) Chỉ gõ lại số tiết giảm trừ cả năm ở ô nền xanh nhạt cột I (các cột khác đã khóa!).',
       'GV thôi kiêm nhiệm giữa kỳ → sửa số tiết giảm trừ tương ứng ở cột I.',
       'Cột R (Thừa/Thiếu) & cột S (Cảnh báo) của GV đó tự tính lại ngay.',
     ],
@@ -2071,7 +1945,7 @@ export async function buildInteractiveDraftWorkbook(
       '11',
       'Xem ai đang thừa giờ, ai âm sâu sau khi sửa',
       SHEET_NAMES.SUMMARY,
-      'Xem cột R & S\n(KHÔNG sửa)',
+      'Xem cột R & S\n(Đã khóa)',
       '1) Xem nhanh số lượng GV thừa (>0) và âm sâu (<-12) tại "Dashboard & Hướng dẫn".\n2) Sang "Tổng hợp cân đối 101 GV", bấm phễu lọc ở ô S4 → chọn "Thừa giờ" hoặc lọc theo Tổ để xử lý từng người.',
       'Mục tiêu đẹp: 0 GV thừa giờ (>0), cả trường nằm trong khoảng [-15 ; 0].',
       'Cột R nền xanh lá = ổn; nền đỏ = thừa giờ; nền cam = âm sâu.',
@@ -2081,9 +1955,9 @@ export async function buildInteractiveDraftWorkbook(
       'Chốt danh sách dạy HK2 & in A4 gửi tổ / nhập VietSchool',
       SHEET_NAMES.HK2_ASSIGN,
       'Lọc hàng 4 &\nBấm Ctrl + P',
-      '1) Mở sheet "Phân công giảng dạy HK2".\n2) Bấm phễu lọc ở cột Điểm trường hoặc Tổ chuyên môn nếu chỉ muốn in cho 1 tổ.\n3) Bấm Ctrl + P → file đã căn sẵn khổ A4 NGANG, đẹp mắt để in hoặc lưu PDF.',
+      '1) Mở sheet "Phân công giảng dạy HK2". Danh sách môn–lớp đã gom gọn bằng công thức (VD: GDTC: 6A1, 6A2, 6A3).\n2) Lọc theo Điểm trường hoặc Tổ ở hàng 4 nếu muốn in riêng từng tổ.\n3) Bấm Ctrl + P → khổ A4 NGANG sẵn sàng in hoặc lưu PDF.',
       'Cột E: Lớp CN | Cột G–H: Tiết & Lớp T19 | Cột I–J: Tiết & Lớp T28.',
-      'Tự cập nhật 100% theo mọi thay đổi bạn vừa làm ở "Điều chuyển".',
+      'Tự cập nhật 100% theo mọi thay đổi bạn làm ở "Điều chuyển".',
     ],
   ];
 
@@ -2122,11 +1996,11 @@ export async function buildInteractiveDraftWorkbook(
   const examples: Array<[string, string]> = [
     [
       'Ví dụ A — Kiểm chứng câu hỏi của cô Thơ\n(Hóa 11CB1: T28 vs T19)',
-      'Bước 1: Mở sheet "Điều chuyển", tìm dòng #27 (hàng Excel 31 — Hóa học 11CB1, Cô Thơ → Cô Kiều).\nBước 2: Nhấn vào ô G31 (đang là số 28), gõ 19 rồi bấm Enter → cột I tự nhảy từ 24 lên 51 (+27 tiết).\nBước 3: Sang "Tổng hợp cân đối 101 GV" xem cô Thơ tụt từ -0,8 xuống -27,8; cô Kiều từ -5,0 thành +22,0 (BÁO ĐỎ).\n→ Thử xong bấm Ctrl + Z (hoặc đổi G31 về lại 28) để trả nguyên trạng V5.4!',
+      'Bước 1: Mở sheet "Điều chuyển", tìm dòng #27 (hàng Excel 31 — Hóa học 11CB1, Cô Thơ → Cô Kiều).\nBước 2: Nhấn vào ô H31 (đang là số 28), gõ 19 rồi bấm Enter → cột J tự nhảy từ 24 lên 51 (+27 tiết).\nBước 3: Sang "Tổng hợp cân đối 101 GV" xem cô Thơ tụt từ -0,8 xuống -27,8; cô Kiều từ -5,0 thành +22,0 (BÁO ĐỎ).\n→ Thử xong bấm Ctrl + Z (hoặc đổi H31 về lại 28) để trả nguyên trạng!',
     ],
     [
-      'Ví dụ B — Đổi chéo 10CB3 ↔ 10CB4\n(Thầy Cao Toàn ↔ Cô Hiền)',
-      'Bước 1: Mở sheet "Điều chuyển", tìm dòng #28 (hàng 32) và #29 (hàng 33) → đổi cột J ("Áp dụng") sang "KHÔNG".\nBước 2: Kéo xuống vùng nền vàng nhạt dòng #89 (hàng 93) và #90 (hàng 94) → đổi cột J sang "CÓ".\nBước 3: Kiểm tra cột M đều hiện OK (không trùng) và sang "Phân công giảng dạy HK2" thấy 2 thầy cô đã đổi đúng lớp, chênh 0,0t!',
+      'Ví dụ B — Lọc riêng 1 Tổ để kiểm tra\nở "Điều chuyển" và in ở "Phân công HK2"',
+      'Bước 1: Mở "Điều chuyển", bấm phễu lọc ô C4 ("Tổ chuyên môn") → chọn 1 tổ (VD: Lý – Hóa – Sinh – CN).\nBước 2: Muốn đổi người chỉ cần chọn lại ô xanh nhạt cột G ("GV nhận"). Muốn in gửi tổ: sang "Phân công giảng dạy HK2", lọc cột D theo đúng tổ đó rồi bấm Ctrl + P.',
     ],
     [
       'Ví dụ C — Tăng 4 tiết Phụ đạo HS12\nvà kiểm tra lại cân đối',
@@ -2149,20 +2023,20 @@ export async function buildInteractiveDraftWorkbook(
     bCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
     for (let c = 1; c <= 7; c++) wsGuide.getCell(gr, c).border = THIN_BORDER;
-    wsGuide.getRow(gr).height = 56;
+    wsGuide.getRow(gr).height = 54;
     gr++;
   });
 
   wsGuide.getRow(gr++).height = 10;
 
-  // --- PHẦN 5: 4 LƯU Ý AN TOÀN & XỬ LÝ LỖI THƯỜNG GẶP ---
+  // --- PHẦN 5: LƯU Ý AN TOÀN & XỬ LÝ LỖI THƯỜNG GẶP ---
   setBanner(gr++, 'PHẦN 5. LƯU Ý AN TOÀN & CÁCH XỬ LÝ KHI GẶP LỖI THƯỜNG GẶP', 'FFBE123C');
   const tips: Array<[string, string]> = [
     ['1. Đã khóa ô công thức (MK)', `Toàn bộ ô/sheet không được phép sửa đã khóa bằng mật khẩu ${INTERACTIVE_EXCEL_PROTECT_PASSWORD}. Vẫn lọc dữ liệu (Filter) và chọn ô nhập bình thường. Muốn mở khóa: thẻ Review → Unprotect Sheet → nhập mật khẩu.`],
-    ['2. Tạo bản sao trước khi thử', 'Trước khi chỉnh lớn, bấm File → Save As lưu thành bản mới (VD: PhanCong_PhuongAn_2.xlsx) để luôn còn bản gốc V5.4 đối chiếu.'],
-    ['3. Lỡ gõ nhầm ở ô nhập?', 'Bấm ngay tổ hợp phím Ctrl + Z (Undo) để quay lại. Không xóa cả dòng (Delete Row) — muốn bỏ dòng nào chỉ cần đổi cột J sang "KHÔNG".'],
-    ['4. Cột "Số tiết" (cột I) hiện số 0?', 'Kiểm tra 3 điểm: (a) Tên Lớp & Môn học phải chọn từ mũi tên Dropdown (gõ sai dấu sẽ ra 0); (b) Cặp Lớp–Môn đó có thật trong TKB gốc; (c) Từ tuần ≤ Đến tuần.'],
-    ['5. Cột "Kiểm tra trùng" báo ĐỎ?', 'Nghĩa là cùng 1 Lớp–Môn đang có 2 dòng cùng bật "CÓ" chồng tuần nhau (T19 hoặc T28). Tìm dòng cũ cùng Lớp–Môn và đổi cột J sang "KHÔNG".'],
+    ['2. Tạo bản sao trước khi thử', 'Trước khi chỉnh lớn, bấm File → Save As lưu thành bản mới (VD: PhanCong_PhuongAn_2.xlsx) để luôn còn bản gốc đối chiếu.'],
+    ['3. Lỡ gõ nhầm ở ô nhập?', 'Bấm ngay tổ hợp phím Ctrl + Z (Undo) để quay lại. Không xóa dòng — muốn bỏ dòng nào chỉ cần đổi cột K ("Áp dụng") sang "KHÔNG".'],
+    ['4. Cột "Số tiết" (cột J) hiện số 0?', 'Kiểm tra 3 điểm: (a) Tên Lớp (D) & Môn học (E) phải chọn từ mũi tên Dropdown (gõ sai dấu sẽ ra 0); (b) Cặp Lớp–Môn đó có thật trong TKB gốc; (c) Từ tuần (H) ≤ Đến tuần (I).'],
+    ['5. Cột "Kiểm tra trùng" (N) báo ĐỎ?', 'Nghĩa là cùng 1 Lớp–Môn đang có 2 dòng cùng bật "CÓ" chồng tuần nhau (T19 hoặc T28). Tìm dòng cũ cùng Lớp–Môn và đổi cột K sang "KHÔNG".'],
     ['6. Không thấy sheet "Danh mục chuẩn"?', 'Đã chủ động ẨN để file đỡ rối. Nếu cần xem lại: chuột phải vào tên bất kỳ sheet nào ở thanh dưới → chọn Unhide (Hiện lại) → chọn "Danh mục chuẩn".'],
   ];
   tips.forEach(([label, desc]) => {

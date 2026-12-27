@@ -230,7 +230,8 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
  * Mức tối ưu Phụ đạo HS12 trong Bản Dự Thảo V5.2 (78 dòng | 0 / 101 GV thừa giờ):
  * - Khống chế đúng trần theo suất gốc (≤ 24t cho GV 1 suất, ≤ 48t cho GV 2 suất — không ai vượt 48t)
  * - Giữ sạch 0 lớp AI/GDĐP liên trường cho GV dạy lớp 12 (Tới, Rỡ, Trang, Thùy, Sơn)
- * - Tổng quỹ 17 GV = 525 tiết (-75t / -12,5% so với 600t chính thức; -88t so với V4.2 613t)
+ * - Môn Công nghệ 12 KHÔNG thi tốt nghiệp THPT → Thầy Cao Văn Tùng (tch-khtn-5) = 0 tiết phụ đạo HS12
+ * - Tổng quỹ 16 GV = 501 tiết (-99t / -16,5% so với 600t chính thức; bù bằng cân đối coi KT tự động)
  */
 export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
   'tch-khtn-7': 11,  // Phan Thị Ngọc Thơ (trần 24t)
@@ -242,7 +243,7 @@ export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
   'tch-ls-5': 48,    // Trần Văn Rỡ (trần 48t)
   'tch-t-1': 48,     // Nguyễn Văn Tới (trần 48t)
   'tch-khtn-3': 24,  // Phạm Biên Thùy (trần 24t)
-  'tch-khtn-5': 24,  // Cao Văn Tùng (trần 24t)
+  'tch-khtn-5': 0,   // Cao Văn Tùng (Công nghệ 12 KHÔNG thi tốt nghiệp THPT -> 0t)
   'tch-av-2': 24,    // Nguyễn Trung Hiếu (trần 24t)
   'tch-ls-8': 24,    // Phạm Nguyễn Văn Trường (trần 24t)
   'tch-ls-6': 48,    // Trần Phước Hòa (trần 48t)
