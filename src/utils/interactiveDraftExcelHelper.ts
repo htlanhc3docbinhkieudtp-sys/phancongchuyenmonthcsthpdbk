@@ -71,6 +71,8 @@ const SHEET_NAMES = {
   CATALOG: 'Danh mục chuẩn',
 } as const;
 
+export const INTERACTIVE_EXCEL_PROTECT_PASSWORD = '68686868@#';
+
 const CAMPUS_ORDER: Record<string, number> = {
   THPTDBK: 1,
   THCSDBK: 2,
@@ -1070,6 +1072,7 @@ export async function buildInteractiveDraftWorkbook(
 
     row.eachCell((cell, col) => {
       const isEditable = col === 6 || col === 7 || col === 8 || col === 10;
+      cell.protection = { locked: !isEditable };
       cell.font = {
         name: FONT_NAME,
         size: 9.5,
@@ -1219,6 +1222,12 @@ export async function buildInteractiveDraftWorkbook(
       formulae: [19, 35],
     };
     row.getCell(10).dataValidation = { type: 'list', allowBlank: false, formulae: [toggleListFormula] };
+
+    // Guarantee all editable cells (including blank buffer rows) are explicitly unlocked
+    for (let col = 1; col <= 14; col++) {
+      const isInputCol = (col >= 3 && col <= 8) || col === 10 || col === 14;
+      row.getCell(col).protection = { locked: !isInputCol };
+    }
 
     row.eachCell((cell, col) => {
       const isEditable = (col >= 3 && col <= 8) || col === 10;
@@ -1406,6 +1415,7 @@ export async function buildInteractiveDraftWorkbook(
 
     row.eachCell((cell, col) => {
       const isEditable = col === 9;
+      cell.protection = { locked: !isEditable };
       cell.font = {
         name: FONT_NAME,
         size: 9.5,
@@ -1925,9 +1935,9 @@ export async function buildInteractiveDraftWorkbook(
   // --- PHẦN 2: Ý NGHĨA MÀU SẮC ---
   setBanner(gr++, 'PHẦN 2. NHÌN MÀU LÀ BIẾT NGAY — Ý NGHĨA 5 MÀU TRONG FILE', COLORS.NAVY);
   const colorRows: Array<[string, string, string]> = [
-    ['NỀN XANH NHẠT', COLORS.INPUT_BG, 'Ô ĐƯỢC PHÉP SỬA (có mũi tên chọn Dropdown hoặc gõ số trực tiếp). Bạn chỉ tác động vào những ô màu này!'],
+    ['NỀN XANH NHẠT', COLORS.INPUT_BG, 'Ô ĐƯỢC PHÉP SỬA — KHÔNG KHÓA (có mũi tên chọn Dropdown hoặc gõ số trực tiếp). Riêng cột N (Ghi chú) ở "Điều chuyển" cũng mở để bạn ghi chú thêm.'],
     ['NỀN VÀNG NHẠT', COLORS.AMBER_LIGHT, '14 dòng gợi ý cho 7 ý kiến mới của GV (cuối bảng "Điều chuyển", hàng 85–98). Đang tắt sẵn ("KHÔNG"). Khi nào muốn áp dụng mới đổi sang "CÓ".'],
-    ['NỀN TRẮNG / XÁM', COLORS.SLATE_ALT, 'Ô TỰ ĐỘNG TÍNH bằng công thức. TUYỆT ĐỐI không gõ chữ/số đè lên (sẽ làm mất công thức).'],
+    ['NỀN TRẮNG / XÁM', COLORS.SLATE_ALT, 'Ô TỰ ĐỘNG TÍNH — ĐÃ KHÓA BẰNG MẬT KHẨU (68686868@#) để bạn không bao giờ lỡ tay gõ mất công thức!'],
     ['NỀN ĐỎ NHẠT', COLORS.ROSE_LIGHT, 'CẢNH BÁO CẦN XỬ LÝ: GV bị thừa giờ (> 0), dòng bị trùng lớp–môn T19/T28, hoặc tổng Coi KT bị lệch khác 0.'],
     ['NỀN XANH LÁ NHẠT', COLORS.EMERALD_LIGHT, 'ĐẠT CHUẨN / ỔN ĐỊNH: Không thừa giờ (<= 0), không trùng lịch, tổng Coi KT khớp đúng 0.'],
   ];
@@ -2148,11 +2158,12 @@ export async function buildInteractiveDraftWorkbook(
   // --- PHẦN 5: 4 LƯU Ý AN TOÀN & XỬ LÝ LỖI THƯỜNG GẶP ---
   setBanner(gr++, 'PHẦN 5. LƯU Ý AN TOÀN & CÁCH XỬ LÝ KHI GẶP LỖI THƯỜNG GẶP', 'FFBE123C');
   const tips: Array<[string, string]> = [
-    ['1. Tạo bản sao trước khi thử', 'Trước khi chỉnh lớn, bấm File → Save As lưu thành bản mới (VD: PhanCong_PhuongAn_2.xlsx) để luôn còn bản gốc V5.4 đối chiếu.'],
-    ['2. Lỡ gõ nhầm / mất công thức?', 'Bấm ngay tổ hợp phím Ctrl + Z (Undo) để quay lại. Không xóa cả dòng (Delete Row) — muốn bỏ dòng nào chỉ cần đổi cột J sang "KHÔNG".'],
-    ['3. Cột "Số tiết" (cột I) hiện số 0?', 'Kiểm tra 3 điểm: (a) Tên Lớp & Môn học phải chọn từ mũi tên Dropdown (gõ sai dấu sẽ ra 0); (b) Cặp Lớp–Môn đó có thật trong TKB gốc; (c) Từ tuần ≤ Đến tuần.'],
-    ['4. Cột "Kiểm tra trùng" báo ĐỎ?', 'Nghĩa là cùng 1 Lớp–Môn đang có 2 dòng cùng bật "CÓ" chồng tuần nhau (T19 hoặc T28). Tìm dòng cũ cùng Lớp–Môn và đổi cột J sang "KHÔNG".'],
-    ['5. Không thấy sheet "Danh mục chuẩn"?', 'Đã chủ động ẨN để file đỡ rối. Nếu cần xem lại: chuột phải vào tên bất kỳ sheet nào ở thanh dưới → chọn Unhide (Hiện lại) → chọn "Danh mục chuẩn".'],
+    ['1. Đã khóa ô công thức (MK)', `Toàn bộ ô/sheet không được phép sửa đã khóa bằng mật khẩu ${INTERACTIVE_EXCEL_PROTECT_PASSWORD}. Vẫn lọc dữ liệu (Filter) và chọn ô nhập bình thường. Muốn mở khóa: thẻ Review → Unprotect Sheet → nhập mật khẩu.`],
+    ['2. Tạo bản sao trước khi thử', 'Trước khi chỉnh lớn, bấm File → Save As lưu thành bản mới (VD: PhanCong_PhuongAn_2.xlsx) để luôn còn bản gốc V5.4 đối chiếu.'],
+    ['3. Lỡ gõ nhầm ở ô nhập?', 'Bấm ngay tổ hợp phím Ctrl + Z (Undo) để quay lại. Không xóa cả dòng (Delete Row) — muốn bỏ dòng nào chỉ cần đổi cột J sang "KHÔNG".'],
+    ['4. Cột "Số tiết" (cột I) hiện số 0?', 'Kiểm tra 3 điểm: (a) Tên Lớp & Môn học phải chọn từ mũi tên Dropdown (gõ sai dấu sẽ ra 0); (b) Cặp Lớp–Môn đó có thật trong TKB gốc; (c) Từ tuần ≤ Đến tuần.'],
+    ['5. Cột "Kiểm tra trùng" báo ĐỎ?', 'Nghĩa là cùng 1 Lớp–Môn đang có 2 dòng cùng bật "CÓ" chồng tuần nhau (T19 hoặc T28). Tìm dòng cũ cùng Lớp–Môn và đổi cột J sang "KHÔNG".'],
+    ['6. Không thấy sheet "Danh mục chuẩn"?', 'Đã chủ động ẨN để file đỡ rối. Nếu cần xem lại: chuột phải vào tên bất kỳ sheet nào ở thanh dưới → chọn Unhide (Hiện lại) → chọn "Danh mục chuẩn".'],
   ];
   tips.forEach(([label, desc]) => {
     wsGuide.mergeCells(gr, 1, gr, 2);
@@ -2170,7 +2181,7 @@ export async function buildInteractiveDraftWorkbook(
     dCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
 
     for (let c = 1; c <= 7; c++) wsGuide.getCell(gr, c).border = THIN_BORDER;
-    wsGuide.getRow(gr).height = 29;
+    wsGuide.getRow(gr).height = 31;
     gr++;
   });
 
@@ -2183,6 +2194,33 @@ export async function buildInteractiveDraftWorkbook(
     { width: 26 },
     { width: 24 },
   ];
+
+  // =========================================================================
+  // PROTECT ALL 8 SHEETS (Password: 68686868@#)
+  // Only designated editable input cells have protection.locked = false.
+  // =========================================================================
+  const baseProtectOptions = {
+    selectLockedCells: true,
+    selectUnlockedCells: true,
+    formatCells: false,
+    formatColumns: true,
+    formatRows: true,
+    insertColumns: false,
+    insertRows: false,
+    insertHyperlinks: false,
+    deleteColumns: false,
+    deleteRows: false,
+    sort: false,
+    pivotTables: false,
+  };
+  await wsGuide.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: false });
+  await wsDash.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: false });
+  await wsHk2.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: true });
+  await wsSum.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: true });
+  await wsTrans.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: true });
+  await wsProct.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: true });
+  await wsMat.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: true });
+  await wsCat.protect(INTERACTIVE_EXCEL_PROTECT_PASSWORD, { ...baseProtectOptions, autoFilter: false });
 
   return wb;
 }

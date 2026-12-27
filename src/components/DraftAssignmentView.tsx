@@ -1210,7 +1210,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
         draftActualWorkloads,
       });
       onShowToast?.(
-        `Đã xuất Excel tự điều chỉnh 8 sheet có sẵn công thức sống & tab "Hướng dẫn sử dụng" ở đầu (${res.teacherCount} GV, ${res.matrixCount} cặp lớp–môn)!`
+        `Đã xuất Excel tự điều chỉnh 8 sheet (đã khóa ô công thức bằng MK, chỉ mở ô nhập xanh nhạt) — ${res.teacherCount} GV, ${res.matrixCount} cặp lớp–môn!`
       );
     } catch (err) {
       console.error('Lỗi xuất Excel tự điều chỉnh 8 sheet:', err);
@@ -3876,7 +3876,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               onClick={handleExportInteractiveDraftExcel}
               disabled={isExportingInteractiveExcel}
               className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Xuất file Excel tự điều chỉnh 8 sheet có sẵn công thức sống (Hướng dẫn sử dụng ở tab đầu tiên, Dashboard, Phân công giảng dạy HK2 T19 & T28, Cân đối 101 GV, Điều chuyển có Dropdown & bật/tắt dòng, Coi KT & Phụ đạo HS12, Ma trận tiết T19–T35; Danh mục chuẩn đã ẩn sẵn)"
+              title="Xuất file Excel tự điều chỉnh 8 sheet có sẵn công thức sống — đã khóa toàn bộ ô công thức/không được sửa bằng mật khẩu 68686868@# (chỉ mở các ô nhập liệu xanh nhạt & ghi chú; kèm tab Hướng dẫn sử dụng ở đầu)"
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExportingInteractiveExcel ? 'Đang tạo Excel 8 sheet...' : 'Xuất Excel Tự Điều Chỉnh (8 Sheet)'}
