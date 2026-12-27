@@ -61,6 +61,7 @@ interface MatrixUnitRow {
 }
 
 const SHEET_NAMES = {
+  GUIDE: 'Hướng dẫn sử dụng',
   DASHBOARD: 'Dashboard & Hướng dẫn',
   HK2_ASSIGN: 'Phân công giảng dạy HK2',
   SUMMARY: 'Tổng hợp cân đối 101 GV',
@@ -693,7 +694,18 @@ export async function buildInteractiveDraftWorkbook(
   wb.modified = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
 
-  // Create all 7 sheets in exact approved order
+  // Create all 8 sheets (Tab #1 = beginner-friendly user guide; raw catalog hidden for simplicity)
+  const wsGuide = wb.addWorksheet(SHEET_NAMES.GUIDE, {
+    views: [{ showGridLines: false }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.35, right: 0.35, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    },
+  });
   const wsDash = wb.addWorksheet(SHEET_NAMES.DASHBOARD, {
     views: [{ showGridLines: true }],
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 },
@@ -735,15 +747,18 @@ export async function buildInteractiveDraftWorkbook(
   const wsCat = wb.addWorksheet(SHEET_NAMES.CATALOG, {
     views: [{ state: 'frozen', xSplit: 0, ySplit: 2, showGridLines: true }],
   });
+  // Keep raw dropdown source hidden so the workbook feels clean & less overwhelming
+  wsCat.state = 'hidden';
 
   // Color tabs visually
+  wsGuide.properties.tabColor = { argb: 'FFF59E0B' };
   wsDash.properties.tabColor = { argb: 'FF1D4ED8' };
   wsHk2.properties.tabColor = { argb: 'FF047857' };
   wsSum.properties.tabColor = { argb: 'FF3730A3' };
   wsTrans.properties.tabColor = { argb: 'FFD97706' };
   wsProct.properties.tabColor = { argb: 'FF7C3AED' };
-  wsMat.properties.tabColor = { argb: 'FF475569' };
-  wsCat.properties.tabColor = { argb: 'FF64748B' };
+  wsMat.properties.tabColor = { argb: 'FF94A3B8' };
+  wsCat.properties.tabColor = { argb: 'FFCBD5E1' };
 
   const q = (name: string) => `'${name}'`;
 
@@ -1766,11 +1781,11 @@ export async function buildInteractiveDraftWorkbook(
   wsDash.getRow(13).height = 24;
 
   const guideLines = [
-    '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ tuần / Đến tuần / Áp dụng ở Sheet 4, và CK1/GK2/CK2/Phụ đạo HS12 ở Sheet 5).',
-    '2. Đổi trạng thái "CÓ" ↔ "KHÔNG" ở cột Áp dụng (Sheet 4) để bật/tắt ngay bất kỳ dòng nào. Cuối bảng đã có sẵn 14 dòng gợi ý cho các ý kiến mới (mặc định "KHÔNG").',
+    '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ tuần / Đến tuần / Áp dụng ở sheet "Điều chuyển", và CK1/GK2/CK2/Phụ đạo HS12 ở sheet "Coi KT & Phụ đạo HS12").',
+    '2. Đổi trạng thái "CÓ" ↔ "KHÔNG" ở cột Áp dụng (sheet "Điều chuyển") để bật/tắt ngay bất kỳ dòng nào. Cuối bảng có sẵn 14 dòng gợi ý cho 7 ý kiến mới (mặc định "KHÔNG").',
     '3. Khi bật dòng gợi ý thay thế dòng cũ (có ghi số dòng # cần tắt), nhớ chuyển dòng cũ sang "KHÔNG" — cột "Kiểm tra trùng" sẽ báo ĐỎ nếu còn trùng T19 hoặc T28.',
-    '4. Sheet 2 (Phân công giảng dạy HK2) chốt sẵn Lớp CN + danh sách môn–lớp & tiết/tuần ở Tuần 19 & Tuần 28 cho cả 101 GV, định dạng sẵn A4 ngang để lọc & in ngay.',
-    '5. Tuyệt đối không gõ đè lên các ô có công thức ở Sheet 1, Sheet 2, Sheet 3 và cột "Số tiết (Tự tính)" ở Sheet 4.',
+    '4. Sheet "Phân công giảng dạy HK2" chốt sẵn Lớp CN + danh sách môn–lớp & tiết/tuần ở Tuần 19 & Tuần 28 cho cả 101 GV, định dạng sẵn A4 ngang để lọc & in ngay.',
+    '5. Xem cách thao tác chi tiết từng bước (đổi người, đổi lớp, tăng phụ đạo HS12, cân coi KT...) ngay tại sheet đầu tiên "Hướng dẫn sử dụng".',
   ];
   guideLines.forEach((line, i) => {
     const rIdx = 14 + i;
@@ -1818,11 +1833,362 @@ export async function buildInteractiveDraftWorkbook(
     { width: 14 },
   ];
 
+  // =========================================================================
+  // SHEET 1 (TAB ĐẦU TIÊN): HƯỚNG DẪN SỬ DỤNG CHI TIẾT CHO NGƯỜI MỚI
+  // =========================================================================
+  const setBanner = (rowNum: number, title: string, bg: string, fg = COLORS.WHITE, height = 26) => {
+    wsGuide.mergeCells(rowNum, 1, rowNum, 7);
+    const cell = wsGuide.getCell(rowNum, 1);
+    cell.value = title;
+    cell.font = { name: FONT_NAME, size: 11, bold: true, color: { argb: fg } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    cell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    for (let c = 1; c <= 7; c++) {
+      wsGuide.getCell(rowNum, c).border = THIN_BORDER;
+    }
+    wsGuide.getRow(rowNum).height = height;
+  };
+
+  wsGuide.mergeCells('A1:G1');
+  const gTitle = wsGuide.getCell('A1');
+  gTitle.value = `HƯỚNG DẪN SỬ DỤNG FILE EXCEL TỰ ĐIỀU CHỈNH PHÂN CÔNG CHUYÊN MÔN • NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  gTitle.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: COLORS.WHITE } };
+  gTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  gTitle.alignment = { vertical: 'middle', horizontal: 'center' };
+  wsGuide.getRow(1).height = 36;
+
+  wsGuide.mergeCells('A2:G2');
+  const gSub = wsGuide.getCell('A2');
+  gSub.value =
+    '⭐ QUY TẮC VÀNG (NHỚ ĐÚNG 1 CÂU LÀ DÙNG ĐƯỢC NGAY): Bạn chỉ cần sửa các ô nền XANH NHẠT ở 2 sheet "Điều chuyển" và "Coi KT & Phụ đạo HS12" — toàn bộ bảng cân đối & bảng chốt HK2 sẽ TỰ TÍNH!';
+  gSub.font = { name: FONT_NAME, size: 10.5, bold: true, color: { argb: 'FF92400E' } };
+  gSub.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.AMBER_LIGHT } };
+  gSub.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+  for (let c = 1; c <= 7; c++) wsGuide.getCell(2, c).border = THIN_BORDER;
+  wsGuide.getRow(2).height = 34;
+
+  wsGuide.getRow(3).height = 10;
+
+  // --- PHẦN 1: BẢN ĐỒ 8 SHEET (ĐỠ RỐI MẮT) ---
+  let gr = 4;
+  setBanner(gr++, 'PHẦN 1. BẢN ĐỒ CÁC SHEET — BIẾT NGAY SHEET NÀO ĐỂ SỬA, SHEET NÀO ĐỂ XEM', COLORS.INDIGO);
+  const mapHeaders = ['STT', 'Tên sheet (ở thanh dưới)', 'Vai trò chính', 'Bạn có sửa không?', 'Dùng để làm gì (nói ngắn gọn)', 'Ghi chú dễ nhớ', 'Màu tab'];
+  const mapHeaderRow = wsGuide.getRow(gr++);
+  mapHeaderRow.values = mapHeaders;
+  mapHeaderRow.height = 24;
+  mapHeaderRow.eachCell((cell) => {
+    cell.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.BLUE_HEADER } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+
+  const sheetMapRows: Array<[string, string, string, string, string, string, string]> = [
+    ['1', SHEET_NAMES.GUIDE, 'Sổ tay hướng dẫn', 'KHÔNG sửa', 'Trang bạn đang xem. Tra cứu cách đổi người, đổi lớp, tăng phụ đạo HS12...', 'Mở xem bất cứ lúc nào', 'Vàng cam'],
+    ['2', SHEET_NAMES.DASHBOARD, 'Bảng tổng quan', 'KHÔNG sửa', 'Xem nhanh có bao nhiêu GV thừa/âm sâu, có dòng nào bị trùng lịch không, Coi KT có lệch 0 không.', 'Nhìn sau mỗi lần sửa', 'Xanh dương'],
+    ['3', SHEET_NAMES.HK2_ASSIGN, 'Bảng chốt gửi tổ / in', 'KHÔNG sửa', 'Chốt từng GV dạy lớp nào, môn nào, bao nhiêu tiết ở Tuần 19 & Tuần 28, kèm lớp chủ nhiệm.', 'Đã căn sẵn khổ A4 ngang (Ctrl+P)', 'Xanh lá'],
+    ['4', SHEET_NAMES.SUMMARY, 'Bảng cân đối 101 GV', 'Chỉ sửa cột I (nếu cần)', 'Xem chi tiết Thừa/Thiếu từng GV (cột R), cảnh báo (cột S). Chỉ sửa cột I nếu đổi giảm trừ kiêm nhiệm.', 'Lọc theo Điểm trường / Tổ', 'Tím đậm'],
+    ['5', SHEET_NAMES.TRANSFERS, 'CHỖ SỬA CHÍNH #1', 'CÓ — SỬA Ô XANH NHẠT', 'Nơi đổi GV dạy, đổi lớp/môn, đổi Tuần 19↔28, bật/tắt dòng (CÓ/KHÔNG), thêm dòng mới.', 'Sửa xong tự cập nhật hết file', 'Cam'],
+    ['6', SHEET_NAMES.PROCTORING, 'CHỖ SỬA CHÍNH #2', 'CÓ — SỬA Ô XANH NHẠT', 'Nơi tăng/giảm tiết Phụ đạo HS12 (cột J) và cân tiết Coi KT CK1/GK2/CK2 (cột F, G, H).', 'Giữ hàng 4–6 cột Lệch = 0', 'Tím sáng'],
+    ['7', SHEET_NAMES.MATRIX, 'Dữ liệu số tiết gốc', 'KHÔNG đụng vào', 'Chứa số tiết từng tuần T19–T35 để Excel tự cộng. Chỉ cần xem khi muốn đối chiếu gốc.', 'Đã làm mờ tab cho đỡ rối', 'Xám'],
+    ['8', SHEET_NAMES.CATALOG, 'Danh sách Dropdown', 'KHÔNG đụng vào', 'Nguồn danh sách GV, Lớp, Môn cho ô chọn thả xuống. Đã ẨN sẵn để file gọn hơn.', 'Muốn hiện: chuột phải tab → Unhide', 'Ẩn sẵn'],
+  ];
+  sheetMapRows.forEach((vals, idx) => {
+    const row = wsGuide.getRow(gr++);
+    row.values = vals;
+    row.height = 30;
+    const isEdit = vals[3].startsWith('CÓ');
+    for (let c = 1; c <= 7; c++) {
+      const cell = row.getCell(c);
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: c === 2 || (c === 4 && isEdit),
+        color: { argb: c === 4 && isEdit ? COLORS.INPUT_TEXT : COLORS.TEXT },
+      };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: { argb: isEdit ? COLORS.INPUT_BG : idx % 2 === 1 ? COLORS.SLATE_ALT : COLORS.WHITE },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: c === 1 || c === 3 || c === 4 || c === 7 ? 'center' : 'left',
+        wrapText: true,
+      };
+      cell.border = THIN_BORDER;
+    }
+  });
+
+  wsGuide.getRow(gr++).height = 10;
+
+  // --- PHẦN 2: Ý NGHĨA MÀU SẮC ---
+  setBanner(gr++, 'PHẦN 2. NHÌN MÀU LÀ BIẾT NGAY — Ý NGHĨA 5 MÀU TRONG FILE', COLORS.NAVY);
+  const colorRows: Array<[string, string, string]> = [
+    ['NỀN XANH NHẠT', COLORS.INPUT_BG, 'Ô ĐƯỢC PHÉP SỬA (có mũi tên chọn Dropdown hoặc gõ số trực tiếp). Bạn chỉ tác động vào những ô màu này!'],
+    ['NỀN VÀNG NHẠT', COLORS.AMBER_LIGHT, '14 dòng gợi ý cho 7 ý kiến mới của GV (cuối bảng "Điều chuyển", hàng 85–98). Đang tắt sẵn ("KHÔNG"). Khi nào muốn áp dụng mới đổi sang "CÓ".'],
+    ['NỀN TRẮNG / XÁM', COLORS.SLATE_ALT, 'Ô TỰ ĐỘNG TÍNH bằng công thức. TUYỆT ĐỐI không gõ chữ/số đè lên (sẽ làm mất công thức).'],
+    ['NỀN ĐỎ NHẠT', COLORS.ROSE_LIGHT, 'CẢNH BÁO CẦN XỬ LÝ: GV bị thừa giờ (> 0), dòng bị trùng lớp–môn T19/T28, hoặc tổng Coi KT bị lệch khác 0.'],
+    ['NỀN XANH LÁ NHẠT', COLORS.EMERALD_LIGHT, 'ĐẠT CHUẨN / ỔN ĐỊNH: Không thừa giờ (<= 0), không trùng lịch, tổng Coi KT khớp đúng 0.'],
+  ];
+  colorRows.forEach(([label, bg, desc]) => {
+    wsGuide.mergeCells(gr, 1, gr, 2);
+    wsGuide.mergeCells(gr, 3, gr, 7);
+    const lCell = wsGuide.getCell(gr, 1);
+    const dCell = wsGuide.getCell(gr, 3);
+    lCell.value = label;
+    lCell.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.TEXT } };
+    lCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+    lCell.alignment = { vertical: 'middle', horizontal: 'center' };
+
+    dCell.value = desc;
+    dCell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
+    dCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.WHITE } };
+    dCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+    for (let c = 1; c <= 7; c++) wsGuide.getCell(gr, c).border = THIN_BORDER;
+    wsGuide.getRow(gr).height = 26;
+    gr++;
+  });
+
+  wsGuide.getRow(gr++).height = 10;
+
+  // --- PHẦN 3: BẢNG TRA CỨU 12 TÌNH HUỐNG CỤ THỂ ---
+  setBanner(gr++, 'PHẦN 3. CẨM NANG "MUỐN LÀM GÌ → MỞ SHEET NÀO → SỬA CỘT NÀO?" (12 TÌNH HUỐNG THƯỜNG GẶP)', COLORS.EMERALD);
+  const howHeaders = ['TT', 'Bạn muốn điều chỉnh việc gì?', 'Mở sheet nào?', 'Sửa cột nào?', 'Cách làm cụ thể từng bước', 'Ví dụ dễ hiểu', 'Kiểm tra kết quả ở đâu?'];
+  const howHeaderRow = wsGuide.getRow(gr++);
+  howHeaderRow.values = howHeaders;
+  howHeaderRow.height = 28;
+  howHeaderRow.eachCell((cell) => {
+    cell.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF059669' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+
+  const howRows: Array<[string, string, string, string, string, string, string]> = [
+    [
+      '1',
+      'Đổi GV dạy 1 lớp (từ người A → người B)',
+      SHEET_NAMES.TRANSFERS,
+      'Cột F\n(GV nhận)',
+      '1) Tìm đúng dòng chứa Lớp & Môn cần đổi (có thể bấm bộ lọc hàng 4).\n2) Nhấn vào ô nền xanh nhạt ở cột F ("GV nhận").\n3) Bấm mũi tên nhỏ bên phải ô để chọn tên GV mới.',
+      'Chuyển môn Lý 10CB1 từ cô X sang thầy Y → chọn lại tên thầy Y ở cột F.',
+      'Sang "Tổng hợp cân đối 101 GV" xem cột R của cả 2 GV tự cộng/trừ.',
+    ],
+    [
+      '2',
+      'Bỏ / hủy 1 dòng điều chuyển cũ',
+      SHEET_NAMES.TRANSFERS,
+      'Cột J\n(Áp dụng)',
+      '1) Tìm dòng muốn hủy (không XÓA dòng!).\n2) Ở cột J ("Áp dụng"), bấm mũi tên chọn "KHÔNG".\n(Nếu muốn dùng lại thì đổi ngược về "CÓ".)',
+      'Hủy dòng #21 (GDĐP 7A3) → đổi ô J25 từ "CÓ" thành "KHÔNG".',
+      'Cột M hết trùng; số tiết tự hoàn trả về GV gốc ở "Tổng hợp cân đối 101 GV".',
+    ],
+    [
+      '3',
+      'Đổi chéo 2 lớp giữa 2 GV (A ↔ B)',
+      SHEET_NAMES.TRANSFERS,
+      'Cột E, F\nhoặc Cột J',
+      '• Nếu đã có sẵn 2 dòng: đổi chéo tên ở cột F của 2 dòng đó.\n• Nếu thuộc 7 ý kiến mới: tắt các dòng cũ ("KHÔNG") rồi bật các dòng vàng nhạt tương ứng ("CÓ").\n• Nếu mới hoàn toàn: thêm 2 dòng trống cuối bảng (xem mục 5).',
+      'Cao Toàn ↔ Hiền (10CB3 ↔ 10CB4): tắt #28, #29 → bật #89, #90 (vàng nhạt).',
+      'Cột R của 2 GV không đổi (0,0t) nếu 2 lớp bằng số tiết.',
+    ],
+    [
+      '4',
+      'Đổi từ lớp này sang lớp khác hoặc đổi môn khác',
+      SHEET_NAMES.TRANSFERS,
+      'Cột C (Lớp)\nCột D (Môn)',
+      '1) Nhấn vào ô nền xanh nhạt cột C để chọn lại Lớp.\n2) Nhấn vào ô nền xanh nhạt cột D để chọn lại Môn học.\n3) Kiểm tra lại cột E (GV giao) phải đúng là người đang dạy lớp–môn đó trên TKB gốc.',
+      'Đổi từ 8A9 sang 8A8 → chọn 8A8 ở cột C. Lưu ý chọn đúng tên môn có trong Dropdown.',
+      'Nhìn cột I ("Số tiết"): nếu hiện đúng số tiết > 0 là khớp chuẩn TKB!',
+    ],
+    [
+      '5',
+      'Thêm 1 dòng điều chuyển MỚI hoàn toàn',
+      SHEET_NAMES.TRANSFERS,
+      'Các cột\nC → D → E → F → G → H → J',
+      '1) Kéo xuống dưới cùng bảng (từ dòng #95 đến #154, tức hàng Excel 99–158 — đã chừa sẵn 60 dòng trống có công thức!).\n2) Chọn lần lượt bằng Dropdown: Lớp (C) → Môn (D) → GV giao (E) → GV nhận (F) → Từ tuần (G) → Đến tuần (H).\n3) Đổi cột J sang "CÓ".',
+      'Thêm dòng #95 chuyển Tin học 6A1 từ T28–T35: điền C99..H99 rồi chọn J99 = "CÓ".',
+      'KHÔNG gõ vào cột I, K, L, M — máy tự tính & tự kiểm tra trùng.',
+    ],
+    [
+      '6',
+      'Thay đổi tuần bắt đầu / kết thúc (VD: T28 ↔ T19)',
+      SHEET_NAMES.TRANSFERS,
+      'Cột G (Từ tuần)\nCột H (Đến tuần)',
+      '1) Tìm dòng cần đổi giai đoạn.\n2) Nhập lại số tuần bắt đầu ở cột G (từ 19 đến 35) và kết thúc ở cột H (từ 19 đến 35).\n(Luôn đảm bảo Từ tuần ≤ Đến tuần.)',
+      'Cô Thơ (dòng #27, hàng Excel 31): đổi G31 từ 28 → 19. Số tiết tự nhảy 24 → 51.',
+      'Xem biến động ngay tại cột R ở "Tổng hợp cân đối 101 GV" & cột H/J ở "Phân công giảng dạy HK2".',
+    ],
+    [
+      '7',
+      'Bật thử 14 dòng gợi ý (7 ý kiến GV mới)',
+      SHEET_NAMES.TRANSFERS,
+      'Cột J\n(hàng 85–98)',
+      '1) Kéo xuống các dòng NỀN VÀNG NHẠT (#81–#94, hàng Excel 85–98).\n2) Đọc cột N ("Ghi chú") — có ghi rõ số dòng cũ # cần chuyển sang "KHÔNG".\n3) Tắt dòng cũ trước → bật dòng gợi ý sang "CÓ" sau.',
+      'Ý kiến 6 (cô Phượng về 8A8): tắt #40–#43 → bật 4 dòng #91–#94.',
+      'Cột M ở mọi dòng đều phải báo "OK" (không báo đỏ "⚠ Trùng").',
+    ],
+    [
+      '8',
+      'Tăng / giảm tiết Phụ đạo HS12',
+      SHEET_NAMES.PROCTORING,
+      'Cột J\n(Phụ đạo HS12)',
+      '1) Mở sheet "Coi KT & Phụ đạo HS12", tìm tên GV cần điều chỉnh (lọc theo Điểm trường/Tổ ở hàng 8 nếu cần).\n2) Gõ thẳng số tiết mới vào ô nền xanh nhạt ở cột J.\n(Muốn tăng 4t thì lấy số cũ + 4; muốn giảm 4t thì trừ 4.)',
+      'GV đang là 11t, muốn tăng thêm 4t → gõ 15 vào cột J của GV đó.',
+      'Tổng quỹ HS12 tự nhảy ở "Dashboard & Hướng dẫn" (ô D10) và cân đối GV tự cập nhật.',
+    ],
+    [
+      '9',
+      'Điều chỉnh tiết Coi KT (CK1 / GK2 / CK2)',
+      SHEET_NAMES.PROCTORING,
+      'Cột F (CK1)\nCột G (GK2)\nCột H (CK2)',
+      '1) Khi bớt 1 GV bao nhiêu tiết coi KT thì phải cộng bù bấy nhiêu tiết cho GV khác cùng Điểm trường.\n2) Nhìn bảng kiểm tra ở đầu trang (hàng 4–6): THPT ĐBK = 287,3 | THCS ĐBK = 216,65 | Tân Kiều = 135.',
+      'Giảm 2t CK1 của GV A → tăng 2t CK1 của GV B cùng điểm trường để giữ tổng không đổi.',
+      'Cột E ("Lệch") ở hàng 4, 5, 6 phải giữ bằng 0 (nền xanh lá).',
+    ],
+    [
+      '10',
+      'Sửa tiết Giảm trừ kiêm nhiệm (nếu đổi GVCN/Tổ trưởng)',
+      SHEET_NAMES.SUMMARY,
+      'Cột I\n(Giảm trừ KN)',
+      '1) Mở sheet "Tổng hợp cân đối 101 GV", tìm đúng tên GV.\n2) Chỉ gõ lại số tiết giảm trừ cả năm ở ô nền xanh nhạt cột I (không sửa các cột khác!).',
+      'GV thôi kiêm nhiệm giữa kỳ → sửa số tiết giảm trừ tương ứng ở cột I.',
+      'Cột R (Thừa/Thiếu) & cột S (Cảnh báo) của GV đó tự tính lại ngay.',
+    ],
+    [
+      '11',
+      'Xem ai đang thừa giờ, ai âm sâu sau khi sửa',
+      SHEET_NAMES.SUMMARY,
+      'Xem cột R & S\n(KHÔNG sửa)',
+      '1) Xem nhanh số lượng GV thừa (>0) và âm sâu (<-12) tại "Dashboard & Hướng dẫn".\n2) Sang "Tổng hợp cân đối 101 GV", bấm phễu lọc ở ô S4 → chọn "Thừa giờ" hoặc lọc theo Tổ để xử lý từng người.',
+      'Mục tiêu đẹp: 0 GV thừa giờ (>0), cả trường nằm trong khoảng [-15 ; 0].',
+      'Cột R nền xanh lá = ổn; nền đỏ = thừa giờ; nền cam = âm sâu.',
+    ],
+    [
+      '12',
+      'Chốt danh sách dạy HK2 & in A4 gửi tổ / nhập VietSchool',
+      SHEET_NAMES.HK2_ASSIGN,
+      'Lọc hàng 4 &\nBấm Ctrl + P',
+      '1) Mở sheet "Phân công giảng dạy HK2".\n2) Bấm phễu lọc ở cột Điểm trường hoặc Tổ chuyên môn nếu chỉ muốn in cho 1 tổ.\n3) Bấm Ctrl + P → file đã căn sẵn khổ A4 NGANG, đẹp mắt để in hoặc lưu PDF.',
+      'Cột E: Lớp CN | Cột G–H: Tiết & Lớp T19 | Cột I–J: Tiết & Lớp T28.',
+      'Tự cập nhật 100% theo mọi thay đổi bạn vừa làm ở "Điều chuyển".',
+    ],
+  ];
+
+  howRows.forEach((vals, idx) => {
+    const row = wsGuide.getRow(gr++);
+    row.values = vals;
+    row.height = 54;
+    for (let c = 1; c <= 7; c++) {
+      const cell = row.getCell(c);
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: c === 1 || c === 2 || c === 4,
+        color: { argb: c === 4 ? COLORS.INPUT_TEXT : COLORS.TEXT },
+      };
+      cell.fill = {
+        type: 'pattern',
+        pattern: 'solid',
+        fgColor: {
+          argb: c === 4 ? COLORS.INPUT_BG : idx % 2 === 1 ? COLORS.SLATE_ALT : COLORS.WHITE,
+        },
+      };
+      cell.alignment = {
+        vertical: 'middle',
+        horizontal: c === 1 || c === 3 || c === 4 ? 'center' : 'left',
+        wrapText: true,
+      };
+      cell.border = THIN_BORDER;
+    }
+  });
+
+  wsGuide.getRow(gr++).height = 10;
+
+  // --- PHẦN 4: 3 VÍ DỤ THỰC HÀNH (LÀM THEO LÀ QUEN NGAY) ---
+  setBanner(gr++, 'PHẦN 4. VÍ DỤ THỰC HÀNH NHANH (LÀM THỬ 1 PHÚT LÀ QUEN TAY NGAY)', COLORS.INDIGO);
+  const examples: Array<[string, string]> = [
+    [
+      'Ví dụ A — Kiểm chứng câu hỏi của cô Thơ\n(Hóa 11CB1: T28 vs T19)',
+      'Bước 1: Mở sheet "Điều chuyển", tìm dòng #27 (hàng Excel 31 — Hóa học 11CB1, Cô Thơ → Cô Kiều).\nBước 2: Nhấn vào ô G31 (đang là số 28), gõ 19 rồi bấm Enter → cột I tự nhảy từ 24 lên 51 (+27 tiết).\nBước 3: Sang "Tổng hợp cân đối 101 GV" xem cô Thơ tụt từ -0,8 xuống -27,8; cô Kiều từ -5,0 thành +22,0 (BÁO ĐỎ).\n→ Thử xong bấm Ctrl + Z (hoặc đổi G31 về lại 28) để trả nguyên trạng V5.4!',
+    ],
+    [
+      'Ví dụ B — Đổi chéo 10CB3 ↔ 10CB4\n(Thầy Cao Toàn ↔ Cô Hiền)',
+      'Bước 1: Mở sheet "Điều chuyển", tìm dòng #28 (hàng 32) và #29 (hàng 33) → đổi cột J ("Áp dụng") sang "KHÔNG".\nBước 2: Kéo xuống vùng nền vàng nhạt dòng #89 (hàng 93) và #90 (hàng 94) → đổi cột J sang "CÓ".\nBước 3: Kiểm tra cột M đều hiện OK (không trùng) và sang "Phân công giảng dạy HK2" thấy 2 thầy cô đã đổi đúng lớp, chênh 0,0t!',
+    ],
+    [
+      'Ví dụ C — Tăng 4 tiết Phụ đạo HS12\nvà kiểm tra lại cân đối',
+      'Bước 1: Mở sheet "Coi KT & Phụ đạo HS12", tìm GV cần tăng (VD đang là 11t ở cột J).\nBước 2: Gõ 15 vào ô cột J của GV đó rồi bấm Enter.\nBước 3: Quay lại "Dashboard & Hướng dẫn" thấy Tổng quỹ HS12 tự tăng +4t và cột R ở "Tổng hợp cân đối 101 GV" của GV đó tự cộng +4t.',
+    ],
+  ];
+  examples.forEach(([title, body]) => {
+    wsGuide.mergeCells(gr, 1, gr, 2);
+    wsGuide.mergeCells(gr, 3, gr, 7);
+    const tCell = wsGuide.getCell(gr, 1);
+    const bCell = wsGuide.getCell(gr, 3);
+    tCell.value = title;
+    tCell.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.INDIGO } };
+    tCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.INDIGO_LIGHT } };
+    tCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+
+    bCell.value = body;
+    bCell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
+    bCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.WHITE } };
+    bCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+    for (let c = 1; c <= 7; c++) wsGuide.getCell(gr, c).border = THIN_BORDER;
+    wsGuide.getRow(gr).height = 56;
+    gr++;
+  });
+
+  wsGuide.getRow(gr++).height = 10;
+
+  // --- PHẦN 5: 4 LƯU Ý AN TOÀN & XỬ LÝ LỖI THƯỜNG GẶP ---
+  setBanner(gr++, 'PHẦN 5. LƯU Ý AN TOÀN & CÁCH XỬ LÝ KHI GẶP LỖI THƯỜNG GẶP', 'FFBE123C');
+  const tips: Array<[string, string]> = [
+    ['1. Tạo bản sao trước khi thử', 'Trước khi chỉnh lớn, bấm File → Save As lưu thành bản mới (VD: PhanCong_PhuongAn_2.xlsx) để luôn còn bản gốc V5.4 đối chiếu.'],
+    ['2. Lỡ gõ nhầm / mất công thức?', 'Bấm ngay tổ hợp phím Ctrl + Z (Undo) để quay lại. Không xóa cả dòng (Delete Row) — muốn bỏ dòng nào chỉ cần đổi cột J sang "KHÔNG".'],
+    ['3. Cột "Số tiết" (cột I) hiện số 0?', 'Kiểm tra 3 điểm: (a) Tên Lớp & Môn học phải chọn từ mũi tên Dropdown (gõ sai dấu sẽ ra 0); (b) Cặp Lớp–Môn đó có thật trong TKB gốc; (c) Từ tuần ≤ Đến tuần.'],
+    ['4. Cột "Kiểm tra trùng" báo ĐỎ?', 'Nghĩa là cùng 1 Lớp–Môn đang có 2 dòng cùng bật "CÓ" chồng tuần nhau (T19 hoặc T28). Tìm dòng cũ cùng Lớp–Môn và đổi cột J sang "KHÔNG".'],
+    ['5. Không thấy sheet "Danh mục chuẩn"?', 'Đã chủ động ẨN để file đỡ rối. Nếu cần xem lại: chuột phải vào tên bất kỳ sheet nào ở thanh dưới → chọn Unhide (Hiện lại) → chọn "Danh mục chuẩn".'],
+  ];
+  tips.forEach(([label, desc]) => {
+    wsGuide.mergeCells(gr, 1, gr, 2);
+    wsGuide.mergeCells(gr, 3, gr, 7);
+    const lCell = wsGuide.getCell(gr, 1);
+    const dCell = wsGuide.getCell(gr, 3);
+    lCell.value = label;
+    lCell.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.ROSE } };
+    lCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.ROSE_LIGHT } };
+    lCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: true };
+
+    dCell.value = desc;
+    dCell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
+    dCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+    dCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+    for (let c = 1; c <= 7; c++) wsGuide.getCell(gr, c).border = THIN_BORDER;
+    wsGuide.getRow(gr).height = 29;
+    gr++;
+  });
+
+  wsGuide.columns = [
+    { width: 6 },
+    { width: 25 },
+    { width: 22 },
+    { width: 17 },
+    { width: 42 },
+    { width: 26 },
+    { width: 24 },
+  ];
+
   return wb;
 }
 
 /**
- * Tải xuống file Excel (.xlsx) tự điều chỉnh 7 sheet từ trình duyệt.
+ * Tải xuống file Excel (.xlsx) tự điều chỉnh 8 sheet (kèm Hướng dẫn sử dụng ở tab đầu tiên) từ trình duyệt.
  */
 export async function exportInteractiveDraftExcel(
   params: InteractiveDraftExcelParams
@@ -1836,7 +2202,7 @@ export async function exportInteractiveDraftExcel(
   const link = document.createElement('a');
   const yearSlug = (params.config.academicYear || '2026-2027').replace(/\s+/g, '');
   link.href = url;
-  link.download = `Du_Thao_Phan_Cong_Tu_Dieu_Chinh_7_Sheet_${yearSlug}.xlsx`;
+  link.download = `Du_Thao_Phan_Cong_Tu_Dieu_Chinh_8_Sheet_${yearSlug}.xlsx`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
