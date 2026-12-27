@@ -68,6 +68,7 @@ import {
   generateZaloWholeSchoolSummaryText,
   CampusGroupKey,
 } from '../utils/draftComparisonExportHelper';
+import { exportInteractiveDraftExcel } from '../utils/interactiveDraftExcelHelper';
 import { TeacherPickerDropdown } from './TeacherPickerDropdown';
 import {
   saveDraftToCloud,
@@ -1148,6 +1149,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   // SCHOOL-WIDE COMPARISON REPORT (EXCEL 4 SHEETS & ZALO SUMMARY)
   // =========================================================================
   const [isExportingComparisonExcel, setIsExportingComparisonExcel] = useState(false);
+  const [isExportingInteractiveExcel, setIsExportingInteractiveExcel] = useState(false);
   const [isZaloPreviewOpen, setIsZaloPreviewOpen] = useState(false);
   const [zaloCampusFilter, setZaloCampusFilter] = useState<'ALL' | CampusGroupKey>('ALL');
   const [zaloCopied, setZaloCopied] = useState(false);
@@ -1188,6 +1190,33 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
       onShowToast?.('Không thể xuất file Excel. Vui lòng thử lại.');
     } finally {
       setIsExportingComparisonExcel(false);
+    }
+  };
+
+  const handleExportInteractiveDraftExcel = async () => {
+    if (isExportingInteractiveExcel) return;
+    setIsExportingInteractiveExcel(true);
+    try {
+      const res = await exportInteractiveDraftExcel({
+        config,
+        teachers,
+        departments,
+        classes,
+        subjects,
+        officialWeeklyTimetables: weeklyTimetables,
+        draftWeeklyTimetables,
+        fallbackTimetable: timetable,
+        draftProctoringPeriods,
+        draftActualWorkloads,
+      });
+      onShowToast?.(
+        `Đã xuất Excel tự điều chỉnh 7 sheet có công thức sống (${res.teacherCount} GV, ${res.matrixCount} cặp lớp–môn, kèm Dropdown & bật/tắt dòng)!`
+      );
+    } catch (err) {
+      console.error('Lỗi xuất Excel tự điều chỉnh 7 sheet:', err);
+      onShowToast?.('Không thể xuất file Excel tự điều chỉnh. Vui lòng thử lại.');
+    } finally {
+      setIsExportingInteractiveExcel(false);
     }
   };
 
@@ -3842,6 +3871,16 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
 
           {/* Toggle View & Whole-school Export Actions */}
           <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
+            <button
+              type="button"
+              onClick={handleExportInteractiveDraftExcel}
+              disabled={isExportingInteractiveExcel}
+              className="px-3 py-1.5 bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
+              title="Xuất file Excel tự điều chỉnh 7 sheet có sẵn công thức sống (Dashboard, Phân công giảng dạy HK2 T19 & T28, Cân đối 101 GV, Điều chuyển có Dropdown & bật/tắt dòng, Coi KT & Phụ đạo HS12, Ma trận tiết T19–T35, Danh mục chuẩn)"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              {isExportingInteractiveExcel ? 'Đang tạo Excel 7 sheet...' : 'Xuất Excel Tự Điều Chỉnh (7 Sheet)'}
+            </button>
             <button
               type="button"
               onClick={handleExportSchoolWideExcel}

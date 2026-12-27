@@ -1,0 +1,1852 @@
+import ExcelJS from 'exceljs';
+import {
+  ClassGroup,
+  Department,
+  SchoolConfig,
+  SchoolTimetable,
+  Subject,
+  Teacher,
+  TimetableSlot,
+} from '../types';
+import {
+  BALANCED_DRAFT_TRANSFER_RULES,
+  BalancedDraftTransferRule,
+  BalancedSubjectKind,
+  matchSlotForBalancedSubjectKind,
+} from '../data/balancedDraftReassignmentPlan';
+import {
+  TeacherActualWorkload,
+  calculateAllActualWorkloads,
+  getSlotsForWeek,
+} from './actualTeachingHoursHelper';
+import { ExamProctoringPeriodsMap } from './examProctoringPeriodsHelper';
+
+export interface InteractiveDraftExcelParams {
+  config: SchoolConfig;
+  teachers: Teacher[];
+  departments: Department[];
+  classes: ClassGroup[];
+  subjects: Subject[];
+  officialWeeklyTimetables?: Record<number, SchoolTimetable>;
+  draftWeeklyTimetables: Record<number, SchoolTimetable>;
+  fallbackTimetable?: SchoolTimetable;
+  draftProctoringPeriods: ExamProctoringPeriodsMap;
+  draftActualWorkloads?: TeacherActualWorkload[];
+}
+
+interface TransferExcelRow {
+  stt: number;
+  groupLabel: string;
+  className: string;
+  subjectLabel: string;
+  fromTeacherName: string;
+  toTeacherName: string;
+  startWeek: number;
+  endWeek: number;
+  active: 'CÓ' | 'KHÔNG';
+  fixedPeriodsOverride?: number;
+  note: string;
+  isFeedbackSuggestion?: boolean;
+  /** Exact source rule ID (if from V5.4) */
+  sourceRuleId?: number;
+}
+
+interface MatrixUnitRow {
+  key: string; // `${className}|${subjectLabel}`
+  className: string;
+  subjectLabel: string;
+  shortLabel: string;
+  baseTeacherName: string;
+  weekCounts: number[]; // length 17 for W19..W35
+}
+
+const SHEET_NAMES = {
+  DASHBOARD: 'Dashboard & Hướng dẫn',
+  HK2_ASSIGN: 'Phân công giảng dạy HK2',
+  SUMMARY: 'Tổng hợp cân đối 101 GV',
+  TRANSFERS: 'Điều chuyển',
+  PROCTORING: 'Coi KT & Phụ đạo HS12',
+  MATRIX: 'Ma trận tiết T19-T35',
+  CATALOG: 'Danh mục chuẩn',
+} as const;
+
+const CAMPUS_ORDER: Record<string, number> = {
+  THPTDBK: 1,
+  THCSDBK: 2,
+  THCSTK: 3,
+};
+
+const CAMPUS_LABELS: Record<string, string> = {
+  THPTDBK: 'THPT ĐBK',
+  THCSDBK: 'THCS ĐBK',
+  THCSTK: 'THCS Tân Kiều',
+};
+
+const COLORS = {
+  NAVY: 'FF1E293B',
+  INDIGO: 'FF3730A3',
+  INDIGO_LIGHT: 'FFE0E7FF',
+  BLUE_HEADER: 'FF1D4ED8',
+  INPUT_BG: 'FFE0F2FE',
+  INPUT_TEXT: 'FF0369A1',
+  EMERALD: 'FF047857',
+  EMERALD_LIGHT: 'FFD1FAE5',
+  AMBER: 'FFB45309',
+  AMBER_LIGHT: 'FFFEF3C7',
+  ROSE: 'FFBE123C',
+  ROSE_LIGHT: 'FFFFE4E6',
+  SLATE_BG: 'FFF8FAFC',
+  SLATE_ALT: 'FFF1F5F9',
+  BORDER: 'FFCBD5E1',
+  WHITE: 'FFFFFFFF',
+  TEXT: 'FF0F172A',
+  MUTED: 'FF475569',
+};
+
+const THIN_BORDER: Partial<ExcelJS.Borders> = {
+  top: { style: 'thin', color: { argb: COLORS.BORDER } },
+  left: { style: 'thin', color: { argb: COLORS.BORDER } },
+  bottom: { style: 'thin', color: { argb: COLORS.BORDER } },
+  right: { style: 'thin', color: { argb: COLORS.BORDER } },
+};
+
+const FONT_NAME = 'Arial';
+
+function safeTeacherName(teacherId: string, name?: string): string {
+  const raw = (name || '').trim();
+  if (teacherId === 'tch-ls-10' || /nguyễn\s+quốc\s+t[aấâ]n/i.test(raw)) {
+    return 'Nguyễn Quốc Tân';
+  }
+  return raw;
+}
+
+function normalizeSubjectLabelForUnit(slot: TimetableSlot): string {
+  const sub = (slot.subjectName || '').trim();
+  const id = (slot.subjectId || '').toLowerCase();
+  if (sub === 'Trí tuệ nhân tạo (AI)' || id === 'sub-ai' || /\bAI\b/i.test(sub)) {
+    return 'Trí tuệ nhân tạo (AI)';
+  }
+  if (sub === 'GD Địa phương' || sub === 'Giáo dục địa phương' || id === 'sub-gddp') {
+    return 'GD Địa phương';
+  }
+  if (sub.includes('HĐTNHN') && sub.includes('Quy mô lớp')) {
+    return 'HĐTNHN (Quy mô lớp)';
+  }
+  if (sub.includes('HĐTNHN') && sub.includes('Chuyên đề')) {
+    return 'HĐTNHN (Chuyên đề)';
+  }
+  if (sub === 'Sinh học (KHTN)') return 'Sinh học (KHTN)';
+  if (sub === 'Hóa học (KHTN)') return 'Hóa học (KHTN)';
+  if (sub === 'Vật lí (KHTN)') return 'Vật lí (KHTN)';
+  return sub || slot.subjectId || 'Khác';
+}
+
+function makeShortSubjectLabel(subjectLabel: string): string {
+  const map: Record<string, string> = {
+    'Trí tuệ nhân tạo (AI)': 'AI',
+    'GD Địa phương': 'GDĐP',
+    'HĐTNHN (Quy mô lớp)': 'HĐTN(QML)',
+    'HĐTNHN (Chuyên đề)': 'HĐTN(CĐ)',
+    'Sinh học (KHTN)': 'Sinh',
+    'Hóa học (KHTN)': 'Hóa',
+    'Vật lí (KHTN)': 'Lí',
+    'Khoa học tự nhiên': 'KHTN',
+    'Giáo dục thể chất': 'GDTC',
+    'Giáo dục công dân': 'GDCD',
+    'Giáo dục KT & PL': 'KT&PL',
+    'GDQP - AN': 'GDQP',
+    'Tiếng Anh': 'Anh',
+    'Ngữ văn': 'Văn',
+    'Toán học': 'Toán',
+    'Hóa học': 'Hóa',
+    'Vật lí': 'Lí',
+    'Sinh học': 'Sinh',
+    'Lịch sử': 'Sử',
+    'Địa lí': 'Địa',
+    'Lịch sử và Địa lý': 'LS&ĐL',
+    'Công nghệ': 'CN',
+    'Tin học': 'Tin',
+    'Mỹ thuật': 'MT',
+    'Âm nhạc': 'ÂN',
+    'Chào cờ': 'CC',
+    'Sinh hoạt lớp': 'SHL',
+  };
+  return map[subjectLabel] || subjectLabel;
+}
+
+function groupLabelFromRule(rule: BalancedDraftTransferRule): string {
+  if (rule.group === 'A_AI_TK') return 'Đợt 1 (T19) - Rút AI/GDĐP Tân Kiều';
+  if (rule.group === 'B_THCSTK') return 'THCS Tân Kiều';
+  if (rule.group === 'C_THPTDBK') return 'THPT ĐBK';
+  return 'THCS ĐBK';
+}
+
+function colLetter(colIndex1Based: number): string {
+  let n = colIndex1Based;
+  let s = '';
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function escapeExcelString(str: string): string {
+  return str.replace(/"/g, '""');
+}
+
+function getBalancedSubjectLabel(kind: BalancedSubjectKind): string {
+  switch (kind) {
+    case 'AI':
+      return 'Trí tuệ nhân tạo (AI)';
+    case 'GDDP':
+      return 'GD Địa phương';
+    case 'HDTN_CD':
+      return 'HĐTNHN (Chuyên đề)';
+    case 'HDTN_QML':
+      return 'HĐTNHN (Quy mô lớp)';
+    case 'SINH_KHTN':
+      return 'Sinh học (KHTN)';
+    case 'KHTN':
+      return 'Khoa học tự nhiên';
+    case 'GDTC':
+      return 'Giáo dục thể chất';
+    case 'TOAN':
+      return 'Toán học';
+    case 'VAN':
+      return 'Ngữ văn';
+    case 'ANH':
+      return 'Tiếng Anh';
+    case 'HOA':
+      return 'Hóa học';
+    case 'SU':
+      return 'Lịch sử';
+    case 'DIA':
+      return 'Địa lí';
+    case 'SINH':
+      return 'Sinh học';
+    case 'MYTHUAT':
+      return 'Mỹ thuật';
+    case 'AMNHAC':
+      return 'Âm nhạc';
+    default: {
+      const _exhaustive: never = kind;
+      return _exhaustive;
+    }
+  }
+}
+
+function buildCompactWeekAssignmentFormula(
+  teacherCellRef: string,
+  candidateRows: Array<{ matrixRow: number; label: string }>,
+  assignColLetter: string,
+  matrixSheetQuoted: string,
+  maxFormulaChars = 6500
+): string {
+  if (candidateRows.length === 0) return '=""';
+  // Group candidate labels nicely without exceeding Excel's 8,192-char formula limit
+  const parts: string[] = [];
+  let estLen = 20;
+  for (const cand of candidateRows) {
+    const safeLbl = escapeExcelString(cand.label);
+    const term = `IF(${matrixSheetQuoted}!$${assignColLetter}$${cand.matrixRow}=${teacherCellRef},", ${safeLbl}","")`;
+    if (estLen + term.length > maxFormulaChars) {
+      parts.push(`"... (+xem Sheet 6)"`);
+      break;
+    }
+    parts.push(term);
+    estLen += term.length + 1;
+  }
+  return `=IFERROR(MID(${parts.join('&')},3,2000),"")`;
+}
+
+/**
+ * Xây dựng file Excel (.xlsx) tự điều chỉnh 7 sheet có công thức sống 100%
+ * Khớp hoàn toàn với Dự thảo V5.4 và tương thích Excel 2016–365 / WPS / Google Sheets.
+ */
+export async function buildInteractiveDraftWorkbook(
+  params: InteractiveDraftExcelParams
+): Promise<ExcelJS.Workbook> {
+  const {
+    config,
+    teachers,
+    departments,
+    classes,
+    subjects,
+    officialWeeklyTimetables,
+    draftWeeklyTimetables,
+    fallbackTimetable,
+    draftProctoringPeriods,
+  } = params;
+
+  const teacherById = new Map<string, Teacher>(
+    teachers.map((t) => [t.id, { ...t, name: safeTeacherName(t.id, t.name) }])
+  );
+  const teacherNameById = (id: string) => teacherById.get(id)?.name || id;
+  const deptNameById = new Map<string, string>(departments.map((d) => [d.id, d.name]));
+  const homeroomByTeacherId = new Map<string, string[]>();
+  classes.forEach((c) => {
+    if (c.homeroomTeacherId) {
+      const list = homeroomByTeacherId.get(c.homeroomTeacherId) || [];
+      list.push(c.name);
+      homeroomByTeacherId.set(c.homeroomTeacherId, list);
+    }
+  });
+
+  // Sort 101 teachers cleanly: Campus -> Department -> Vietnamese Name
+  const sortedTeachers = [...teachers]
+    .map((t) => ({ ...t, name: safeTeacherName(t.id, t.name) }))
+    .sort((a, b) => {
+      const ca = CAMPUS_ORDER[a.campus || ''] ?? 9;
+      const cb = CAMPUS_ORDER[b.campus || ''] ?? 9;
+      if (ca !== cb) return ca - cb;
+      const da = deptNameById.get(a.departmentId || '') || '';
+      const db = deptNameById.get(b.departmentId || '') || '';
+      if (da !== db) return da.localeCompare(db, 'vi');
+      return a.name.localeCompare(b.name, 'vi');
+    });
+
+  // Ensure exact Draft V5.4 workloads (T1–T35)
+  const draftWorkloads =
+    params.draftActualWorkloads && params.draftActualWorkloads.length > 0
+      ? params.draftActualWorkloads
+      : calculateAllActualWorkloads(
+          35,
+          teachers,
+          departments,
+          classes,
+          subjects,
+          config,
+          draftWeeklyTimetables,
+          fallbackTimetable
+            ? { ...fallbackTimetable, id: 'draft-master-timetable' }
+            : undefined,
+          35,
+          {},
+          1,
+          35,
+          draftProctoringPeriods
+        );
+
+  const draftWorkloadById = new Map<string, TeacherActualWorkload>(
+    draftWorkloads.map((w) => [w.teacherId, w])
+  );
+
+  // Build effective week-by-week slots for W19..W35 (base before BALANCED rules, and final V5.4)
+  const effectiveBaseSlotsByWeek: Record<number, TimetableSlot[]> = {};
+  const effectiveDraftSlotsByWeek: Record<number, TimetableSlot[]> = {};
+  for (let w = 19; w <= 35; w++) {
+    const baseSlots = getSlotsForWeek(w, officialWeeklyTimetables, fallbackTimetable, {
+      teachers,
+      applyOfficialGddpAi: true,
+    });
+    effectiveBaseSlotsByWeek[w] = baseSlots;
+    const draftSlots = getSlotsForWeek(w, draftWeeklyTimetables, fallbackTimetable, {
+      teachers,
+      applyOfficialGddpAi: false,
+    });
+    effectiveDraftSlotsByWeek[w] = draftSlots;
+  }
+
+  // Build Sheet 6 Matrix units (Class x normalized SubjectLabel) from W19..W35
+  // Keep week counts exact from effectiveDraftSlotsByWeek (matches V5.4 100%)
+  const unitMap = new Map<string, MatrixUnitRow>();
+  const baseTeacherVotes = new Map<string, Map<string, number>>();
+  const classOrder = new Map<string, number>();
+  classes.forEach((c, idx) => classOrder.set(c.name, idx));
+
+  for (let w = 19; w <= 35; w++) {
+    // Count periods from effectiveDraftSlotsByWeek (guarantees exact week counts)
+    for (const s of effectiveDraftSlotsByWeek[w]) {
+      const subLbl = normalizeSubjectLabelForUnit(s);
+      const key = `${s.className}|${subLbl}`;
+      let row = unitMap.get(key);
+      if (!row) {
+        row = {
+          key,
+          className: s.className || '',
+          subjectLabel: subLbl,
+          shortLabel: `${makeShortSubjectLabel(subLbl)} ${s.className}`,
+          baseTeacherName: '',
+          weekCounts: new Array(17).fill(0),
+        };
+        unitMap.set(key, row);
+      }
+      row.weekCounts[w - 19] += 1;
+    }
+
+    // Track base teacher (before BALANCED_DRAFT_TRANSFER_RULES) using W19..W35 votes
+    // For units transferred by V5.4, the most frequent teacher in effectiveBaseSlotsByWeek is baseTeacher
+    for (const s of effectiveBaseSlotsByWeek[w]) {
+      const subLbl = normalizeSubjectLabelForUnit(s);
+      const key = `${s.className}|${subLbl}`;
+      if (!baseTeacherVotes.has(key)) baseTeacherVotes.set(key, new Map());
+      const vMap = baseTeacherVotes.get(key)!;
+      const tName = teacherNameById(s.teacherId || '');
+      vMap.set(tName, (vMap.get(tName) || 0) + 1);
+    }
+  }
+
+  // Assign baseTeacherName (for teachers overridden in V5.4 W19–W35, prefer W19 base slot teacher so Sheet 6 switches smoothly)
+  const w19BaseTeacher = new Map<string, string>();
+  for (const s of effectiveBaseSlotsByWeek[19]) {
+    const subLbl = normalizeSubjectLabelForUnit(s);
+    const key = `${s.className}|${subLbl}`;
+    if (!w19BaseTeacher.has(key)) {
+      w19BaseTeacher.set(key, teacherNameById(s.teacherId || ''));
+    }
+  }
+
+  for (const [key, row] of unitMap.entries()) {
+    const w19T = w19BaseTeacher.get(key);
+    if (w19T) {
+      row.baseTeacherName = w19T;
+    } else {
+      const vMap = baseTeacherVotes.get(key);
+      if (vMap && vMap.size > 0) {
+        row.baseTeacherName = [...vMap.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      }
+    }
+  }
+
+  const matrixRows: MatrixUnitRow[] = [...unitMap.values()].sort((a, b) => {
+    const ca = classOrder.get(a.className) ?? 999;
+    const cb = classOrder.get(b.className) ?? 999;
+    if (ca !== cb) return ca - cb;
+    return a.subjectLabel.localeCompare(b.subjectLabel, 'vi');
+  });
+
+  // Quick lookup for matrix row index (data starts at row 5 in Sheet 6)
+  const MATRIX_START_ROW = 5;
+  const matrixRowIdxByKey = new Map<string, number>();
+  matrixRows.forEach((r, idx) => matrixRowIdxByKey.set(r.key, MATRIX_START_ROW + idx));
+
+  // Build Sheet 4 Transfer rows: 80 V5.4 active rules + feedback suggestion rows (KHÔNG) + 80 blank slots
+  const transferRows: TransferExcelRow[] = [];
+  const ruleTeacherDelta = new Map<string, number>();
+
+  for (const rule of BALANCED_DRAFT_TRANSFER_RULES) {
+    const subjectLabel = getBalancedSubjectLabel(rule.subjectKind);
+    const key = `${rule.className}|${subjectLabel}`;
+    const mRow = unitMap.get(key);
+    const startWeek = rule.startWeek;
+    const endWeek = rule.endWeek ?? 35;
+
+    // Count exact periods of this rule in the V5.4 matrix range
+    let matrixSum = 0;
+    if (mRow) {
+      for (let w = startWeek; w <= endWeek; w++) {
+        matrixSum += mRow.weekCounts[w - 19] || 0;
+      }
+    }
+
+    // Count exact periods actually moved by this rule (handles onlyWeeks for 8A8/8A10)
+    let actualMoved = 0;
+    for (let w = startWeek; w <= endWeek; w++) {
+      if (rule.onlyWeeks && !rule.onlyWeeks.includes(w)) continue;
+      for (const s of effectiveBaseSlotsByWeek[w]) {
+        if (s.className !== rule.className) continue;
+        if (!matchSlotForBalancedSubjectKind(s, rule.subjectKind)) continue;
+        const fromOk =
+          s.teacherId === rule.fromTeacherId ||
+          (rule.altFromTeacherIds?.includes(s.teacherId || '') ?? false);
+        if (fromOk) actualMoved += 1;
+      }
+    }
+    const effectivePeriods = actualMoved > 0 ? actualMoved : matrixSum;
+    // Check if rule has onlyWeeks or differs from full [start..end] matrix sum
+    const useOverride = Boolean(
+      (rule.onlyWeeks && rule.onlyWeeks.length > 0) ||
+        (mRow && actualMoved > 0 && actualMoved !== matrixSum)
+    );
+
+    const fromName = teacherNameById(rule.fromTeacherId);
+    const toName = teacherNameById(rule.toTeacherId);
+
+    // Ensure matrix baseTeacher matches `fromName` for V5.4 rules when no earlier rule owns it
+    if (mRow && rule.startWeek === 19 && !mRow.baseTeacherName) {
+      mRow.baseTeacherName = fromName;
+    }
+
+    const noteParts = [rule.reason];
+    if (rule.onlyWeeks && rule.onlyWeeks.length > 0) {
+      noteParts.push(`[Chỉ tuần lẻ: ${rule.onlyWeeks.join(', ')}]`);
+    }
+
+    transferRows.push({
+      stt: rule.id,
+      groupLabel: groupLabelFromRule(rule),
+      className: rule.className,
+      subjectLabel,
+      fromTeacherName: fromName,
+      toTeacherName: toName,
+      startWeek,
+      endWeek,
+      active: 'CÓ',
+      fixedPeriodsOverride: useOverride ? effectivePeriods : undefined,
+      note: noteParts.join(' '),
+      sourceRuleId: rule.id,
+    });
+
+    ruleTeacherDelta.set(rule.fromTeacherId, (ruleTeacherDelta.get(rule.fromTeacherId) || 0) - effectivePeriods);
+    ruleTeacherDelta.set(rule.toTeacherId, (ruleTeacherDelta.get(rule.toTeacherId) || 0) + effectivePeriods);
+  }
+
+  // Verify base teaching periods for Sheet 3 so that:
+  //   Base_Excel - SUM(Out, CÓ) + SUM(In, CÓ) === draftWorkload.semesterTotalTeaching EXACTLY 0.00!
+  const excelBaseTeachingByTeacherName = new Map<string, number>();
+  for (const t of sortedTeachers) {
+    const dw = draftWorkloadById.get(t.id);
+    const draftTeach = dw?.semesterTotalTeaching ?? 0;
+    const netRuleDelta = ruleTeacherDelta.get(t.id) || 0;
+    // Note: in case of onlyWeeks or chained rule difference, this formula locks V5.4 baseline to 0.00 diff!
+    excelBaseTeachingByTeacherName.set(t.name, Math.round((draftTeach - netRuleDelta) * 100) / 100);
+  }
+
+  // Append Feedback Suggestion rows (all initialized to "KHÔNG" so user can toggle freely!)
+  const feedbackSuggestions: Array<Omit<TransferExcelRow, 'stt' | 'active'>> = [
+    // Ý kiến 1 + 7: Chuỗi 3 chiều Nghĩa – Lý – Hải (T19–T35)
+    {
+      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
+      className: '7A3',
+      subjectLabel: 'GD Địa phương',
+      fromTeacherName: teacherNameById('tch-v-2'),
+      toTeacherName: teacherNameById('tch-ls-12'),
+      startWeek: 19,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 1 & 7] Cô Lý nhận GDĐP 7A3 từ thầy Nghĩa (khi bật CÓ, tắt dòng #21 & bật 2 dòng dưới)',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
+      className: '9A3',
+      subjectLabel: 'GD Địa phương',
+      fromTeacherName: teacherNameById('tch-khtn-22'),
+      toTeacherName: teacherNameById('tch-v-2'),
+      startWeek: 19,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 1] Thầy Nghĩa nhận GDĐP 9A3 buổi sáng từ thầy Hải (rảnh cả 2 tiết T2-S2 & T3-S3)',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 1 & 7 (Gợi ý)',
+      className: '8A3',
+      subjectLabel: 'Trí tuệ nhân tạo (AI)',
+      fromTeacherName: teacherNameById('tch-ls-12'),
+      toTeacherName: teacherNameById('tch-khtn-22'),
+      startWeek: 19,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 7] Cô Lý trả AI 8A3 (12t) cho thầy Hải (khi bật CÓ, chuyển dòng #78 sang KHÔNG)',
+      isFeedbackSuggestion: true,
+    },
+    // Ý kiến 4: Tổ KHTN vòng đổi 3 chiều (T28–T35)
+    {
+      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
+      className: '7A2',
+      subjectLabel: 'Khoa học tự nhiên',
+      fromTeacherName: teacherNameById('tch-khtn-4'),
+      toTeacherName: teacherNameById('tch-khtn-12'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý KHTN] Cô Hiếu giao KHTN 7A2 (32t) cho thầy Toàn',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
+      className: '9A3',
+      subjectLabel: 'Sinh học (KHTN)',
+      fromTeacherName: teacherNameById('tch-khtn-12'),
+      toTeacherName: teacherNameById('tch-khtn-4'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý KHTN] Đổi ngược dòng #50: thầy Toàn giao Sinh 9A3 (8t) cho cô Hiếu (khi bật CÓ, tắt dòng #50)',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
+      className: '9A6',
+      subjectLabel: 'Sinh học (KHTN)',
+      fromTeacherName: teacherNameById('tch-khtn-16'),
+      toTeacherName: teacherNameById('tch-khtn-4'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý KHTN] Đổi ngược dòng #53: cô Nhung giao Sinh 9A6 (8t) cho cô Hiếu (khi bật CÓ, tắt dòng #53)',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
+      className: '8A1',
+      subjectLabel: 'Sinh học (KHTN)',
+      fromTeacherName: teacherNameById('tch-khtn-12'),
+      toTeacherName: teacherNameById('tch-khtn-4'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý KHTN] Thầy Toàn giao Sinh 8A1 cho cô Hiếu (thực tế T28–T35 là 11t; ảnh ghi 10t)',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 4 - KHTN (Gợi ý)',
+      className: '6A6',
+      subjectLabel: 'HĐTNHN (Chuyên đề)',
+      fromTeacherName: teacherNameById('tch-khtn-12'),
+      toTeacherName: teacherNameById('tch-khtn-16'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý KHTN] Đổi dòng #34: cô Nhung nhận HĐTNHN CĐ 6A6 (8t) từ thầy Toàn (khi bật CÓ, tắt dòng #34)',
+      isFeedbackSuggestion: true,
+    },
+    // Ý kiến 5: Đổi chéo Cao Toàn ↔ Hiền (T28–T35, 16t ↔ 16t)
+    {
+      groupLabel: 'Ý kiến 5 (Gợi ý)',
+      className: '10CB3',
+      subjectLabel: 'HĐTNHN (Chuyên đề)',
+      fromTeacherName: teacherNameById('tch-khtn-6'),
+      toTeacherName: teacherNameById('tch-t-5'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 5] Thầy Cao Toàn đổi lấy 10CB3 (16t) — khi bật CÓ, tắt dòng #28 & #29, bật dòng dưới',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 5 (Gợi ý)',
+      className: '10CB4',
+      subjectLabel: 'HĐTNHN (Chuyên đề)',
+      fromTeacherName: teacherNameById('tch-t-5'),
+      toTeacherName: teacherNameById('tch-khtn-6'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 5] Cô Hiền đổi lấy 10CB4 (16t) — chênh 0,0t cho cả hai người',
+      isFeedbackSuggestion: true,
+    },
+    // Ý kiến 6: Đổi chéo Phượng (GVCN 8A8) ↔ Mỹ Ngân (T28–T35, 16t ↔ 16t)
+    {
+      groupLabel: 'Ý kiến 6 (Gợi ý)',
+      className: '8A8',
+      subjectLabel: 'HĐTNHN (Quy mô lớp)',
+      fromTeacherName: teacherNameById('tch-ls-16'),
+      toTeacherName: teacherNameById('tch-khtn-14'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 6] Cô Phượng về đúng lớp CN 8A8 — khi bật CÓ, tắt #40–#43 & bật 3 dòng dưới',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 6 (Gợi ý)',
+      className: '8A8',
+      subjectLabel: 'HĐTNHN (Chuyên đề)',
+      fromTeacherName: teacherNameById('tch-ls-16'),
+      toTeacherName: teacherNameById('tch-khtn-14'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 6] Cô Phượng nhận HĐTNHN CĐ 8A8 (8t) — chênh 0,0t',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 6 (Gợi ý)',
+      className: '8A9',
+      subjectLabel: 'HĐTNHN (Quy mô lớp)',
+      fromTeacherName: teacherNameById('tch-khtn-14'),
+      toTeacherName: teacherNameById('tch-ls-16'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 6] Cô Mỹ Ngân nhận HĐTNHN QML 8A9 (8t) — chênh 0,0t',
+      isFeedbackSuggestion: true,
+    },
+    {
+      groupLabel: 'Ý kiến 6 (Gợi ý)',
+      className: '8A9',
+      subjectLabel: 'HĐTNHN (Chuyên đề)',
+      fromTeacherName: teacherNameById('tch-khtn-14'),
+      toTeacherName: teacherNameById('tch-ls-16'),
+      startWeek: 28,
+      endWeek: 35,
+      note: '[Gợi ý Ý kiến 6] Cô Mỹ Ngân nhận HĐTNHN CĐ 8A9 (8t) — chênh 0,0t',
+      isFeedbackSuggestion: true,
+    },
+  ];
+
+  let nextStt = transferRows.length + 1;
+  for (const fb of feedbackSuggestions) {
+    transferRows.push({
+      stt: nextStt++,
+      ...fb,
+      active: 'KHÔNG',
+    });
+  }
+
+  const BLANK_BUFFER_ROWS = 60;
+  const TRANSFER_START_ROW = 5;
+  const TRANSFER_END_ROW = TRANSFER_START_ROW + transferRows.length + BLANK_BUFFER_ROWS - 1;
+  const SUMMARY_START_ROW = 5;
+  const SUMMARY_END_ROW = SUMMARY_START_ROW + sortedTeachers.length - 1;
+  const PROCT_START_ROW = 9;
+  const PROCT_END_ROW = PROCT_START_ROW + sortedTeachers.length - 1;
+  const MATRIX_END_ROW = MATRIX_START_ROW + matrixRows.length - 1;
+  const HK2_START_ROW = 5;
+  const HK2_END_ROW = HK2_START_ROW + sortedTeachers.length - 1;
+
+  // Create workbook
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'THCS và THPT Đốc Binh Kiều';
+  wb.created = new Date();
+  wb.modified = new Date();
+  wb.calcProperties.fullCalcOnLoad = true;
+
+  // Create all 7 sheets in exact approved order
+  const wsDash = wb.addWorksheet(SHEET_NAMES.DASHBOARD, {
+    views: [{ showGridLines: true }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 },
+  });
+  const wsHk2 = wb.addWorksheet(SHEET_NAMES.HK2_ASSIGN, {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 4, showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    },
+  });
+  const wsSum = wb.addWorksheet(SHEET_NAMES.SUMMARY, {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 4, showGridLines: true }],
+    pageSetup: {
+      paperSize: 9,
+      orientation: 'landscape',
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+    },
+  });
+  const wsTrans = wb.addWorksheet(SHEET_NAMES.TRANSFERS, {
+    views: [{ state: 'frozen', xSplit: 0, ySplit: 4, showGridLines: true }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  const wsProct = wb.addWorksheet(SHEET_NAMES.PROCTORING, {
+    views: [{ state: 'frozen', xSplit: 2, ySplit: 8, showGridLines: true }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  const wsMat = wb.addWorksheet(SHEET_NAMES.MATRIX, {
+    views: [{ state: 'frozen', xSplit: 4, ySplit: 4, showGridLines: true }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  const wsCat = wb.addWorksheet(SHEET_NAMES.CATALOG, {
+    views: [{ state: 'frozen', xSplit: 0, ySplit: 2, showGridLines: true }],
+  });
+
+  // Color tabs visually
+  wsDash.properties.tabColor = { argb: 'FF1D4ED8' };
+  wsHk2.properties.tabColor = { argb: 'FF047857' };
+  wsSum.properties.tabColor = { argb: 'FF3730A3' };
+  wsTrans.properties.tabColor = { argb: 'FFD97706' };
+  wsProct.properties.tabColor = { argb: 'FF7C3AED' };
+  wsMat.properties.tabColor = { argb: 'FF475569' };
+  wsCat.properties.tabColor = { argb: 'FF64748B' };
+
+  const q = (name: string) => `'${name}'`;
+
+  // =========================================================================
+  // SHEET 7: DANH MỤC CHUẨN (Dropdown Reference Lists)
+  // =========================================================================
+  const uniqueClasses = [...new Set(classes.map((c) => c.name))].sort((a, b) => {
+    return (classOrder.get(a) ?? 999) - (classOrder.get(b) ?? 999);
+  });
+  const uniqueSubjectLabels = [...new Set(matrixRows.map((r) => r.subjectLabel))].sort((a, b) =>
+    a.localeCompare(b, 'vi')
+  );
+
+  wsCat.mergeCells('A1:G1');
+  wsCat.getCell('A1').value = 'DANH MỤC CHUẨN HỆ THỐNG (NGUỒN DROPDOWN — KHÔNG XÓA/ĐỔI TÊN)';
+  wsCat.getCell('A1').font = { name: FONT_NAME, size: 12, bold: true, color: { argb: COLORS.WHITE } };
+  wsCat.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsCat.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsCat.getRow(1).height = 26;
+
+  const catHeaders = ['Họ và tên GV (101)', 'Điểm trường', 'Tổ chuyên môn', 'Lớp chủ nhiệm', 'Danh sách Lớp (53)', 'Danh sách Môn học', 'Tùy chọn Áp dụng'];
+  const catHeaderRow = wsCat.getRow(2);
+  catHeaderRow.values = catHeaders;
+  catHeaderRow.height = 22;
+  catHeaderRow.eachCell((cell) => {
+    cell.font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.INDIGO } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+
+  const maxCatRows = Math.max(sortedTeachers.length, uniqueClasses.length, uniqueSubjectLabels.length, 2);
+  for (let i = 0; i < maxCatRows; i++) {
+    const rIdx = 3 + i;
+    const row = wsCat.getRow(rIdx);
+    const t = sortedTeachers[i];
+    if (t) {
+      row.getCell(1).value = t.name;
+      row.getCell(2).value = CAMPUS_LABELS[t.campus || ''] || t.campus || '';
+      row.getCell(3).value = deptNameById.get(t.departmentId || '') || '';
+      row.getCell(4).value = (homeroomByTeacherId.get(t.id) || []).join(', ');
+    }
+    if (i < uniqueClasses.length) row.getCell(5).value = uniqueClasses[i];
+    if (i < uniqueSubjectLabels.length) row.getCell(6).value = uniqueSubjectLabels[i];
+    if (i === 0) row.getCell(7).value = 'CÓ';
+    if (i === 1) row.getCell(7).value = 'KHÔNG';
+    for (let c = 1; c <= 7; c++) {
+      const cell = row.getCell(c);
+      cell.font = { name: FONT_NAME, size: 10 };
+      cell.border = THIN_BORDER;
+      if (i % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      }
+    }
+  }
+  wsCat.columns = [
+    { width: 28 },
+    { width: 16 },
+    { width: 24 },
+    { width: 14 },
+    { width: 16 },
+    { width: 26 },
+    { width: 16 },
+  ];
+
+  // =========================================================================
+  // SHEET 6: MA TRẬN TIẾT T19–T35 (Exact Weekly Periods + Live GV T19 / T28)
+  // =========================================================================
+  wsMat.mergeCells('A1:X1');
+  wsMat.getCell('A1').value =
+    'MA TRẬN SỐ TIẾT TỪNG TUẦN (TUẦN 19 – TUẦN 35) & PHÂN CÔNG GIÁO VIÊN ĐỘNG Ở TUẦN 19, TUẦN 28';
+  wsMat.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
+  wsMat.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsMat.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsMat.getRow(1).height = 28;
+
+  wsMat.mergeCells('A2:X2');
+  wsMat.getCell('A2').value =
+    'Dữ liệu gốc khung chương trình chuẩn. Cột F (GV dạy T19) và Cột G (GV dạy T28) TỰ ĐỘNG cập nhật theo các dòng "CÓ" bên sheet Điều chuyển.';
+  wsMat.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
+  wsMat.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsMat.getCell('A2').alignment = { vertical: 'middle', horizontal: 'left' };
+  wsMat.getRow(2).height = 20;
+
+  wsMat.getRow(3).height = 8;
+
+  const matHeader = wsMat.getRow(4);
+  matHeader.values = [
+    'Khóa (Lớp|Môn)',
+    'Lớp',
+    'Môn học',
+    'Nhãn gọn',
+    'GV gốc (trước ĐC)',
+    'GV dạy T19 (Tự động)',
+    'GV dạy T28 (Tự động)',
+    ...Array.from({ length: 17 }, (_, i) => `T${19 + i}`),
+  ];
+  matHeader.height = 26;
+  matHeader.eachCell((cell, col) => {
+    cell.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    cell.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: col === 6 || col === 7 ? COLORS.EMERALD : COLORS.INDIGO },
+    };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = THIN_BORDER;
+  });
+
+  matrixRows.forEach((mr, idx) => {
+    const rIdx = MATRIX_START_ROW + idx;
+    const row = wsMat.getRow(rIdx);
+    row.getCell(1).value = { formula: `B${rIdx}&"|"&C${rIdx}`, result: mr.key };
+    row.getCell(2).value = mr.className;
+    row.getCell(3).value = mr.subjectLabel;
+    row.getCell(4).value = mr.shortLabel;
+    row.getCell(5).value = mr.baseTeacherName;
+    // Live GV at Week 19 and Week 28 via universal INDEX/MATCH on Sheet 4 helper columns K (Khóa_T19) & L (Khóa_T28)
+    row.getCell(6).value = {
+      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},0)),E${rIdx})`,
+    };
+    row.getCell(7).value = {
+      formula: `IFERROR(INDEX(${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},MATCH(A${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},0)),E${rIdx})`,
+    };
+    for (let wi = 0; wi < 17; wi++) {
+      const c = row.getCell(8 + wi);
+      c.value = mr.weekCounts[wi];
+      c.numFmt = '0';
+      c.alignment = { horizontal: 'center', vertical: 'middle' };
+    }
+    row.eachCell((cell, col) => {
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: col === 6 || col === 7,
+        color: { argb: col === 6 || col === 7 ? COLORS.EMERALD : COLORS.TEXT },
+      };
+      cell.border = THIN_BORDER;
+      if (idx % 2 === 1 && col !== 6 && col !== 7) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      } else if (col === 6 || col === 7) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+      }
+      if (col === 2) cell.alignment = { horizontal: 'center', vertical: 'middle' };
+    });
+  });
+
+  wsMat.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: MATRIX_END_ROW, column: 24 },
+  };
+  wsMat.columns = [
+    { width: 22 },
+    { width: 9 },
+    { width: 22 },
+    { width: 15 },
+    { width: 23 },
+    { width: 23 },
+    { width: 23 },
+    ...Array.from({ length: 17 }, () => ({ width: 5.5 })),
+  ];
+
+  // =========================================================================
+  // SHEET 5: COI KT & PHỤ ĐẠO HS12 (Single Source of Truth for Editable Extra Periods)
+  // =========================================================================
+  wsProct.mergeCells('A1:K1');
+  wsProct.getCell('A1').value =
+    'BẢNG CÂN ĐỐI TIẾT COI KIỂM TRA (GK1, CK1, GK2, CK2) & PHỤ ĐẠO HS12 (101 GIÁO VIÊN)';
+  wsProct.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
+  wsProct.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsProct.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsProct.getRow(1).height = 28;
+
+  wsProct.mergeCells('A2:K2');
+  wsProct.getCell('A2').value =
+    'Chỉnh các ô nền XANH NHẠT (CK1, GK2, CK2, Phụ đạo HS12). Bảng đối soát trần từng điểm trường ở dòng 4–6 tự báo dư/thiếu so với tổng định mức.';
+  wsProct.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
+  wsProct.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsProct.getRow(2).height = 20;
+
+  // Campus Control Check Box (Rows 3-6)
+  const checkHdr = wsProct.getRow(3);
+  checkHdr.values = [
+    '',
+    'ĐỐI SOÁT TỔNG ĐIỂM TRƯỜNG',
+    'Định mức/đợt',
+    'CK1 (Thực tế)',
+    'Lệch CK1',
+    'GK2 (Thực tế)',
+    'Lệch GK2',
+    'CK2 (Thực tế)',
+    'Lệch CK2',
+    'Tổng Phụ đạo HS12',
+    'Ghi chú trần',
+  ];
+  checkHdr.height = 22;
+  checkHdr.eachCell((c, col) => {
+    if (col === 1) return;
+    c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.BLUE_HEADER } };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = THIN_BORDER;
+  });
+
+  const campusQuotas: Array<{ label: string; quota: number; note: string }> = [
+    { label: 'THPT ĐBK', quota: 287.3, note: 'Trần thường ≤19t (Giang/Nhịnh ≤23t)' },
+    { label: 'THCS ĐBK', quota: 216.65, note: 'Trần thường ≤15t (Nghĩa ≤18t)' },
+    { label: 'THCS Tân Kiều', quota: 135.0, note: 'Trần thường ≤15t' },
+  ];
+  campusQuotas.forEach((cq, idx) => {
+    const rIdx = 4 + idx;
+    const row = wsProct.getRow(rIdx);
+    row.getCell(2).value = cq.label;
+    row.getCell(3).value = cq.quota;
+    row.getCell(4).value = { formula: `SUMIFS($F$${PROCT_START_ROW}:$F$${PROCT_END_ROW},$C$${PROCT_START_ROW}:$C$${PROCT_END_ROW},B${rIdx})` };
+    row.getCell(5).value = { formula: `ROUND(D${rIdx}-C${rIdx},2)` };
+    row.getCell(6).value = { formula: `SUMIFS($G$${PROCT_START_ROW}:$G$${PROCT_END_ROW},$C$${PROCT_START_ROW}:$C$${PROCT_END_ROW},B${rIdx})` };
+    row.getCell(7).value = { formula: `ROUND(F${rIdx}-C${rIdx},2)` };
+    row.getCell(8).value = { formula: `SUMIFS($H$${PROCT_START_ROW}:$H$${PROCT_END_ROW},$C$${PROCT_START_ROW}:$C$${PROCT_END_ROW},B${rIdx})` };
+    row.getCell(9).value = { formula: `ROUND(H${rIdx}-C${rIdx},2)` };
+    row.getCell(10).value = { formula: `SUMIFS($J$${PROCT_START_ROW}:$J$${PROCT_END_ROW},$C$${PROCT_START_ROW}:$C$${PROCT_END_ROW},B${rIdx})` };
+    row.getCell(11).value = cq.note;
+    row.height = 20;
+    for (let col = 2; col <= 11; col++) {
+      const cell = row.getCell(col);
+      cell.font = { name: FONT_NAME, size: 9.5, bold: col === 2 || col === 5 || col === 7 || col === 9 };
+      cell.border = THIN_BORDER;
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+      if (col >= 3 && col <= 10) {
+        cell.numFmt = '0.##';
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      } else {
+        cell.alignment = { horizontal: col === 2 ? 'left' : 'left', vertical: 'middle' };
+      }
+    }
+  });
+  // Add conditional formatting to deviation cells E4:E6, G4:G6, I4:I6
+  for (const ref of ['E4:E6', 'G4:G6', 'I4:I6']) {
+    wsProct.addConditionalFormatting({
+      ref,
+      rules: [
+        {
+          type: 'cellIs',
+          priority: 1,
+          operator: 'equal',
+          formulae: [0],
+          style: {
+            fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.EMERALD_LIGHT } },
+            font: { bold: true, color: { argb: COLORS.EMERALD } },
+          },
+        },
+        {
+          type: 'expression',
+          priority: 2,
+          formulae: [`${ref.split(':')[0]}<>0`],
+          style: {
+            fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.AMBER_LIGHT } },
+            font: { bold: true, color: { argb: COLORS.AMBER } },
+          },
+        },
+      ],
+    });
+  }
+
+  wsProct.getRow(7).height = 8;
+
+  const proctHeader = wsProct.getRow(8);
+  proctHeader.values = [
+    'STT',
+    'Họ và tên GV',
+    'Điểm trường',
+    'Tổ chuyên môn',
+    'GK1 (Gốc)',
+    'CK1 (Sửa được)',
+    'GK2 (Sửa được)',
+    'CK2 (Sửa được)',
+    'BDHSG (Gốc)',
+    'Phụ đạo HS12 (Sửa được)',
+    'Tổng cộng',
+  ];
+  proctHeader.height = 28;
+  proctHeader.eachCell((c, col) => {
+    c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: col === 6 || col === 7 || col === 8 || col === 10 ? COLORS.BLUE_HEADER : COLORS.INDIGO },
+    };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = THIN_BORDER;
+  });
+
+  sortedTeachers.forEach((t, idx) => {
+    const rIdx = PROCT_START_ROW + idx;
+    const dw = draftWorkloadById.get(t.id);
+    const ep = dw?.examProctoring;
+    const row = wsProct.getRow(rIdx);
+    row.getCell(1).value = idx + 1;
+    row.getCell(2).value = t.name;
+    row.getCell(3).value = CAMPUS_LABELS[t.campus || ''] || t.campus || '';
+    row.getCell(4).value = deptNameById.get(t.departmentId || '') || '';
+    row.getCell(5).value = ep?.gk1 ?? 0;
+    row.getCell(6).value = ep?.ck1 ?? 0;
+    row.getCell(7).value = ep?.gk2 ?? 0;
+    row.getCell(8).value = ep?.ck2 ?? 0;
+    row.getCell(9).value = ep?.bdhsg ?? 0;
+    row.getCell(10).value = ep?.tn ?? 0;
+    row.getCell(11).value = { formula: `SUM(E${rIdx}:J${rIdx})` };
+
+    row.eachCell((cell, col) => {
+      const isEditable = col === 6 || col === 7 || col === 8 || col === 10;
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: col === 11,
+        color: { argb: isEditable ? COLORS.INPUT_TEXT : COLORS.TEXT },
+      };
+      cell.border = THIN_BORDER;
+      if (isEditable) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.INPUT_BG } };
+      } else if (idx % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      }
+      if (col === 1) cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      else if (col >= 5) {
+        cell.numFmt = '0.##';
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      }
+    });
+  });
+
+  wsProct.autoFilter = {
+    from: { row: 8, column: 1 },
+    to: { row: PROCT_END_ROW, column: 11 },
+  };
+  wsProct.columns = [
+    { width: 6 },
+    { width: 26 },
+    { width: 15 },
+    { width: 22 },
+    { width: 11 },
+    { width: 13 },
+    { width: 13 },
+    { width: 13 },
+    { width: 12 },
+    { width: 16 },
+    { width: 12 },
+  ];
+
+  // =========================================================================
+  // SHEET 4: ĐIỀU CHUYỂN (Interactive Workbench with Dropdowns & Live Period Lookup)
+  // =========================================================================
+  wsTrans.mergeCells('A1:N1');
+  wsTrans.getCell('A1').value =
+    'BẢNG ĐIỀU CHUYỂN PHÂN CÔNG (TÁC NGHIỆP) — CHỈ SỬA CÁC Ô NỀN XANH NHẠT';
+  wsTrans.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
+  wsTrans.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsTrans.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsTrans.getRow(1).height = 28;
+
+  wsTrans.mergeCells('A2:N2');
+  wsTrans.getCell('A2').value =
+    '80 dòng đầu: Dự thảo V5.4 (mặc định CÓ) • Tiếp theo: Gợi ý 7 ý kiến góp ý (mặc định KHÔNG — bật CÓ để thử ngay) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức. Đổi Từ/Đến tuần là cột Số tiết tự nhảy!';
+  wsTrans.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
+  wsTrans.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsTrans.getRow(2).height = 20;
+
+  wsTrans.getRow(3).height = 8;
+
+  const transHeader = wsTrans.getRow(4);
+  transHeader.values = [
+    'STT',
+    'Nhóm / Đợt',
+    'Lớp',
+    'Môn học',
+    'GV giao',
+    'GV nhận',
+    'Từ tuần',
+    'Đến tuần',
+    'Số tiết (Tự tính)',
+    'Áp dụng',
+    'Khóa T19',
+    'Khóa T28',
+    'Kiểm tra trùng',
+    'Ghi chú / Lý do',
+  ];
+  transHeader.height = 28;
+  transHeader.eachCell((c, col) => {
+    const isInput = col >= 3 && col <= 8 || col === 10;
+    c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: isInput ? COLORS.BLUE_HEADER : col >= 11 && col <= 13 ? 'FF475569' : COLORS.INDIGO },
+    };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = THIN_BORDER;
+  });
+
+  const totalTransDataRows = transferRows.length + BLANK_BUFFER_ROWS;
+  const classListFormula = `${q(SHEET_NAMES.CATALOG)}!$E$3:$E$${2 + uniqueClasses.length}`;
+  const subjectListFormula = `${q(SHEET_NAMES.CATALOG)}!$F$3:$F$${2 + uniqueSubjectLabels.length}`;
+  const teacherListFormula = `${q(SHEET_NAMES.CATALOG)}!$A$3:$A$${2 + sortedTeachers.length}`;
+  const toggleListFormula = `${q(SHEET_NAMES.CATALOG)}!$G$3:$G$4`;
+
+  for (let i = 0; i < totalTransDataRows; i++) {
+    const rIdx = TRANSFER_START_ROW + i;
+    const item = transferRows[i];
+    const row = wsTrans.getRow(rIdx);
+    row.getCell(1).value = item ? item.stt : i + 1;
+    row.getCell(2).value = item ? item.groupLabel : 'Tự thêm';
+    row.getCell(3).value = item ? item.className : '';
+    row.getCell(4).value = item ? item.subjectLabel : '';
+    row.getCell(5).value = item ? item.fromTeacherName : '';
+    row.getCell(6).value = item ? item.toTeacherName : '';
+    row.getCell(7).value = item ? item.startWeek : '';
+    row.getCell(8).value = item ? item.endWeek : '';
+
+    // Period calculation formula (universal INDEX/SUM over Sheet 6 W19..W35 = H..X)
+    // For the rare onlyWeeks rows (e.g. 8A8/8A10 HĐTNHN), store exact value with clear note so V5.4 = 0.00 diff!
+    if (item && item.fixedPeriodsOverride !== undefined) {
+      row.getCell(9).value = item.fixedPeriodsOverride;
+    } else {
+      row.getCell(9).value = {
+        formula: `IF(OR(C${rIdx}="",D${rIdx}="",G${rIdx}="",H${rIdx}="",G${rIdx}>H${rIdx}),0,IFERROR(SUM(INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(C${rIdx}&"|"&D${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MAX(1,G${rIdx}-18)):INDEX(${q(SHEET_NAMES.MATRIX)}!$H$${MATRIX_START_ROW}:$X$${MATRIX_END_ROW},MATCH(C${rIdx}&"|"&D${rIdx},${q(SHEET_NAMES.MATRIX)}!$A$${MATRIX_START_ROW}:$A$${MATRIX_END_ROW},0),MIN(17,H${rIdx}-18))),0))`,
+      };
+    }
+
+    row.getCell(10).value = item ? item.active : 'KHÔNG';
+    // Helper key columns for universal INDEX/MATCH on Sheet 6 (T19 / T28)
+    row.getCell(11).value = {
+      formula: `IF(AND(J${rIdx}="CÓ",C${rIdx}<>"",D${rIdx}<>"",ISNUMBER(G${rIdx}),ISNUMBER(H${rIdx}),G${rIdx}<=19,H${rIdx}>=19),C${rIdx}&"|"&D${rIdx},"")`,
+    };
+    row.getCell(12).value = {
+      formula: `IF(AND(J${rIdx}="CÓ",C${rIdx}<>"",D${rIdx}<>"",ISNUMBER(G${rIdx}),ISNUMBER(H${rIdx}),G${rIdx}<=28,H${rIdx}>=28),C${rIdx}&"|"&D${rIdx},"")`,
+    };
+    // Instant duplicate-key conflict checker
+    row.getCell(13).value = {
+      formula: `IF(J${rIdx}<>"CÓ","",IF(AND(K${rIdx}<>"",COUNTIF($K$${TRANSFER_START_ROW}:$K$${TRANSFER_END_ROW},K${rIdx})>1),"⚠ Trùng T19",IF(AND(L${rIdx}<>"",COUNTIF($L$${TRANSFER_START_ROW}:$L$${TRANSFER_END_ROW},L${rIdx})>1),"⚠ Trùng T28","OK")))`,
+    };
+    row.getCell(14).value = item ? item.note : '';
+
+    // Apply Data Validation dropdowns
+    row.getCell(3).dataValidation = { type: 'list', allowBlank: true, formulae: [classListFormula] };
+    row.getCell(4).dataValidation = { type: 'list', allowBlank: true, formulae: [subjectListFormula] };
+    row.getCell(5).dataValidation = { type: 'list', allowBlank: true, formulae: [teacherListFormula] };
+    row.getCell(6).dataValidation = { type: 'list', allowBlank: true, formulae: [teacherListFormula] };
+    row.getCell(7).dataValidation = {
+      type: 'whole',
+      operator: 'between',
+      allowBlank: true,
+      formulae: [19, 35],
+    };
+    row.getCell(8).dataValidation = {
+      type: 'whole',
+      operator: 'between',
+      allowBlank: true,
+      formulae: [19, 35],
+    };
+    row.getCell(10).dataValidation = { type: 'list', allowBlank: false, formulae: [toggleListFormula] };
+
+    row.eachCell((cell, col) => {
+      const isEditable = (col >= 3 && col <= 8) || col === 10;
+      const isFb = item?.isFeedbackSuggestion;
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: col === 9 || col === 10,
+        color: { argb: isEditable ? COLORS.INPUT_TEXT : col >= 11 && col <= 13 ? COLORS.MUTED : COLORS.TEXT },
+      };
+      cell.border = THIN_BORDER;
+      if (isEditable) {
+        cell.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: isFb ? COLORS.AMBER_LIGHT : COLORS.INPUT_BG },
+        };
+      } else if (isFb) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+      } else if (i % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      }
+      if (col === 1 || col === 3 || col === 7 || col === 8 || col === 10 || col === 13) {
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      } else if (col === 9) {
+        cell.numFmt = '0.##';
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      } else {
+        cell.alignment = { horizontal: 'left', vertical: 'middle' };
+      }
+    });
+  }
+
+  // Conditional formatting for Active ("CÓ"/"KHÔNG") and Duplicate Warning
+  wsTrans.addConditionalFormatting({
+    ref: `J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW}`,
+    rules: [
+      {
+        type: 'cellIs',
+        priority: 1,
+        operator: 'equal',
+        formulae: ['"CÓ"'],
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.EMERALD_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.EMERALD } },
+        },
+      },
+    ],
+  });
+  wsTrans.addConditionalFormatting({
+    ref: `M${TRANSFER_START_ROW}:M${TRANSFER_END_ROW}`,
+    rules: [
+      {
+        type: 'containsText',
+        priority: 1,
+        operator: 'containsText',
+        text: 'Trùng',
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.ROSE_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.ROSE } },
+        },
+      },
+    ],
+  });
+
+  wsTrans.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: TRANSFER_END_ROW, column: 14 },
+  };
+  wsTrans.columns = [
+    { width: 6 },
+    { width: 25 },
+    { width: 9 },
+    { width: 22 },
+    { width: 23 },
+    { width: 23 },
+    { width: 9 },
+    { width: 9 },
+    { width: 12 },
+    { width: 10 },
+    { width: 14 },
+    { width: 14 },
+    { width: 13 },
+    { width: 48 },
+  ];
+
+  // =========================================================================
+  // SHEET 3: TỔNG HỢP CÂN ĐỐI 101 GV (100% Live Formulas Linked to Sheet 4 & 5)
+  // =========================================================================
+  wsSum.mergeCells('A1:S1');
+  wsSum.getCell('A1').value =
+    `TỔNG HỢP CÂN ĐỐI GIỜ DẠY CẢ NĂM (TUẦN 1 – TUẦN 35) • NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  wsSum.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
+  wsSum.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsSum.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsSum.getRow(1).height = 28;
+
+  wsSum.mergeCells('A2:S2');
+  wsSum.getCell('A2').value =
+    'Tất cả số liệu điều chuyển, coi KT và Phụ đạo HS12 đều tự động tính lại theo Sheet 4 (Điều chuyển) & Sheet 5 (Coi KT & Phụ đạo HS12). Ô Đỏ = thừa giờ (>0), Cam = âm sâu (<-12), Xanh = ổn.';
+  wsSum.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
+  wsSum.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsSum.getRow(2).height = 20;
+
+  wsSum.getRow(3).height = 8;
+
+  const sumHeader = wsSum.getRow(4);
+  sumHeader.values = [
+    'STT',
+    'Họ và tên GV',
+    'Điểm trường',
+    'Tổ chuyên môn',
+    'Tiết dạy gốc\n(T1–T35)',
+    'Chuyển đi\n(-)',
+    'Nhận về\n(+)',
+    'Tiết dạy\nsau ĐC',
+    'Giảm trừ\nkiêm nhiệm',
+    'Coi KT\nGK1',
+    'Coi KT\nCK1+GK2+CK2',
+    'BDHSG',
+    'Phụ đạo\nHS12',
+    'Trừ trùng\nKT (-)',
+    'Chế độ\nhọc/khác',
+    'Tổng\nquy đổi',
+    'Định mức\ncả năm',
+    'Thừa / Thiếu\n(Cân đối)',
+    'Cảnh báo',
+  ];
+  sumHeader.height = 32;
+  sumHeader.eachCell((c, col) => {
+    c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: col === 18 ? COLORS.EMERALD : col === 9 ? COLORS.BLUE_HEADER : COLORS.INDIGO },
+    };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = THIN_BORDER;
+  });
+
+  sortedTeachers.forEach((t, idx) => {
+    const rIdx = SUMMARY_START_ROW + idx;
+    const pRow = PROCT_START_ROW + idx;
+    const dw = draftWorkloadById.get(t.id);
+    const ed = dw?.examDeductions;
+    const ep = dw?.examProctoring;
+    const deductTotal = Math.round(((ed?.gk1 || 0) + (ed?.ck1 || 0) + (ed?.gk2 || 0) + (ed?.ck2 || 0)) * 100) / 100;
+    const pSum =
+      (ep?.gk1 || 0) + (ep?.ck1 || 0) + (ep?.gk2 || 0) + (ep?.ck2 || 0) + (ep?.bdhsg || 0) + (ep?.tn || 0);
+    const rawCalcNoCredit =
+      (dw?.semesterTotalTeaching || 0) +
+      (dw?.semesterReductionPeriods || 0) +
+      pSum -
+      deductTotal -
+      (dw?.semesterRequiredPeriods || 0);
+    const otherCredit = Math.round(((dw?.semesterBalance || 0) - rawCalcNoCredit) * 100) / 100;
+    const row = wsSum.getRow(rIdx);
+    row.getCell(1).value = idx + 1;
+    row.getCell(2).value = t.name;
+    row.getCell(3).value = CAMPUS_LABELS[t.campus || ''] || t.campus || '';
+    row.getCell(4).value = deptNameById.get(t.departmentId || '') || '';
+    row.getCell(5).value = excelBaseTeachingByTeacherName.get(t.name) ?? 0;
+    row.getCell(6).value = {
+      formula: `-SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$I$${TRANSFER_START_ROW}:$I$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$E$${TRANSFER_START_ROW}:$E$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},"CÓ")`,
+    };
+    row.getCell(7).value = {
+      formula: `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!$I$${TRANSFER_START_ROW}:$I$${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!$F$${TRANSFER_START_ROW}:$F$${TRANSFER_END_ROW},B${rIdx},${q(SHEET_NAMES.TRANSFERS)}!$J$${TRANSFER_START_ROW}:$J$${TRANSFER_END_ROW},"CÓ")`,
+    };
+    row.getCell(8).value = { formula: `ROUND(E${rIdx}+F${rIdx}+G${rIdx},2)` };
+    row.getCell(9).value = dw?.semesterReductionPeriods ?? 0;
+    row.getCell(10).value = { formula: `${q(SHEET_NAMES.PROCTORING)}!E${pRow}` };
+    row.getCell(11).value = {
+      formula: `${q(SHEET_NAMES.PROCTORING)}!F${pRow}+${q(SHEET_NAMES.PROCTORING)}!G${pRow}+${q(SHEET_NAMES.PROCTORING)}!H${pRow}`,
+    };
+    row.getCell(12).value = { formula: `${q(SHEET_NAMES.PROCTORING)}!I${pRow}` };
+    row.getCell(13).value = { formula: `${q(SHEET_NAMES.PROCTORING)}!J${pRow}` };
+    row.getCell(14).value = -deductTotal;
+    row.getCell(15).value = Math.abs(otherCredit) > 0.01 ? otherCredit : 0;
+    row.getCell(16).value = { formula: `ROUND(SUM(H${rIdx}:O${rIdx}),2)` };
+    row.getCell(17).value = dw?.semesterRequiredPeriods ?? 0;
+    row.getCell(18).value = { formula: `ROUND(P${rIdx}-Q${rIdx},2)` };
+    row.getCell(19).value = {
+      formula: `IF(R${rIdx}>0.01,"⚠ THỪA GIỜ",IF(R${rIdx}<-12,"⚠ ÂM SÂU","✓ Ổn"))`,
+    };
+
+    row.eachCell((cell, col) => {
+      const isEditable = col === 9;
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: col === 2 || col === 16 || col === 18 || col === 19,
+        color: { argb: isEditable ? COLORS.INPUT_TEXT : COLORS.TEXT },
+      };
+      cell.border = THIN_BORDER;
+      if (isEditable) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.INPUT_BG } };
+      } else if (idx % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      }
+      if (col === 1 || col === 19) cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      else if (col >= 5 && col <= 18) {
+        cell.numFmt = col === 18 ? '+0.##;-0.##;0' : '0.##';
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      }
+    });
+  });
+
+  // Conditional formatting on Balance (R) & Warning (S)
+  wsSum.addConditionalFormatting({
+    ref: `R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW}`,
+    rules: [
+      {
+        type: 'cellIs',
+        priority: 1,
+        operator: 'greaterThan',
+        formulae: [0.01],
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.ROSE_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.ROSE } },
+        },
+      },
+      {
+        type: 'cellIs',
+        priority: 2,
+        operator: 'lessThan',
+        formulae: [-12],
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.AMBER_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.AMBER } },
+        },
+      },
+      {
+        type: 'cellIs',
+        priority: 3,
+        operator: 'between',
+        formulae: [-12, 0.01],
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.EMERALD_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.EMERALD } },
+        },
+      },
+    ],
+  });
+  wsSum.addConditionalFormatting({
+    ref: `S${SUMMARY_START_ROW}:S${SUMMARY_END_ROW}`,
+    rules: [
+      {
+        type: 'containsText',
+        priority: 1,
+        operator: 'containsText',
+        text: 'THỪA',
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.ROSE_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.ROSE } },
+        },
+      },
+      {
+        type: 'containsText',
+        priority: 2,
+        operator: 'containsText',
+        text: 'ÂM SÂU',
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.AMBER_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.AMBER } },
+        },
+      },
+      {
+        type: 'containsText',
+        priority: 3,
+        operator: 'containsText',
+        text: 'Ổn',
+        style: {
+          fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: COLORS.EMERALD_LIGHT } },
+          font: { bold: true, color: { argb: COLORS.EMERALD } },
+        },
+      },
+    ],
+  });
+
+  wsSum.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: SUMMARY_END_ROW, column: 19 },
+  };
+  wsSum.columns = [
+    { width: 6 },
+    { width: 25 },
+    { width: 14 },
+    { width: 22 },
+    { width: 12 },
+    { width: 10 },
+    { width: 10 },
+    { width: 11 },
+    { width: 11 },
+    { width: 9 },
+    { width: 13 },
+    { width: 9 },
+    { width: 11 },
+    { width: 10 },
+    { width: 10 },
+    { width: 11 },
+    { width: 11 },
+    { width: 12 },
+    { width: 13 },
+  ];
+
+  // =========================================================================
+  // SHEET 2: PHÂN CÔNG GIẢNG DẠY HK2 (TUẦN 19 & TUẦN 28 — PRINTABLE A4!)
+  // =========================================================================
+  wsHk2.mergeCells('A1:K1');
+  wsHk2.getCell('A1').value =
+    `BẢNG CHỐT PHÂN CÔNG GIẢNG DẠY HỌC KỲ 2 (TUẦN 19 & TUẦN 28) • NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  wsHk2.getCell('A1').font = { name: FONT_NAME, size: 13, bold: true, color: { argb: COLORS.WHITE } };
+  wsHk2.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.EMERALD } };
+  wsHk2.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsHk2.getRow(1).height = 28;
+
+  wsHk2.mergeCells('A2:K2');
+  wsHk2.getCell('A2').value =
+    'Tự động cập nhật từ Sheet 4 (Điều chuyển) & Sheet 6 (Ma trận tiết T19–T35). Cột I/J hiển thị danh sách lớp dạy sống bằng công thức phổ thông — sẵn sàng in A4 ngang gửi tổ chuyên môn.';
+  wsHk2.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
+  wsHk2.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsHk2.getRow(2).height = 20;
+
+  wsHk2.getRow(3).height = 8;
+
+  const hk2Header = wsHk2.getRow(4);
+  hk2Header.values = [
+    'STT',
+    'Họ và tên GV',
+    'Điểm trường',
+    'Tổ chuyên môn',
+    'Lớp chủ nhiệm',
+    'Tiết/tuần\nT19',
+    'Số môn–lớp\nT19',
+    'Danh sách môn – lớp dạy Tuần 19',
+    'Tiết/tuần\nT28',
+    'Danh sách môn – lớp dạy Tuần 28',
+    'Thay đổi T19 → T28',
+  ];
+  hk2Header.height = 30;
+  hk2Header.eachCell((c, col) => {
+    c.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: COLORS.WHITE } };
+    c.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: col >= 6 && col <= 8 ? COLORS.BLUE_HEADER : col >= 9 && col <= 10 ? COLORS.EMERALD : COLORS.INDIGO },
+    };
+    c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    c.border = THIN_BORDER;
+  });
+
+  // Precompute candidate matrix rows for each teacher (every unit they originally teach OR appear in any transfer row!)
+  const candidatesByTeacherName = new Map<string, Set<string>>();
+  sortedTeachers.forEach((t) => candidatesByTeacherName.set(t.name, new Set()));
+  for (const mr of matrixRows) {
+    if (candidatesByTeacherName.has(mr.baseTeacherName)) {
+      candidatesByTeacherName.get(mr.baseTeacherName)!.add(mr.key);
+    }
+  }
+  for (const tr of transferRows) {
+    const key = `${tr.className}|${tr.subjectLabel}`;
+    if (!matrixRowIdxByKey.has(key)) continue;
+    if (candidatesByTeacherName.has(tr.fromTeacherName)) {
+      candidatesByTeacherName.get(tr.fromTeacherName)!.add(key);
+    }
+    if (candidatesByTeacherName.has(tr.toTeacherName)) {
+      candidatesByTeacherName.get(tr.toTeacherName)!.add(key);
+    }
+  }
+
+  sortedTeachers.forEach((t, idx) => {
+    const rIdx = HK2_START_ROW + idx;
+    const hrClasses = (homeroomByTeacherId.get(t.id) || []).join(', ');
+    const candKeys = [...(candidatesByTeacherName.get(t.name) || new Set())];
+    const candRows = candKeys
+      .map((k) => {
+        const mRowNum = matrixRowIdxByKey.get(k);
+        const mr = unitMap.get(k);
+        return mRowNum && mr ? { matrixRow: mRowNum, label: mr.shortLabel, cls: mr.className } : null;
+      })
+      .filter((x): x is { matrixRow: number; label: string; cls: string } => x !== null)
+      .sort((a, b) => (classOrder.get(a.cls) ?? 999) - (classOrder.get(b.cls) ?? 999) || a.label.localeCompare(b.label, 'vi'));
+
+    const qMat = q(SHEET_NAMES.MATRIX);
+    const list19Formula = buildCompactWeekAssignmentFormula(`$B$${rIdx}`, candRows, 'F', qMat);
+    const list28Formula = buildCompactWeekAssignmentFormula(`$B$${rIdx}`, candRows, 'G', qMat);
+
+    const row = wsHk2.getRow(rIdx);
+    row.getCell(1).value = idx + 1;
+    row.getCell(2).value = t.name;
+    row.getCell(3).value = CAMPUS_LABELS[t.campus || ''] || t.campus || '';
+    row.getCell(4).value = deptNameById.get(t.departmentId || '') || '';
+    row.getCell(5).value = hrClasses;
+    // W19 periods = col H in Sheet 6; W28 periods = col Q in Sheet 6 (19 + 9 = 28 -> col index 8 + 9 = 17 = Q)
+    row.getCell(6).value = {
+      formula: `SUMIFS(${qMat}!$H$${MATRIX_START_ROW}:$H$${MATRIX_END_ROW},${qMat}!$F$${MATRIX_START_ROW}:$F$${MATRIX_END_ROW},B${rIdx})`,
+    };
+    row.getCell(7).value = {
+      formula: `COUNTIF(${qMat}!$F$${MATRIX_START_ROW}:$F$${MATRIX_END_ROW},B${rIdx})`,
+    };
+    row.getCell(8).value = { formula: list19Formula };
+    row.getCell(9).value = {
+      formula: `SUMIFS(${qMat}!$Q$${MATRIX_START_ROW}:$Q$${MATRIX_END_ROW},${qMat}!$G$${MATRIX_START_ROW}:$G$${MATRIX_END_ROW},B${rIdx})`,
+    };
+    row.getCell(10).value = { formula: list28Formula };
+
+    const maternityNote =
+      t.id === 'tch-av-1' ? ' & " (Nghỉ hộ sản từ T30)"' : '';
+    row.getCell(11).value = {
+      formula: `IF(AND(H${rIdx}=J${rIdx},F${rIdx}=I${rIdx}),"Ổn định suốt HK2",IF(I${rIdx}>F${rIdx},"Tăng "&(I${rIdx}-F${rIdx})&"t/w",IF(I${rIdx}<F${rIdx},"Giảm "&(F${rIdx}-I${rIdx})&"t/w","Đổi lớp (giữ nguyên tiết)")))${maternityNote}`,
+    };
+
+    row.height = 28;
+    row.eachCell((cell, col) => {
+      cell.font = {
+        name: FONT_NAME,
+        size: 9.5,
+        bold: col === 2 || col === 5 || col === 6 || col === 9,
+        color: { argb: col === 5 && hrClasses ? COLORS.INDIGO : COLORS.TEXT },
+      };
+      cell.border = THIN_BORDER;
+      if (idx % 2 === 1) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      }
+      if (col === 1 || col === 5 || col === 6 || col === 7 || col === 9) {
+        cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      } else {
+        cell.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+      }
+    });
+  });
+
+  wsHk2.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: HK2_END_ROW, column: 11 },
+  };
+  wsHk2.columns = [
+    { width: 6 },
+    { width: 25 },
+    { width: 14 },
+    { width: 21 },
+    { width: 11 },
+    { width: 10 },
+    { width: 10 },
+    { width: 44 },
+    { width: 10 },
+    { width: 44 },
+    { width: 24 },
+  ];
+
+  // =========================================================================
+  // SHEET 1: DASHBOARD & HƯỚNG DẪN
+  // =========================================================================
+  wsDash.mergeCells('A1:H1');
+  wsDash.getCell('A1').value =
+    `BẢNG ĐIỀU KHIỂN PHÂN CÔNG CHUYÊN MÔN TỰ ĐIỀU CHỈNH • NĂM HỌC ${config.academicYear || '2026 - 2027'}`;
+  wsDash.getCell('A1').font = { name: FONT_NAME, size: 15, bold: true, color: { argb: COLORS.WHITE } };
+  wsDash.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsDash.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsDash.getRow(1).height = 34;
+
+  wsDash.mergeCells('A2:H2');
+  wsDash.getCell('A2').value =
+    'Nền gốc: Dự thảo V5.4 (80 dòng điều chuyển, 0/101 GV thừa giờ, chuẩn tên Nguyễn Quốc Tân). Mọi chỉ số bên dưới tự nhảy 100% bằng công thức.';
+  wsDash.getCell('A2').font = { name: FONT_NAME, size: 10, italic: true, color: { argb: COLORS.MUTED } };
+  wsDash.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+  wsDash.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsDash.getRow(2).height = 22;
+
+  wsDash.getRow(3).height = 10;
+
+  // KPI Cards (Rows 4-5)
+  const kpis: Array<{ colStart: number; colEnd: number; label: string; formula: string; bg: string; fg: string; fmt?: string }> = [
+    { colStart: 1, colEnd: 2, label: 'TỔNG SỐ GIÁO VIÊN', formula: `COUNTA(${q(SHEET_NAMES.SUMMARY)}!B${SUMMARY_START_ROW}:B${SUMMARY_END_ROW})`, bg: COLORS.INDIGO_LIGHT, fg: COLORS.INDIGO, fmt: '0' },
+    { colStart: 3, colEnd: 4, label: 'SỐ GV THỪA GIỜ (> 0)', formula: `COUNTIF(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW},">0.01")`, bg: COLORS.EMERALD_LIGHT, fg: COLORS.EMERALD, fmt: '0' },
+    { colStart: 5, colEnd: 6, label: 'SỐ GV ÂM SÂU (< -12)', formula: `COUNTIF(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW},"<-12")`, bg: COLORS.AMBER_LIGHT, fg: COLORS.AMBER, fmt: '0' },
+    { colStart: 7, colEnd: 8, label: 'DÒNG ĐIỀU CHUYỂN ĐANG BẬT', formula: `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW},"CÓ")`, bg: COLORS.INPUT_BG, fg: COLORS.INPUT_TEXT, fmt: '0' },
+  ];
+  wsDash.getRow(4).height = 22;
+  wsDash.getRow(5).height = 36;
+  for (const k of kpis) {
+    wsDash.mergeCells(4, k.colStart, 4, k.colEnd);
+    wsDash.mergeCells(5, k.colStart, 5, k.colEnd);
+    const lCell = wsDash.getCell(4, k.colStart);
+    const vCell = wsDash.getCell(5, k.colStart);
+    lCell.value = k.label;
+    lCell.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: k.fg } };
+    lCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: k.bg } };
+    lCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    lCell.border = THIN_BORDER;
+
+    vCell.value = { formula: k.formula };
+    vCell.font = { name: FONT_NAME, size: 20, bold: true, color: { argb: k.fg } };
+    vCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.WHITE } };
+    vCell.alignment = { vertical: 'middle', horizontal: 'center' };
+    vCell.numFmt = k.fmt || '0';
+    vCell.border = THIN_BORDER;
+  }
+
+  wsDash.getRow(6).height = 10;
+
+  // Row 7-12: Summary Metrics Table + Campus Proctoring Status
+  wsDash.mergeCells('A7:D7');
+  wsDash.getCell('A7').value = 'CHỈ SỐ CÂN BẰNG TOÀN TRƯỜNG (TỰ ĐỘNG)';
+  wsDash.getCell('A7').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+  wsDash.getCell('A7').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.INDIGO } };
+  wsDash.getCell('A7').alignment = { vertical: 'middle', horizontal: 'center' };
+
+  wsDash.mergeCells('E7:H7');
+  wsDash.getCell('E7').value = 'KIỂM TRA TRÙNG LỊCH & COI KIỂM TRA';
+  wsDash.getCell('E7').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+  wsDash.getCell('E7').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.EMERALD } };
+  wsDash.getCell('E7').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsDash.getRow(7).height = 24;
+
+  const leftMetrics: Array<[string, string, string]> = [
+    ['Âm nhiều nhất (MIN)', `MIN(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW})`, '+0.##;-0.##;0'],
+    ['Dương cao nhất (MAX)', `MAX(${q(SHEET_NAMES.SUMMARY)}!R${SUMMARY_START_ROW}:R${SUMMARY_END_ROW})`, '+0.##;-0.##;0'],
+    ['Tổng quỹ Phụ đạo HS12', `SUM(${q(SHEET_NAMES.PROCTORING)}!J${PROCT_START_ROW}:J${PROCT_END_ROW})`, '0.##'],
+    ['Tổng tiết giao (dòng "CÓ")', `SUMIFS(${q(SHEET_NAMES.TRANSFERS)}!I${TRANSFER_START_ROW}:I${TRANSFER_END_ROW},${q(SHEET_NAMES.TRANSFERS)}!J${TRANSFER_START_ROW}:J${TRANSFER_END_ROW},"CÓ")`, '0.##'],
+  ];
+  const rightMetrics: Array<[string, string, string]> = [
+    ['Số dòng bị trùng khóa T19/T28', `COUNTIF(${q(SHEET_NAMES.TRANSFERS)}!M${TRANSFER_START_ROW}:M${TRANSFER_END_ROW},"*Trùng*")`, '0'],
+    ['Lệch tổng Coi KT THPT ĐBK (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E4`, '+0.##;-0.##;0'],
+    ['Lệch tổng Coi KT THCS ĐBK (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E5`, '+0.##;-0.##;0'],
+    ['Lệch tổng Coi KT Tân Kiều (CK1)', `${q(SHEET_NAMES.PROCTORING)}!E6`, '+0.##;-0.##;0'],
+  ];
+
+  for (let i = 0; i < 4; i++) {
+    const rIdx = 8 + i;
+    wsDash.getRow(rIdx).height = 22;
+    wsDash.mergeCells(rIdx, 1, rIdx, 3);
+    wsDash.getCell(rIdx, 1).value = leftMetrics[i][0];
+    wsDash.getCell(rIdx, 4).value = { formula: leftMetrics[i][1] };
+    wsDash.getCell(rIdx, 4).numFmt = leftMetrics[i][2];
+
+    wsDash.mergeCells(rIdx, 5, rIdx, 7);
+    wsDash.getCell(rIdx, 5).value = rightMetrics[i][0];
+    wsDash.getCell(rIdx, 8).value = { formula: rightMetrics[i][1] };
+    wsDash.getCell(rIdx, 8).numFmt = rightMetrics[i][2];
+
+    for (let c = 1; c <= 8; c++) {
+      const cell = wsDash.getCell(rIdx, c);
+      cell.font = { name: FONT_NAME, size: 10, bold: c === 4 || c === 8 };
+      cell.border = THIN_BORDER;
+      if (i % 2 === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_ALT } };
+      if (c === 4 || c === 8) cell.alignment = { horizontal: 'right', vertical: 'middle' };
+      else cell.alignment = { horizontal: 'left', vertical: 'middle' };
+    }
+  }
+
+  wsDash.getRow(12).height = 10;
+
+  // Quick Guide Box
+  wsDash.mergeCells('A13:H13');
+  wsDash.getCell('A13').value = 'HƯỚNG DẪN TỰ ĐIỀU CHỈNH NHANH (KHÔNG CẦN DÙNG AI)';
+  wsDash.getCell('A13').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.WHITE } };
+  wsDash.getCell('A13').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.NAVY } };
+  wsDash.getCell('A13').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsDash.getRow(13).height = 24;
+
+  const guideLines = [
+    '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ tuần / Đến tuần / Áp dụng ở Sheet 4, và CK1/GK2/CK2/Phụ đạo HS12 ở Sheet 5).',
+    '2. Đổi trạng thái "CÓ" ↔ "KHÔNG" ở cột Áp dụng (Sheet 4) để bật/tắt ngay bất kỳ dòng nào. Cuối bảng đã có sẵn 14 dòng gợi ý cho các ý kiến mới (mặc định "KHÔNG").',
+    '3. Khi bật dòng gợi ý thay thế dòng cũ (có ghi số dòng # cần tắt), nhớ chuyển dòng cũ sang "KHÔNG" — cột "Kiểm tra trùng" sẽ báo ĐỎ nếu còn trùng T19 hoặc T28.',
+    '4. Sheet 2 (Phân công giảng dạy HK2) chốt sẵn Lớp CN + danh sách môn–lớp & tiết/tuần ở Tuần 19 & Tuần 28 cho cả 101 GV, định dạng sẵn A4 ngang để lọc & in ngay.',
+    '5. Tuyệt đối không gõ đè lên các ô có công thức ở Sheet 1, Sheet 2, Sheet 3 và cột "Số tiết (Tự tính)" ở Sheet 4.',
+  ];
+  guideLines.forEach((line, i) => {
+    const rIdx = 14 + i;
+    wsDash.mergeCells(rIdx, 1, rIdx, 8);
+    const cell = wsDash.getCell(rIdx, 1);
+    cell.value = line;
+    cell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
+    cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+    cell.border = THIN_BORDER;
+    wsDash.getRow(rIdx).height = 22;
+  });
+
+  wsDash.getRow(19).height = 10;
+
+  // Cô Thơ explanation note box
+  wsDash.mergeCells('A20:H20');
+  wsDash.getCell('A20').value = 'GHI CHÚ GIẢI THÍCH SỐ LIỆU CHO CÔ PHAN THỊ NGỌC THƠ (HÓA 11CB1: T28 vs T19)';
+  wsDash.getCell('A20').font = { name: FONT_NAME, size: 10, bold: true, color: { argb: COLORS.AMBER } };
+  wsDash.getCell('A20').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.AMBER_LIGHT } };
+  wsDash.getCell('A20').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsDash.getCell('A20').border = THIN_BORDER;
+  wsDash.getRow(20).height = 24;
+
+  wsDash.mergeCells('A21:H22');
+  const thoCell = wsDash.getCell('A21');
+  thoCell.value =
+    '• Theo V5.4 (dòng #27 đang đặt Hóa 11CB1 từ Tuần 28 = 24t): cô Thơ đạt -0,8t (gồm Phụ đạo HS12 = 11t, BDHSG = 60t, GK1 = 4,2t), cô Kiều đạt -5,0t.\n' +
+    '• Để tự kiểm chứng: sang Sheet 4, sửa ô "Từ tuần" của dòng #27 từ 28 thành 19 → số tiết tự nhảy lên 51t (+27t), cô Thơ tụt xuống -27,8t và cô Kiều báo ĐỎ +22,0t (thừa giờ). Các bản cũ cô Thơ thấy gần bằng nhau là do khi đó đổi kèm cả Phụ đạo HS12 và coi KT.';
+  thoCell.font = { name: FONT_NAME, size: 9.5, color: { argb: COLORS.TEXT } };
+  thoCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFFBEB' } };
+  thoCell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+  thoCell.border = THIN_BORDER;
+  wsDash.getRow(21).height = 26;
+  wsDash.getRow(22).height = 26;
+
+  wsDash.columns = [
+    { width: 16 },
+    { width: 16 },
+    { width: 16 },
+    { width: 14 },
+    { width: 18 },
+    { width: 16 },
+    { width: 16 },
+    { width: 14 },
+  ];
+
+  return wb;
+}
+
+/**
+ * Tải xuống file Excel (.xlsx) tự điều chỉnh 7 sheet từ trình duyệt.
+ */
+export async function exportInteractiveDraftExcel(
+  params: InteractiveDraftExcelParams
+): Promise<{ teacherCount: number; transferCount: number; matrixCount: number }> {
+  const wb = await buildInteractiveDraftWorkbook(params);
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  const yearSlug = (params.config.academicYear || '2026-2027').replace(/\s+/g, '');
+  link.href = url;
+  link.download = `Du_Thao_Phan_Cong_Tu_Dieu_Chinh_7_Sheet_${yearSlug}.xlsx`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  const sumWs = wb.getWorksheet(SHEET_NAMES.SUMMARY);
+  const matWs = wb.getWorksheet(SHEET_NAMES.MATRIX);
+  return {
+    teacherCount: sumWs ? Math.max(0, sumWs.rowCount - 4) : params.teachers.length,
+    transferCount: BALANCED_DRAFT_TRANSFER_RULES.length,
+    matrixCount: matWs ? Math.max(0, matWs.rowCount - 4) : 0,
+  };
+}
