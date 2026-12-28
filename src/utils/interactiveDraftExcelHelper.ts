@@ -132,6 +132,9 @@ function normalizeSubjectLabelForUnit(slot: TimetableSlot): string {
   if (sub === 'GD Địa phương' || sub === 'Giáo dục địa phương' || id === 'sub-gddp') {
     return 'GD Địa phương';
   }
+  if (/^(10|11|12)CB/i.test(slot.className || '') && (sub.includes('HĐTNHN') || id.includes('hdtn'))) {
+    return 'HĐTNHN';
+  }
   if (sub.includes('HĐTNHN') && sub.includes('Quy mô lớp')) {
     return 'HĐTNHN (Quy mô lớp)';
   }
@@ -148,6 +151,7 @@ function makeShortSubjectLabel(subjectLabel: string): string {
   const map: Record<string, string> = {
     'Trí tuệ nhân tạo (AI)': 'AI',
     'GD Địa phương': 'GDĐP',
+    'HĐTNHN': 'HĐTNHN',
     'HĐTNHN (Quy mô lớp)': 'HĐTN(QML)',
     'HĐTNHN (Chuyên đề)': 'HĐTN(CĐ)',
     'Sinh học (KHTN)': 'Sinh',
@@ -199,16 +203,16 @@ function escapeExcelString(str: string): string {
   return str.replace(/"/g, '""');
 }
 
-function getBalancedSubjectLabel(kind: BalancedSubjectKind): string {
+function getBalancedSubjectLabel(kind: BalancedSubjectKind, className?: string): string {
   switch (kind) {
     case 'AI':
       return 'Trí tuệ nhân tạo (AI)';
     case 'GDDP':
       return 'GD Địa phương';
     case 'HDTN_CD':
-      return 'HĐTNHN (Chuyên đề)';
+      return /^(10|11|12)CB/i.test(className || '') ? 'HĐTNHN' : 'HĐTNHN (Chuyên đề)';
     case 'HDTN_QML':
-      return 'HĐTNHN (Quy mô lớp)';
+      return /^(10|11|12)CB/i.test(className || '') ? 'HĐTNHN' : 'HĐTNHN (Quy mô lớp)';
     case 'SINH_KHTN':
       return 'Sinh học (KHTN)';
     case 'KHTN':
@@ -242,6 +246,7 @@ function getBalancedSubjectLabel(kind: BalancedSubjectKind): string {
 
 function getShortSubjectGroupLabel(subjectLabel: string): string {
   const s = (subjectLabel || '').trim();
+  if (s === 'HĐTNHN') return 'HĐTNHN';
   if (s === 'HĐTNHN (Quy mô lớp)') return 'HĐTNHN-QML';
   if (s === 'HĐTNHN (Chuyên đề)') return 'HĐTNHN-CĐ';
   if (s === 'GD Địa phương' || s === 'Giáo dục địa phương') return 'GDĐP';
@@ -469,7 +474,7 @@ export async function buildInteractiveDraftWorkbook(
   const ruleTeacherDelta = new Map<string, number>();
 
   for (const rule of BALANCED_DRAFT_TRANSFER_RULES) {
-    const subjectLabel = getBalancedSubjectLabel(rule.subjectKind);
+    const subjectLabel = getBalancedSubjectLabel(rule.subjectKind, rule.className);
     const key = `${rule.className}|${subjectLabel}`;
     const mRow = unitMap.get(key);
     const startWeek = rule.startWeek;
@@ -995,7 +1000,7 @@ export async function buildInteractiveDraftWorkbook(
 
   wsTrans.mergeCells('A2:O2');
   wsTrans.getCell('A2').value =
-    '81 dòng đầu: Đã chốt toàn bộ dự thảo + Ý kiến 1, 4, 5, 6, 7 (mặc định CÓ) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức. Dùng phễu lọc cột C ("Tổ chuyên môn") để sắp xếp theo tổ!';
+    '86 dòng đầu: Đã chốt toàn bộ dự thảo & các ý kiến (HĐTNHN THPT 2t/tuần, Cô Giàu AI 9A8, Cô Thi 1 điểm THCS ĐBK từ T19, Thầy Cường phụ Anh Cô Tuyền) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức.';
   wsTrans.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
   wsTrans.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsTrans.getRow(2).height = 20;
@@ -1567,7 +1572,7 @@ export async function buildInteractiveDraftWorkbook(
 
   wsDash.mergeCells('A2:H2');
   wsDash.getCell('A2').value =
-    'Nền gốc: Đã chốt toàn bộ Ý kiến 1, 4, 5, 6, 7 (81 dòng điều chuyển, 0/101 GV thừa giờ, Công nghệ 12 không thi TN THPT -> Thầy Tùng tn=0). Mọi chỉ số tự nhảy 100% bằng công thức.';
+    'Nền gốc: Đã chốt toàn bộ các điều chỉnh mới nhất (86 dòng điều chuyển, 0/101 GV thừa giờ, Công nghệ 12 không thi TN THPT -> Thầy Tùng tn=0). Mọi chỉ số tự nhảy 100% bằng công thức.';
   wsDash.getCell('A2').font = { name: FONT_NAME, size: 10, italic: true, color: { argb: COLORS.MUTED } };
   wsDash.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsDash.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1667,7 +1672,7 @@ export async function buildInteractiveDraftWorkbook(
 
   const guideLines = [
     '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ–Đến tuần / Áp dụng ở cột D–I, K và Ghi chú cột O của "Điều chuyển"; và CK1/GK2/CK2/Phụ đạo HS12 ở "Coi KT & Phụ đạo HS12").',
-    '2. Đã chốt sẵn 81 dòng điều chuyển (gồm toàn bộ Ý kiến 1, 4, 5, 6, 7) ở trạng thái "CÓ"; 60 dòng trống cuối bảng sẵn sàng thêm mới. Cột C ("Tổ chuyên môn") giúp lọc nhanh theo từng tổ.',
+    '2. Đã chốt sẵn 86 dòng điều chuyển (gồm các điều chỉnh HĐTNHN THPT, Cô Giàu AI 9A8, Cô Thi từ T19 & 1 điểm THCS ĐBK, Thầy Cường phụ Anh Cô Tuyền) ở trạng thái "CÓ"; 60 dòng trống cuối bảng sẵn sàng thêm mới.',
     '3. Môn Công nghệ 12 KHÔNG thi tốt nghiệp THPT → Thầy Cao Văn Tùng đặt Phụ đạo HS12 = 0t và đã tự động cân bằng lại tiết coi KT (vẫn dưới trần 19t/đợt, 0/101 GV thừa giờ).',
     '4. Sheet "Phân công giảng dạy HK2" tự gom gọn môn–lớp bằng công thức (VD: GDTC: 6A1, 6A2, 6A3) ở Tuần 19 & Tuần 28, sẵn sàng lọc theo Tổ và in khổ A4 ngang.',
     '5. Toàn bộ ô công thức & sheet xem đã khóa bằng mật khẩu 68686868@# — chi tiết thao tác xem ngay tại tab đầu tiên "Hướng dẫn sử dụng".',
