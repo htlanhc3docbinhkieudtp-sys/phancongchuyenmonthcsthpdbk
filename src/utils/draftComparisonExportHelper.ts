@@ -1,5 +1,5 @@
 import ExcelJS from 'exceljs';
-import { SchoolTimetable, Teacher, TimetableSlot } from '../types';
+import { ClassGroup, SchoolTimetable, Teacher, TimetableSlot } from '../types';
 import {
   TeacherActualWorkload,
   getSlotsForWeek,
@@ -84,6 +84,24 @@ export interface CampusComparisonSummary {
   newTnTotal: number;
 }
 
+export interface TeacherHk2AssignmentRow {
+  teacherId: string;
+  teacherName: string;
+  teacherCode: string;
+  departmentName: string;
+  campusKey: CampusGroupKey;
+  campusLabel: string;
+  homeroomClasses: string;
+  w19GroupedText: string;
+  w19WeeklyPeriods: number;
+  w28GroupedText: string;
+  w28WeeklyPeriods: number;
+  changesFromW28Text: string;
+  hasChangeFromW28: boolean;
+  changeStatusLabel: string;
+  isMaternityReserve: boolean;
+}
+
 export interface SchoolWideComparisonReport {
   generatedAt: number;
   academicYear: string;
@@ -93,6 +111,7 @@ export interface SchoolWideComparisonReport {
   tnTeachers: TeacherDetailedComparisonRow[];
   maternityReserveTeachers: TeacherDetailedComparisonRow[];
   campusSummaries: CampusComparisonSummary[];
+  hk2Assignments: TeacherHk2AssignmentRow[];
 }
 
 const MATERNITY_RESERVE_TEACHER_IDS = new Set([
@@ -145,6 +164,9 @@ function normalizeSubjectForDiff(slot: TimetableSlot): {
   if (sId.includes('hdtn') || sName.includes('hđtn') || sName.includes('trải nghiệm')) {
     if (sName.includes('chào cờ')) {
       return { subjectKey: 'HDTN_CC', subjectLabel: 'HĐTNHN (Chào cờ)' };
+    }
+    if (/^(10|11|12)CB/i.test((slot.className || '').trim())) {
+      return { subjectKey: 'HDTN', subjectLabel: 'HĐTNHN' };
     }
     if (sName.includes('quy mô lớp')) {
       return { subjectKey: 'HDTN_QML', subjectLabel: 'HĐTNHN (Quy mô lớp)' };
@@ -230,9 +252,139 @@ function buildTeacherStatusNote(
   return notes.join('; ');
 }
 
+function getConciseSubjectLabel(slot: TimetableSlot): string {
+  const sId = (slot.subjectId || '').toLowerCase();
+  const sName = (slot.subjectName || '').trim();
+  const low = sName.toLowerCase();
+  const isThpt = /^(10|11|12)CB/i.test((slot.className || '').trim());
+
+  if (sId === 'sub-ai' || low.includes('trí tuệ') || /\bai\b/i.test(sName)) return 'AI';
+  if (sId === 'sub-gddp' || low.includes('địa phương') || low.includes('gdđp')) return 'GDĐP';
+  if (sId.includes('hdtn') || low.includes('hđtn') || low.includes('trải nghiệm')) {
+    if (isThpt) return 'HĐTNHN';
+    if (low.includes('quy mô lớp')) return 'HĐTNHN-QML';
+    if (low.includes('chuyên đề')) return 'HĐTNHN-CĐ';
+    return 'HĐTNHN';
+  }
+  if (sId === 'sub-gdtc' || low.includes('thể chất') || low === 'gdtc') return 'GDTC';
+  if (low.includes('quốc phòng') || low.includes('gdqp')) return 'GDQP';
+  if (low.includes('công dân') || low === 'gdcd') return 'GDCD';
+  if (low.includes('kt & pl') || low.includes('kt&pl') || low.includes('kinh tế')) return 'KT&PL';
+  if (sId === 'sub-khtn-cs' || low === 'khoa học tự nhiên') return 'KHTN';
+  if (low.includes('sinh học') && low.includes('khtn')) return 'Sinh (KHTN)';
+  if (low.includes('hóa học') && low.includes('khtn')) return 'Hóa (KHTN)';
+  if ((low.includes('vật lí') || low.includes('vật lý')) && low.includes('khtn')) return 'Lí (KHTN)';
+  if (low.includes('lịch sử và địa')) return 'LS&ĐL';
+  if (sId === 'sub-toan' || low === 'toán học' || low === 'toán') return 'Toán';
+  if (sId === 'sub-van' || low === 'ngữ văn') return 'Văn';
+  if (sId === 'sub-anh' || low === 'tiếng anh') return 'Anh';
+  if (sId === 'sub-su' || low === 'lịch sử') return 'Sử';
+  if (sId === 'sub-dia' || low === 'địa lí' || low === 'địa lý') return 'Địa';
+  if (sId === 'sub-sinh' || low === 'sinh học') return 'Sinh';
+  if (sId === 'sub-hoa' || low === 'hóa học') return 'Hóa';
+  if (low === 'vật lí' || low === 'vật lý') return 'Lí';
+  if (low === 'công nghệ') return 'CN';
+  if (low === 'tin học') return 'Tin';
+  if (low.includes('mỹ thuật') || low.includes('mĩ thuật')) return 'Mỹ thuật';
+  if (low.includes('âm nhạc')) return 'Âm nhạc';
+  return sName || slot.subjectId || 'Khác';
+}
+
+function isRoutineHomeroomOrFlagSlot(slot: TimetableSlot): boolean {
+  const low = (slot.subjectName || '').toLowerCase();
+  const id = (slot.subjectId || '').toLowerCase();
+  return (
+    low.includes('chào cờ') ||
+    low.includes('sinh hoạt lớp') ||
+    id === 'sub-cc' ||
+    id === 'sub-shl' ||
+    id === 'sub-hdtn-cc'
+  );
+}
+
+function groupClassListBySubject(items: Array<{ subject: string; className: string }>): string {
+  if (items.length === 0) return '—';
+  const bySub = new Map<string, Set<string>>();
+  for (const it of items) {
+    if (!bySub.has(it.subject)) bySub.set(it.subject, new Set());
+    bySub.get(it.subject)!.add(it.className);
+  }
+  const lines = Array.from(bySub.entries())
+    .sort((a, b) => a[0].localeCompare(b[0], 'vi'))
+    .map(([sub, clsSet]) => {
+      const sorted = Array.from(clsSet).sort((a, b) =>
+        a.localeCompare(b, 'vi', { numeric: true })
+      );
+      return `${sub}: ${sorted.join(', ')}`;
+    });
+  return lines.join('\n');
+}
+
+function shortenSubjectLabelText(subjectLabel: string, className: string): string {
+  const s = (subjectLabel || '').trim();
+  const isThpt = /^(10|11|12)CB/i.test((className || '').trim());
+  if (s === 'Trí tuệ nhân tạo (AI)') return 'AI';
+  if (s === 'GD Địa phương' || s === 'Giáo dục địa phương') return 'GDĐP';
+  if (s.includes('HĐTNHN')) {
+    if (isThpt) return 'HĐTNHN';
+    if (s.includes('Quy mô lớp')) return 'HĐTNHN-QML';
+    if (s.includes('Chuyên đề')) return 'HĐTNHN-CĐ';
+    return 'HĐTNHN';
+  }
+  if (s === 'Giáo dục thể chất') return 'GDTC';
+  if (s === 'Khoa học tự nhiên') return 'KHTN';
+  if (s === 'Sinh học (KHTN)') return 'Sinh (KHTN)';
+  if (s === 'Hóa học (KHTN)') return 'Hóa (KHTN)';
+  if (s === 'Vật lí (KHTN)') return 'Lí (KHTN)';
+  if (s === 'Toán học') return 'Toán';
+  if (s === 'Ngữ văn') return 'Văn';
+  if (s === 'Tiếng Anh') return 'Anh';
+  if (s === 'Lịch sử') return 'Sử';
+  if (s === 'Địa lí') return 'Địa';
+  if (s === 'Sinh học') return 'Sinh';
+  if (s === 'Hóa học') return 'Hóa';
+  return s;
+}
+
+function formatTransferChangeLines(
+  items: TeacherSideChangeItem[],
+  mode: 'HANDOFF' | 'RECEIVE'
+): Map<number, string[]> {
+  const byWeek = new Map<number, Map<string, string[]>>();
+  for (const it of items) {
+    if (it.startWeek < 28) continue;
+    const wk = it.startWeek;
+    if (!byWeek.has(wk)) byWeek.set(wk, new Map());
+    const shortSub = shortenSubjectLabelText(it.subjectLabel, it.className);
+    const cpKey = `${shortSub}|${it.counterpartyName}`;
+    const m = byWeek.get(wk)!;
+    const arr = m.get(cpKey) || [];
+    if (!arr.includes(it.className)) arr.push(it.className);
+    m.set(cpKey, arr);
+  }
+  const out = new Map<number, string[]>();
+  const prefix = mode === 'HANDOFF' ? '− Giao' : '+ Nhận';
+  const prep = mode === 'HANDOFF' ? 'cho' : 'từ';
+  byWeek.forEach((m, wk) => {
+    const parts: string[] = [];
+    Array.from(m.entries())
+      .sort((a, b) => a[0].localeCompare(b[0], 'vi'))
+      .forEach(([cpKey, clsList]) => {
+        const [shortSub, cpName] = cpKey.split('|');
+        const sortedCls = [...clsList].sort((a, b) =>
+          a.localeCompare(b, 'vi', { numeric: true })
+        );
+        parts.push(`[T${wk}] ${prefix}: ${shortSub} ${sortedCls.join(', ')} (${prep} ${cpName})`);
+      });
+    out.set(wk, parts);
+  });
+  return out;
+}
+
 export function computeSchoolWideComparisonReport(params: {
   academicYear: string;
   teachers: Teacher[];
+  classes?: ClassGroup[];
   baseActualWorkloads: TeacherActualWorkload[];
   draftActualWorkloads: TeacherActualWorkload[];
   weeklyTimetables?: Record<number, SchoolTimetable>;
@@ -242,6 +394,7 @@ export function computeSchoolWideComparisonReport(params: {
   const {
     academicYear,
     teachers,
+    classes,
     baseActualWorkloads,
     draftActualWorkloads,
     weeklyTimetables,
@@ -275,7 +428,12 @@ export function computeSchoolWideComparisonReport(params: {
     const officialSlots = getSlotsForWeek(w, weeklyTimetables, fallbackTimetable, {
       teachers,
     });
-    const draftSlots = draftWeeklyTimetables[w]?.slots || [];
+    const draftSlots = getSlotsForWeek(
+      w,
+      draftWeeklyTimetables,
+      draftWeeklyTimetables[13] || fallbackTimetable,
+      { teachers }
+    );
 
     const offBuckets = new Map<string, TimetableSlot[]>();
     const drfBuckets = new Map<string, TimetableSlot[]>();
@@ -375,7 +533,9 @@ export function computeSchoolWideComparisonReport(params: {
     const matchedRule = BALANCED_DRAFT_TRANSFER_RULES.find(
       (r) =>
         r.className === acc.className &&
-        r.subjectKind === acc.subjectKey &&
+        (r.subjectKind === acc.subjectKey ||
+          (acc.subjectKey === 'HDTN' &&
+            (r.subjectKind === 'HDTN_CD' || r.subjectKind === 'HDTN_QML'))) &&
         (r.fromTeacherId === acc.fromTeacherId ||
           (r.altFromTeacherIds?.includes(acc.fromTeacherId) ?? false)) &&
         r.toTeacherId === acc.toTeacherId
@@ -571,6 +731,119 @@ export function computeSchoolWideComparisonReport(params: {
     };
   });
 
+  // Build HK2 teaching & homeroom summary rows (T19 vs T28, using real transfers >= T28)
+  const draftSlotsByWeek: Record<number, TimetableSlot[]> = {};
+  for (const w of [19, 28, 30]) {
+    draftSlotsByWeek[w] = getSlotsForWeek(
+      w,
+      draftWeeklyTimetables,
+      draftWeeklyTimetables[13] || fallbackTimetable,
+      { teachers }
+    );
+  }
+
+  const homeroomByTeacher = new Map<string, Set<string>>();
+  if (classes && classes.length > 0) {
+    classes.forEach((c) => {
+      if (c.homeroomTeacherId) {
+        if (!homeroomByTeacher.has(c.homeroomTeacherId)) {
+          homeroomByTeacher.set(c.homeroomTeacherId, new Set());
+        }
+        homeroomByTeacher.get(c.homeroomTeacherId)!.add(c.name);
+      }
+    });
+  }
+  if (homeroomByTeacher.size === 0) {
+    draftSlotsByWeek[19].forEach((s) => {
+      if ((s.subjectName || '').toLowerCase().includes('sinh hoạt lớp') && s.teacherId) {
+        if (!homeroomByTeacher.has(s.teacherId)) {
+          homeroomByTeacher.set(s.teacherId, new Set());
+        }
+        homeroomByTeacher.get(s.teacherId)!.add((s.className || '').trim());
+      }
+    });
+  }
+
+  const buildTeacherWeekInfo = (weekNum: number, teacherId: string) => {
+    const slots = draftSlotsByWeek[weekNum].filter((s) => s.teacherId === teacherId);
+    const map = new Map<string, { subject: string; className: string }>();
+    slots.forEach((s) => {
+      if (isRoutineHomeroomOrFlagSlot(s)) return;
+      const cls = (s.className || '').trim();
+      if (!cls) return;
+      const subject = getConciseSubjectLabel(s);
+      map.set(`${subject}|${cls}`, { subject, className: cls });
+    });
+    return { totalPeriods: slots.length, map };
+  };
+
+  const hk2Assignments: TeacherHk2AssignmentRow[] = allTeachers.map((t) => {
+    const info19 = buildTeacherWeekInfo(19, t.teacherId);
+    const info28 = buildTeacherWeekInfo(28, t.teacherId);
+    const info30 = buildTeacherWeekInfo(30, t.teacherId);
+
+    const handedMap = formatTransferChangeLines(t.handedOff, 'HANDOFF');
+    const receivedMap = formatTransferChangeLines(t.received, 'RECEIVE');
+    const milestoneWeeks = Array.from(
+      new Set([...handedMap.keys(), ...receivedMap.keys()])
+    ).sort((a, b) => a - b);
+
+    const changeLines: string[] = [];
+    const changedMilestones: string[] = [];
+    const isTuyenLeave = t.teacherId === 'tch-av-1' && info30.totalPeriods === 0;
+
+    if (isTuyenLeave) {
+      for (const wk of milestoneWeeks) {
+        if (wk === 30) continue;
+        changedMilestones.push(`T${wk}`);
+        changeLines.push(...(handedMap.get(wk) || []), ...(receivedMap.get(wk) || []));
+      }
+      changedMilestones.push('T30');
+      const leaveItems = handedMap.get(30) || [];
+      changeLines.push('[T30] Nghỉ hộ sản (T30–T35)');
+      if (leaveItems.length > 0) changeLines.push(...leaveItems);
+    } else {
+      for (const wk of milestoneWeeks) {
+        changedMilestones.push(`T${wk}`);
+        changeLines.push(...(handedMap.get(wk) || []), ...(receivedMap.get(wk) || []));
+      }
+    }
+
+    const hrSet = homeroomByTeacher.get(t.teacherId);
+    const homeroomClasses = hrSet
+      ? Array.from(hrSet)
+          .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }))
+          .join(', ')
+      : '—';
+
+    let changeStatusLabel = 'Giữ nguyên';
+    if (isTuyenLeave) {
+      changeStatusLabel = changedMilestones.includes('T28')
+        ? 'Đổi T28 & Hộ sản T30'
+        : 'Nghỉ hộ sản T30';
+    } else if (changedMilestones.length > 0) {
+      changeStatusLabel = `Đổi từ ${changedMilestones.join(' & ')}`;
+    }
+
+    return {
+      teacherId: t.teacherId,
+      teacherName: t.teacherName,
+      teacherCode: t.teacherCode,
+      departmentName: t.departmentName,
+      campusKey: t.campusKey,
+      campusLabel: t.campusLabel,
+      homeroomClasses,
+      w19GroupedText: groupClassListBySubject(Array.from(info19.map.values())),
+      w19WeeklyPeriods: info19.totalPeriods,
+      w28GroupedText: groupClassListBySubject(Array.from(info28.map.values())),
+      w28WeeklyPeriods: info28.totalPeriods,
+      changesFromW28Text: changeLines.length > 0 ? changeLines.join('\n') : 'Không đổi',
+      hasChangeFromW28: changeLines.length > 0,
+      changeStatusLabel,
+      isMaternityReserve: t.isMaternityReserve,
+    };
+  });
+
   return {
     generatedAt: Date.now(),
     academicYear,
@@ -580,6 +853,7 @@ export function computeSchoolWideComparisonReport(params: {
     tnTeachers,
     maternityReserveTeachers,
     campusSummaries,
+    hk2Assignments,
   };
 }
 
@@ -776,7 +1050,10 @@ export async function exportSchoolWideComparisonExcel(
   ws1.getRow(1).height = 28;
 
   ws1.mergeCells('A2:O2');
-  ws1.getCell('A2').value = `Năm học ${report.academicYear} • Phương án V5.4 (80 dòng): Giữ nguyên chuyên môn V5.3 | Ưu tiên coi KT 3 đợt: Giang/Nhịnh ≤ 23t/đợt, Nghĩa ≤ 18t/đợt | Phụ đạo HS12: 525t (17 GV, ≤ 24t/suất) | 0/101 GV thừa giờ`;
+  const totalNewTnS1 = roundPeriods(report.tnTeachers.reduce((s, x) => s + x.newTn, 0));
+  const activeTnCountS1 = report.tnTeachers.filter((x) => x.newTn > 0).length;
+  const surplusCountS1 = report.allTeachers.filter((x) => x.newYearBalance > 0).length;
+  ws1.getCell('A2').value = `Năm học ${report.academicYear} • ${report.transfers.length} dòng chuyển giao thực tế | Phụ đạo HS12: ${formatPeriodNumber(totalNewTnS1)}t (${activeTnCountS1} GV) | Thừa giờ: ${surplusCountS1}/${report.allTeachers.length} GV | Xem tab "Phân công HK2 (T19 & T28)" để biết lớp dạy & chủ nhiệm từng GV`;
   ws1.getCell('A2').font = { name: 'Times New Roman', size: 10.5, italic: true, color: { argb: 'FF1E293B' } };
   ws1.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E7FF' } };
   ws1.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -901,7 +1178,142 @@ export async function exportSchoolWideComparisonExcel(
   });
 
   // =========================================================================
-  // SHEET 2: CHI TIẾT 2 ĐỢT (TUẦN 19 & TUẦN 28)
+  // SHEET 2: PHÂN CÔNG HK2 (LỚP GIẢNG DẠY, CHỦ NHIỆM & THAY ĐỔI TỪ TUẦN 28)
+  // =========================================================================
+  const wsHk2 = wb.addWorksheet('Phân công HK2 (T19 & T28)', {
+    views: [{ state: 'frozen', ySplit: 4 }],
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+  });
+  wsHk2.columns = [
+    { key: 'stt', width: 6 },
+    { key: 'name', width: 24 },
+    { key: 'dept', width: 18 },
+    { key: 'campus', width: 20 },
+    { key: 'homeroom', width: 12 },
+    { key: 'w19List', width: 42 },
+    { key: 'w19Periods', width: 10 },
+    { key: 'w28Diff', width: 42 },
+    { key: 'w28List', width: 42 },
+    { key: 'w28Periods', width: 10 },
+    { key: 'status', width: 18 },
+  ];
+
+  wsHk2.mergeCells('A1:K1');
+  wsHk2.getCell('A1').value = 'BẢNG PHÂN CÔNG GIẢNG DẠY & CHỦ NHIỆM HỌC KỲ II (TUẦN 19 – TUẦN 35, GHI RÕ THAY ĐỔI TỪ TUẦN 28)';
+  wsHk2.getCell('A1').font = { name: 'Times New Roman', size: 13, bold: true, color: { argb: 'FFFFFFFF' } };
+  wsHk2.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0369A1' } };
+  wsHk2.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsHk2.getRow(1).height = 28;
+
+  wsHk2.mergeCells('A2:K2');
+  const changedW28Count = report.hk2Assignments.filter((x) => x.hasChangeFromW28).length;
+  wsHk2.getCell('A2').value = `Năm học ${report.academicYear} • Tổng ${report.hk2Assignments.length} GV (${changedW28Count} GV có thay đổi lớp từ T28/T29/T30) • HĐTNHN cấp THPT tính chung 2t/tuần; THCS tách HĐTNHN-CĐ & HĐTNHN-QML • Cột "Tiết/tuần" gồm cả Chào cờ/SHL`;
+  wsHk2.getCell('A2').font = { name: 'Times New Roman', size: 10, italic: true, color: { argb: 'FF0C4A6E' } };
+  wsHk2.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+  wsHk2.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
+  wsHk2.getRow(2).height = 22;
+
+  wsHk2.getRow(3).height = 8;
+
+  const hk2Headers = [
+    'STT',
+    'Họ và Tên Giáo Viên',
+    'Tổ CM',
+    'Điểm Trường',
+    'Chủ nhiệm\n(HK2)',
+    'Lớp & Môn giảng dạy\nGiai đoạn 1 (Tuần 19–27)',
+    'Tiết/tuần\n(T19)',
+    'Thay đổi từ Tuần 28\n(và các tuần sau nếu có)',
+    'Lớp & Môn giảng dạy\nGiai đoạn 2 (từ Tuần 28)',
+    'Tiết/tuần\n(T28)',
+    'Trạng thái',
+  ];
+  const hk2HeadRow = wsHk2.getRow(4);
+  hk2HeadRow.height = 34;
+  hk2Headers.forEach((h, idx) => {
+    const cell = hk2HeadRow.getCell(idx + 1);
+    cell.value = h;
+    cell.font = { name: 'Times New Roman', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = headerBorder;
+  });
+
+  report.hk2Assignments.forEach((row, idx) => {
+    const r = wsHk2.getRow(5 + idx);
+    const vals = [
+      idx + 1,
+      row.teacherName,
+      row.departmentName,
+      row.campusLabel,
+      row.homeroomClasses,
+      row.w19GroupedText,
+      row.w19WeeklyPeriods,
+      row.changesFromW28Text,
+      row.w28GroupedText,
+      row.w28WeeklyPeriods,
+      row.changeStatusLabel,
+    ];
+    vals.forEach((val, colIdx) => {
+      const c = r.getCell(colIdx + 1);
+      c.value = val;
+      c.font = {
+        name: 'Times New Roman',
+        size: 10,
+        bold:
+          colIdx === 1 ||
+          (colIdx === 4 && row.homeroomClasses !== '—') ||
+          (colIdx === 10 && row.hasChangeFromW28),
+        italic: colIdx === 7 && !row.hasChangeFromW28,
+        color: {
+          argb:
+            colIdx === 4 && row.homeroomClasses !== '—'
+              ? 'FF1D4ED8'
+              : colIdx === 7 && row.hasChangeFromW28
+              ? 'FF9A3412'
+              : colIdx === 7 && !row.hasChangeFromW28
+              ? 'FF64748B'
+              : colIdx === 10 && row.hasChangeFromW28
+              ? 'FFB45309'
+              : colIdx === 10
+              ? 'FF047857'
+              : 'FF0F172A',
+        },
+      };
+      c.border = thinBorder;
+      c.alignment = {
+        vertical: 'middle',
+        horizontal:
+          colIdx === 0 || colIdx === 4 || colIdx === 6 || colIdx === 9 || colIdx === 10
+            ? 'center'
+            : 'left',
+        wrapText: true,
+      };
+      if (row.hasChangeFromW28) {
+        c.fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: colIdx === 7 ? 'FFFEF3C7' : 'FFFFFBEB' },
+        };
+      } else if (idx % 2 === 1) {
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+      }
+    });
+
+    const lines19 = estimateWrappedLineCount(row.w19GroupedText, 38);
+    const linesDiff = estimateWrappedLineCount(row.changesFromW28Text, 38);
+    const lines28 = estimateWrappedLineCount(row.w28GroupedText, 38);
+    const maxLines = Math.max(lines19, linesDiff, lines28, 1);
+    r.height = Math.max(22, maxLines * 14.5 + 6);
+  });
+
+  wsHk2.autoFilter = {
+    from: { row: 4, column: 1 },
+    to: { row: 4 + report.hk2Assignments.length, column: 11 },
+  };
+
+  // =========================================================================
+  // SHEET 3: CHI TIẾT 2 ĐỢT (TUẦN 19 & TUẦN 28)
   // =========================================================================
   const ws2 = wb.addWorksheet('Chi Tiết 2 Đợt (T19 & T28)', {
     views: [{ state: 'frozen', ySplit: 4 }],
@@ -1020,7 +1432,9 @@ export async function exportSchoolWideComparisonExcel(
   ws3.getRow(1).height = 28;
 
   ws3.mergeCells('A3:J3');
-  ws3.getCell('A3').value = 'I. DANH SÁCH ĐỊNH MỨC PHỤ ĐẠO HS12 (17 GV = 525 TIẾT, TRẦN 24t/SUẤT; PHƯƠNG ÁN V5.4 — 0/101 GV THỪA GIỜ)';
+  const activeTnS3 = report.tnTeachers.filter((x) => x.newTn > 0).length;
+  const totalNewTnS3 = roundPeriods(report.tnTeachers.reduce((s, x) => s + x.newTn, 0));
+  ws3.getCell('A3').value = `I. DANH SÁCH ĐỊNH MỨC PHỤ ĐẠO HS12 (${activeTnS3} GV = ${formatPeriodNumber(totalNewTnS3)} TIẾT, CÔNG NGHỆ 12 KHÔNG THI TN THPT)`;
   ws3.getCell('A3').font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF4C1D95' } };
   ws3.getRow(3).height = 22;
 

@@ -1158,6 +1158,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     return computeSchoolWideComparisonReport({
       academicYear: config.academicYear,
       teachers,
+      classes,
       baseActualWorkloads,
       draftActualWorkloads,
       weeklyTimetables,
@@ -1167,6 +1168,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
   }, [
     config.academicYear,
     teachers,
+    classes,
     baseActualWorkloads,
     draftActualWorkloads,
     weeklyTimetables,
@@ -1184,7 +1186,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
     setIsExportingComparisonExcel(true);
     try {
       await exportSchoolWideComparisonExcel(schoolWideComparisonReport);
-      onShowToast?.('Đã xuất file Excel đối chiếu toàn trường (4 sheet) thành công!');
+      onShowToast?.('Đã xuất file Excel đối chiếu toàn trường (5 sheet, có bảng Phân công HK2 T19 & T28) thành công!');
     } catch (err) {
       console.error('Lỗi xuất Excel đối chiếu toàn trường:', err);
       onShowToast?.('Không thể xuất file Excel. Vui lòng thử lại.');
@@ -3886,7 +3888,7 @@ export const DraftAssignmentView: React.FC<DraftAssignmentViewProps> = ({
               onClick={handleExportSchoolWideExcel}
               disabled={isExportingComparisonExcel}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-extrabold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer active:scale-95"
-              title="Xuất bảng đối chiếu chi tiết toàn trường (4 sheet: Theo từng GV, Chi tiết 2 đợt T19 & T28, Phụ đạo HS12 & Hộ sản, Tổng hợp 101 GV)"
+              title="Xuất bảng đối chiếu chi tiết toàn trường (5 sheet: Theo từng GV, Phân công HK2 T19 & T28, Chi tiết 2 đợt T19 & T28, Phụ đạo HS12 & Hộ sản, Tổng hợp 101 GV)"
             >
               <FileSpreadsheet className="w-4 h-4" />
               {isExportingComparisonExcel ? 'Đang tạo Excel...' : 'Xuất Excel Đối Chiếu (.xlsx)'}
