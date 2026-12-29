@@ -40,7 +40,7 @@ export interface BalancedDraftTransferRule {
  * - Đổi GDTC (Lê Văn Nguyên ↔ Lê Ngọc Ẩn từ T28, cân đúng 32t ↔ 32t): thầy Nguyên (thoái hóa cột sống) không dạy 6A7/6A8 ở Tân Kiều; thầy Ẩn thay 6A7/6A8 từ Cô Điệp, đổi lại thầy Nguyên nhận 9A1/9A2 tại THCS ĐBK
  * - Không dạy chéo Ngữ văn 6A9: Cô Vân Nhi -> Cô Nguyễn Hiền Vi (cùng điểm THCS Tân Kiều, gom 6A7/6A8/6A9) từ T29 (7 tuần = 28t, đúng 0,0t); Thầy Nghĩa giữ 100% tại THCS ĐBK
  * - Riêng Mỹ thuật & Âm nhạc (4 dòng từ T30, 12t/môn): không thi CK2, cân đúng 0,0t / -2,0t (chênh +12t vs -14t không chia hết cho bội 8t của Tuần 28)
- * - Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1, THCS Tân Kiều) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): bố trí 3 GV nhóm dự phòng hộ sản dạy thay 5 lớp Tiếng Anh (90t) + Thầy Lê Phước Hậu dạy thay AI 9A8 (1t T30); miễn ĐM & kiêm nhiệm TT T30–T35
+ * - Nghỉ hộ sản Cô Lê Thị Ngọc Tuyền (tch-av-1, THCS Tân Kiều) từ Tuần 30 (05/04/2027 – 15/05/2027, 6 tuần): Thầy Lê Thanh Cường (6A8, 6A9, 8A9 = 54t), Thầy Ngô Bảo Quốc (6A10 = 18t), Cô Nguyễn Thị Vân Anh (8A7 = 18t) + Thầy Lê Phước Hậu (6A9 AI = 1t T30); miễn ĐM & kiêm nhiệm TT T30–T35
  * - Thầy Nguyễn Trung Hiếu (tch-av-2, THPT ĐBK): thôi kiêm nhiệm CNTT (3t/tuần) từ Tuần 19 (chỉ trong Dự thảo), bù 4 lớp AI 100% tại điểm chính THPT (12CB5, 12CB4, 11CB4, 10CB5 = +48t), không xuống THCS/Tân Kiều
  * - Quỹ Phụ đạo HS12 (17 GV): 600t gốc → 525t (-75t / -12,5%), khống chế đúng trần 24t/suất (không ai vượt 48t), giải phóng tối đa GV lớp 12 khỏi môn phụ
  */

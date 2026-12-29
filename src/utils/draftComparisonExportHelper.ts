@@ -115,9 +115,9 @@ export interface SchoolWideComparisonReport {
 }
 
 const MATERNITY_RESERVE_TEACHER_IDS = new Set([
-  'tch-av-7', // Nguyễn Thị Vân Anh
-  'tch-av-5', // Ngô Bảo Quốc
-  'tch-av-4', // Võ Thị Hiền Thi
+  'tch-bgh-1', // Lê Thanh Cường (6A8, 6A9, 8A9 Tiếng Anh = 54t)
+  'tch-av-5',  // Ngô Bảo Quốc (6A10 Tiếng Anh = 18t)
+  'tch-av-7',  // Nguyễn Thị Vân Anh (8A7 Tiếng Anh = 18t)
 ]);
 
 function resolveCampusKey(rawCampus: string | undefined, teacherId: string): CampusGroupKey {
@@ -223,8 +223,14 @@ function buildTeacherStatusNote(
   }
 ): string {
   const notes: string[] = [];
-  if (MATERNITY_RESERVE_TEACHER_IDS.has(teacherId)) {
-    notes.push('Nhận dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (05/04/2027)');
+  if (teacherId === 'tch-bgh-1') {
+    notes.push('Dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (6A8, 6A9, 8A9 Tiếng Anh = 54t)');
+  } else if (teacherId === 'tch-av-5') {
+    notes.push('Dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (6A10 Tiếng Anh = 18t)');
+  } else if (teacherId === 'tch-av-7') {
+    notes.push('Dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền từ Tuần 30 (8A7 Tiếng Anh = 18t)');
+  } else if (teacherId === 'tch-av-16') {
+    notes.push('Dạy thay nghỉ hộ sản Cô Lê Thị Ngọc Tuyền tuần 30 (6A9 AI = 1t)');
   }
   if (teacherId === 'tch-khtn-5' && row.newTn === 0) {
     notes.push('Rút khỏi Phụ đạo HS12 (24t -> 0t), nhận 11CB1 Sinh từ T28');
@@ -1513,7 +1519,7 @@ export async function exportSchoolWideComparisonExcel(
 
   s3Cursor += 2;
   ws3.mergeCells(`A${s3Cursor}:J${s3Cursor}`);
-  ws3.getCell(`A${s3Cursor}`).value = 'II. NHÓM GIÁO VIÊN TIẾNG ANH THPT GIỮ QUỸ ÂM DỰ PHÒNG NGHỈ HỘ SẢN (THÁNG 4–5/2027)';
+  ws3.getCell(`A${s3Cursor}`).value = 'II. NHÓM GIÁO VIÊN DẠY THAY NGHỈ HỘ SẢN CÔ LÊ THỊ NGỌC TUYỀN (TUẦN 30–35, THÁNG 4–5/2027)';
   ws3.getCell(`A${s3Cursor}`).font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF92400E' } };
   ws3.getRow(s3Cursor).height = 22;
   s3Cursor++;
@@ -1539,7 +1545,7 @@ export async function exportSchoolWideComparisonExcel(
       c.border = thinBorder;
       c.alignment = { vertical: 'middle', horizontal: colIdx === 0 || (colIdx >= 3 && colIdx <= 8) ? 'center' : 'left', wrapText: true };
     });
-    r.height = 21;
+    r.height = 36;
     s3Cursor++;
   });
 
