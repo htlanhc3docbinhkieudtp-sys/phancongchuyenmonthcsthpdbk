@@ -3188,11 +3188,169 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
   }
 }
 
+function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePlan) {
+  const ws = wb.addWorksheet('Phan_Cong_Coi_KT_CK1');
+  setupA4Print(ws, false); // A4 dọc cực gọn khi in hoặc gửi giáo viên xem
+
+  // 4 cột cân đối (A: STT | B:C: Họ và tên | D: Số phòng coi) để Quốc hiệu/Tiêu ngữ & chữ ký đẹp chuẩn văn bản
+  ws.columns = [
+    { width: 8 },
+    { width: 28 },
+    { width: 16 },
+    { width: 20 },
+  ];
+
+  // Header hành chính chuẩn A:B | C:D
+  ws.mergeCells('A1:B1');
+  ws.getCell('A1').value = 'SỞ GDĐT TỈNH ĐỒNG THÁP';
+  ws.getCell('A1').font = { name: 'Times New Roman', size: 11, bold: false };
+  ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells('A2:B2');
+  ws.getCell('A2').value = 'TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU';
+  ws.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells('C1:D1');
+  ws.getCell('C1').value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
+  ws.getCell('C1').font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell('C1').alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.mergeCells('C2:D2');
+  ws.getCell('C2').value = 'Độc lập - Tự do - Hạnh phúc';
+  ws.getCell('C2').font = { name: 'Times New Roman', size: 11, bold: true, underline: true };
+  ws.getCell('C2').alignment = { horizontal: 'center', vertical: 'middle' };
+
+  ws.getRow(1).height = 18;
+  ws.getRow(2).height = 18;
+  ws.getRow(3).height = 10;
+
+  ws.mergeCells('A4:D4');
+  ws.getCell('A4').value = 'PHÂN CÔNG COI KIỂM TRA CUỐI KỲ 1';
+  ws.getCell('A4').font = { name: 'Times New Roman', size: 14, bold: true, color: { argb: 'FF0F172A' } };
+  ws.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(4).height = 26;
+
+  ws.mergeCells('A5:D5');
+  ws.getCell('A5').value = `Năm học ${plan.academicYear}`;
+  ws.getCell('A5').font = { name: 'Times New Roman', size: 11, italic: true, color: { argb: 'FF334155' } };
+  ws.getCell('A5').alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(5).height = 19;
+  ws.getRow(6).height = 8;
+
+  // Header bảng (gọn đúng 3 thông tin: STT | Họ và tên | Số phòng coi)
+  ws.getCell('A7').value = 'STT';
+  ws.mergeCells('B7:C7');
+  ws.getCell('B7').value = 'Họ và tên';
+  ws.getCell('D7').value = 'Số phòng coi';
+  for (let c = 1; c <= 4; c++) {
+    const cell = ws.getCell(7, c);
+    cell.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    applyThinBorder(cell, 'FF0F172A');
+  }
+  ws.getRow(7).height = 26;
+
+  let r = 8;
+  const campusOrder: Ck1CampusKey[] = ['THPTDBK', 'THCSDBK', 'THCSTK'];
+  for (const key of campusOrder) {
+    const cp = plan.campuses[key];
+    const audits = cp.teacherAudits;
+    if (!audits || audits.length === 0) continue;
+
+    // 1 hàng ngang gom chung Điểm trường (không lặp lại từng dòng)
+    const campusTotalRooms = audits.reduce((sum, a) => sum + a.roomCount + a.hallwayCount, 0);
+    ws.mergeCells(r, 1, r, 4);
+    const banner = ws.getCell(r, 1);
+    banner.value = `${cp.campusLabel} (${audits.length} giáo viên • ${campusTotalRooms} lượt phòng coi)`;
+    banner.font = { name: 'Times New Roman', size: 11, bold: true, color: { argb: 'FF1E3A8A' } };
+    banner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+    banner.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
+    for (let c = 1; c <= 4; c++) applyThinBorder(ws.getCell(r, c), 'FF94A3B8');
+    ws.getRow(r).height = 22;
+    r++;
+
+    audits.forEach((a, idx) => {
+      ws.getCell(r, 1).value = idx + 1;
+      ws.mergeCells(r, 2, r, 3);
+      ws.getCell(r, 2).value = a.teacherName;
+      ws.getCell(r, 4).value = a.roomCount + a.hallwayCount;
+
+      for (let c = 1; c <= 4; c++) {
+        const cell = ws.getCell(r, c);
+        cell.font = {
+          name: 'Times New Roman',
+          size: 11,
+          bold: c === 4,
+          color: { argb: 'FF0F172A' },
+        };
+        cell.alignment = {
+          horizontal: c === 2 || c === 3 ? 'left' : 'center',
+          vertical: 'middle',
+          indent: c === 2 ? 1 : 0,
+        };
+        if (idx % 2 === 1) {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+        }
+        applyThinBorder(cell);
+      }
+      ws.getRow(r).height = 20;
+      r++;
+    });
+  }
+
+  // Khoảng cách trước phần ký tên
+  ws.getRow(r).height = 14;
+  r++;
+
+  const yearMatch = (plan.academicYear || '').match(/\d{4}/);
+  const signYear = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
+
+  // Dòng ngày tháng năm
+  ws.mergeCells(r, 3, r, 4);
+  ws.getCell(r, 3).value = `Đốc Binh Kiều, ngày ... tháng ... năm ${signYear}`;
+  ws.getCell(r, 3).font = { name: 'Times New Roman', size: 11, italic: true };
+  ws.getCell(r, 3).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(r).height = 20;
+  r++;
+
+  // KT. HIỆU TRƯỞNG
+  ws.mergeCells(r, 3, r, 4);
+  ws.getCell(r, 3).value = 'KT. HIỆU TRƯỞNG';
+  ws.getCell(r, 3).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 3).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(r).height = 19;
+  r++;
+
+  // PHÓ HIỆU TRƯỞNG
+  ws.mergeCells(r, 3, r, 4);
+  ws.getCell(r, 3).value = 'PHÓ HIỆU TRƯỞNG';
+  ws.getCell(r, 3).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 3).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(r).height = 19;
+  r++;
+
+  // Chừa trống rộng để ký tên & đóng dấu (~66pt)
+  for (let i = 0; i < 3; i++) {
+    ws.getRow(r).height = 22;
+    r++;
+  }
+
+  // Họ tên người ký
+  ws.mergeCells(r, 3, r, 4);
+  ws.getCell(r, 3).value = 'Nguyễn Minh Trí';
+  ws.getCell(r, 3).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 3).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getRow(r).height = 22;
+}
+
 export async function exportCk1InvigilationScheduleExcel(plan: Ck1FullSchedulePlan): Promise<void> {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Trường THCS và THPT Đốc Binh Kiều';
   wb.created = new Date();
 
+  buildTeacherAnnouncementSheet(wb, plan);
   buildThptSheet(wb, plan.campuses.THPTDBK, plan.academicYear);
   buildThcsSheet(
     wb,

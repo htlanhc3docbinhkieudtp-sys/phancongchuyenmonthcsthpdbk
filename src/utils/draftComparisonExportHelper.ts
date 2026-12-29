@@ -232,8 +232,11 @@ function buildTeacherStatusNote(
   if (teacherId === 'tch-av-2') {
     notes.push('Thôi kiêm nhiệm CNTT từ Tuần 19; nhận 4 lớp AI tại THPT ĐBK (12CB5, 12CB4, 11CB4, 10CB5)');
   }
-  if (teacherId === 'tch-bgh-1' || teacherId === 'tch-bgh-2') {
-    notes.push('BGH đạt chuẩn cân đối 0,0t (đã tính đủ 35t Chào cờ)');
+  if (teacherId === 'tch-bgh-1') {
+    notes.push('Hiện hệ thống đang phân 10t Chào cờ/năm (Tuần 1,4,7,10,13,16,19,22,25,28)');
+  }
+  if (teacherId === 'tch-bgh-2') {
+    notes.push('Hiện hệ thống đang phân 23t Chào cờ/năm (cô Rạng 1t T34, thầy Trường 1t T35)');
   }
   if (teacherId === 'tch-t-5' && row.received.some((r) => r.className === '12CB3')) {
     notes.push('Nhận phụ tiết 12CB3 HĐTNHN (T19) giúp Thầy Rỡ tập trung Phụ đạo HS12');
