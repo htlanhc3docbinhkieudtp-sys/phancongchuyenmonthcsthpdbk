@@ -1000,7 +1000,7 @@ export async function buildInteractiveDraftWorkbook(
 
   wsTrans.mergeCells('A2:O2');
   wsTrans.getCell('A2').value =
-    '86 dòng đầu: Đã chốt toàn bộ dự thảo & các ý kiến (HĐTNHN THPT 2t/tuần, Cô Giàu AI 9A8, Cô Thi 1 điểm THCS ĐBK từ T19, Thầy Cường phụ Anh Cô Tuyền) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức.';
+    '88 dòng đầu: Đã chốt PA A (giữ GK1 638,95t, Thơ Hóa 11CB1 T19 & HS12=24t, Thảo -15t, rút AI 7A8–7A9 về Tân Kiều, đổi AI 9A4↔9A6) • 60 dòng trống cuối: dự phòng sẵn Dropdown & công thức.';
   wsTrans.getCell('A2').font = { name: FONT_NAME, size: 9.5, italic: true, color: { argb: COLORS.MUTED } };
   wsTrans.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsTrans.getRow(2).height = 20;
@@ -1572,7 +1572,7 @@ export async function buildInteractiveDraftWorkbook(
 
   wsDash.mergeCells('A2:H2');
   wsDash.getCell('A2').value =
-    'Nền gốc: Đã chốt toàn bộ các điều chỉnh mới nhất (86 dòng điều chuyển, 0/101 GV thừa giờ, Công nghệ 12 không thi TN THPT -> Thầy Tùng tn=0). Mọi chỉ số tự nhảy 100% bằng công thức.';
+    'Nền gốc: Đã chốt PA A mới nhất (88 dòng điều chuyển, 0/101 GV thừa giờ, giữ nguyên GK1=638,95t, tổng HS12=514t, Thầy Tùng tn=0). Mọi chỉ số tự nhảy 100% bằng công thức.';
   wsDash.getCell('A2').font = { name: FONT_NAME, size: 10, italic: true, color: { argb: COLORS.MUTED } };
   wsDash.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLORS.SLATE_BG } };
   wsDash.getCell('A2').alignment = { vertical: 'middle', horizontal: 'center' };
@@ -1672,7 +1672,7 @@ export async function buildInteractiveDraftWorkbook(
 
   const guideLines = [
     '1. Chỉ sửa các ô nền XANH NHẠT (Dropdown chọn Lớp / Môn / GV giao / GV nhận / Từ–Đến tuần / Áp dụng ở cột D–I, K và Ghi chú cột O của "Điều chuyển"; và CK1/GK2/CK2/Phụ đạo HS12 ở "Coi KT & Phụ đạo HS12").',
-    '2. Đã chốt sẵn 86 dòng điều chuyển (gồm các điều chỉnh HĐTNHN THPT, Cô Giàu AI 9A8, Cô Thi từ T19 & 1 điểm THCS ĐBK, Thầy Cường phụ Anh Cô Tuyền) ở trạng thái "CÓ"; 60 dòng trống cuối bảng sẵn sàng thêm mới.',
+    '2. Đã chốt sẵn 88 dòng điều chuyển PA A (gồm Thơ Hóa 11CB1 T19, Thảo bỏ AI 9A3, rút AI 7A8–7A9 về Tân Kiều, đổi AI 9A4↔9A6) ở trạng thái "CÓ"; 60 dòng trống cuối bảng sẵn sàng thêm mới.',
     '3. Môn Công nghệ 12 KHÔNG thi tốt nghiệp THPT → Thầy Cao Văn Tùng đặt Phụ đạo HS12 = 0t và đã tự động cân bằng lại tiết coi KT (vẫn dưới trần 19t/đợt, 0/101 GV thừa giờ).',
     '4. Sheet "Phân công giảng dạy HK2" tự gom gọn môn–lớp bằng công thức (VD: GDTC: 6A1, 6A2, 6A3) ở Tuần 19 & Tuần 28, sẵn sàng lọc theo Tổ và in khổ A4 ngang.',
     '5. Toàn bộ ô công thức & sheet xem đã khóa bằng mật khẩu 68686868@# — chi tiết thao tác xem ngay tại tab đầu tiên "Hướng dẫn sử dụng".',

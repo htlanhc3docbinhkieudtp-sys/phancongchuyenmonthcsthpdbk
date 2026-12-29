@@ -227,16 +227,17 @@ export const OFFICIAL_TN_PERIODS: Record<string, number> = {
 };
 
 /**
- * Mức tối ưu Phụ đạo HS12 trong Bản Dự Thảo V5.2 (78 dòng | 0 / 101 GV thừa giờ):
+ * Mức tối ưu Phụ đạo HS12 trong Bản Dự Thảo PA A (88 dòng | 0 / 101 GV thừa giờ):
  * - Khống chế đúng trần theo suất gốc (≤ 24t cho GV 1 suất, ≤ 48t cho GV 2 suất — không ai vượt 48t)
- * - Giữ sạch 0 lớp AI/GDĐP liên trường cho GV dạy lớp 12 (Tới, Rỡ, Trang, Thùy, Sơn)
+ * - Giữ nguyên 100% tiết coi kiểm tra GK1 gốc (638,95t) — không hạ GK1 của bất kỳ GV nào
  * - Môn Công nghệ 12 KHÔNG thi tốt nghiệp THPT → Thầy Cao Văn Tùng (tch-khtn-5) = 0 tiết phụ đạo HS12
- * - Tổng quỹ 16 GV = 501 tiết (-99t / -16,5% so với 600t chính thức; bù bằng cân đối coi KT tự động)
+ * - Cô Phan Thị Ngọc Thơ (tch-khtn-7): nâng lên trần 24t nhờ chuyển sớm Hóa 11CB1 sang cô Kiều từ Tuần 19
+ * - Tổng quỹ 16 GV = 514 tiết (-86t / -14,3% so với 600t chính thức; bù bằng cân đối coi KT tự động)
  */
 export const DRAFT_OPTIMIZED_TN_PERIODS: Record<string, number> = {
-  'tch-khtn-7': 11,  // Phan Thị Ngọc Thơ (trần 24t)
-  'tch-v-1': 15,     // Tô Thị Lắm (trần 48t)
-  'tch-khtn-1': 1,   // Bùi Kim Huỳnh (trần 24t)
+  'tch-khtn-7': 24,  // Phan Thị Ngọc Thơ (nâng lên trần 24t sau khi chuyển sớm Hóa 11CB1 từ T19)
+  'tch-v-1': 15,     // Tô Thị Lắm (giữ nguyên GK1=9,1 & lớp dạy; CK=0/0/0 -> tối đa 15t)
+  'tch-khtn-1': 1,   // Bùi Kim Huỳnh (giữ nguyên GK1=12,4 & lớp dạy; CK=0/0/0 -> tối đa 1t)
   'tch-v-5': 42,     // Lê Thị Mỹ Ny (trần 48t)
   'tch-ls-2': 24,    // Trịnh Văn Sơn (rút khỏi 12CB5 AI, trần 24t)
   'tch-ls-4': 48,    // Nguyễn Thị Bé Trang (trần 48t)
