@@ -3190,59 +3190,61 @@ function buildReconciliationSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePla
 
 function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedulePlan) {
   const ws = wb.addWorksheet('Phan_Cong_Coi_KT_CK1');
-  setupA4Print(ws, true); // A4 ngang để hiển thị rõ cột Chi tiết lịch coi thi
+  setupA4Print(ws, true); // A4 ngang để hiển thị rõ đủ 5 cột
 
-  // 4 cột gọn: A: STT | B: Họ và tên | C: Số phòng coi | D: Chi tiết lịch coi thi (Buổi, ngày, môn)
+  // 5 cột gọn: A: STT | B: Họ và tên | C: Số phòng coi | D: Số tiết coi | E: Chi tiết lịch coi thi
   ws.columns = [
     { width: 6 },
-    { width: 30 },
-    { width: 13 },
+    { width: 28 },
+    { width: 14 },
+    { width: 14 },
     { width: 68 },
   ];
 
-  // Header hành chính chuẩn A:B | C:D
-  ws.mergeCells('A1:B1');
+  // Header hành chính chuẩn A:C (rộng 48 -> không bao giờ khuất tên trường) | D:E (rộng 82)
+  ws.mergeCells('A1:C1');
   ws.getCell('A1').value = 'SỞ GDĐT TỈNH ĐỒNG THÁP';
   ws.getCell('A1').font = { name: 'Times New Roman', size: 11, bold: false };
   ws.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('A2:B2');
+  ws.mergeCells('A2:C2');
   ws.getCell('A2').value = 'TRƯỜNG THCS VÀ THPT ĐỐC BINH KIỀU';
   ws.getCell('A2').font = { name: 'Times New Roman', size: 11, bold: true };
-  ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell('A2').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
 
-  ws.mergeCells('C1:D1');
-  ws.getCell('C1').value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
-  ws.getCell('C1').font = { name: 'Times New Roman', size: 11, bold: true };
-  ws.getCell('C1').alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.mergeCells('D1:E1');
+  ws.getCell('D1').value = 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM';
+  ws.getCell('D1').font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell('D1').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.mergeCells('C2:D2');
-  ws.getCell('C2').value = 'Độc lập - Tự do - Hạnh phúc';
-  ws.getCell('C2').font = { name: 'Times New Roman', size: 11, bold: true, underline: true };
-  ws.getCell('C2').alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.mergeCells('D2:E2');
+  ws.getCell('D2').value = 'Độc lập - Tự do - Hạnh phúc';
+  ws.getCell('D2').font = { name: 'Times New Roman', size: 11, bold: true, underline: true };
+  ws.getCell('D2').alignment = { horizontal: 'center', vertical: 'middle' };
 
-  ws.getRow(1).height = 18;
-  ws.getRow(2).height = 18;
+  ws.getRow(1).height = 19;
+  ws.getRow(2).height = 20;
   ws.getRow(3).height = 10;
 
-  ws.mergeCells('A4:D4');
+  ws.mergeCells('A4:E4');
   ws.getCell('A4').value = 'PHÂN CÔNG COI KIỂM TRA CUỐI KỲ 1';
   ws.getCell('A4').font = { name: 'Times New Roman', size: 14, bold: true, color: { argb: 'FF0F172A' } };
   ws.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(4).height = 26;
 
-  ws.mergeCells('A5:D5');
+  ws.mergeCells('A5:E5');
   ws.getCell('A5').value = `Năm học ${plan.academicYear}`;
   ws.getCell('A5').font = { name: 'Times New Roman', size: 11, italic: true, color: { argb: 'FF334155' } };
   ws.getCell('A5').alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(5).height = 19;
   ws.getRow(6).height = 8;
 
-  // Header bảng gọn gồm 4 cột: STT | Họ và tên | Số phòng coi | Chi tiết lịch coi thi (Buổi, ngày, môn)
+  // Header bảng gọn gồm 5 cột: STT | Họ và tên | Số phòng coi | Số tiết coi | Chi tiết lịch coi thi (Buổi, ngày, môn)
   const headers = [
     'STT',
     'Họ và tên',
     'Số phòng coi',
+    'Số tiết coi',
     'Chi tiết lịch coi thi (Buổi, ngày, môn)',
   ];
   headers.forEach((h, i) => {
@@ -3264,13 +3266,14 @@ function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedu
 
     // 1 hàng ngang gom chung Điểm trường (không lặp lại từng dòng)
     const campusTotalRooms = audits.reduce((sum, a) => sum + a.roomCount + a.hallwayCount, 0);
-    ws.mergeCells(r, 1, r, 4);
+    const campusTotalPeriods = Math.round(audits.reduce((sum, a) => sum + a.assignedPeriods, 0) * 100) / 100;
+    ws.mergeCells(r, 1, r, 5);
     const banner = ws.getCell(r, 1);
-    banner.value = `${cp.campusLabel} (${audits.length} giáo viên • ${campusTotalRooms} lượt phòng coi)`;
+    banner.value = `${cp.campusLabel} (${audits.length} giáo viên • ${campusTotalRooms} lượt phòng coi • ${campusTotalPeriods} tiết)`;
     banner.font = { name: 'Times New Roman', size: 10.5, bold: true, color: { argb: 'FF1E3A8A' } };
     banner.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
     banner.alignment = { horizontal: 'left', vertical: 'middle', indent: 1 };
-    for (let c = 1; c <= 4; c++) applyThinBorder(ws.getCell(r, c), 'FF94A3B8');
+    for (let c = 1; c <= 5; c++) applyThinBorder(ws.getCell(r, c), 'FF94A3B8');
     ws.getRow(r).height = 22;
     r++;
 
@@ -3281,7 +3284,8 @@ function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedu
       ws.getCell(r, 1).value = idx + 1;
       ws.getCell(r, 2).value = a.teacherName;
       ws.getCell(r, 3).value = a.roomCount + a.hallwayCount;
-      ws.getCell(r, 4).value = detail;
+      ws.getCell(r, 4).value = a.assignedPeriods;
+      ws.getCell(r, 5).value = detail;
 
       const wrappedLineCount = lines.reduce(
         (sum, line) => sum + Math.max(1, Math.ceil(line.length / 86)),
@@ -3289,16 +3293,16 @@ function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedu
       );
       ws.getRow(r).height = Math.max(20, wrappedLineCount * 14.5 + 8);
 
-      for (let c = 1; c <= 4; c++) {
+      for (let c = 1; c <= 5; c++) {
         const cell = ws.getCell(r, c);
         cell.font = {
           name: 'Times New Roman',
-          size: c === 4 ? 9.5 : 10,
-          bold: c === 2 || c === 3,
+          size: c === 5 ? 9.5 : 10,
+          bold: c === 2 || c === 3 || c === 4,
           color: { argb: 'FF0F172A' },
         };
         cell.alignment = {
-          horizontal: c === 2 || c === 4 ? 'left' : 'center',
+          horizontal: c === 2 || c === 5 ? 'left' : 'center',
           vertical: 'middle',
           wrapText: true,
           indent: c === 2 ? 1 : 0,
@@ -3319,24 +3323,24 @@ function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedu
   const yearMatch = (plan.academicYear || '').match(/\d{4}/);
   const signYear = yearMatch ? yearMatch[0] : String(new Date().getFullYear());
 
-  // Dòng ngày tháng năm (căn giữa trong cột D - bên phải)
-  ws.getCell(r, 4).value = `Đốc Binh Kiều, ngày ... tháng ... năm ${signYear}`;
-  ws.getCell(r, 4).font = { name: 'Times New Roman', size: 11, italic: true };
-  ws.getCell(r, 4).alignment = { horizontal: 'center', vertical: 'middle' };
+  // Dòng ngày tháng năm (căn giữa trong cột E - bên phải)
+  ws.getCell(r, 5).value = `Đốc Binh Kiều, ngày ... tháng ... năm ${signYear}`;
+  ws.getCell(r, 5).font = { name: 'Times New Roman', size: 11, italic: true };
+  ws.getCell(r, 5).alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(r).height = 20;
   r++;
 
   // KT. HIỆU TRƯỞNG
-  ws.getCell(r, 4).value = 'KT. HIỆU TRƯỞNG';
-  ws.getCell(r, 4).font = { name: 'Times New Roman', size: 11, bold: true };
-  ws.getCell(r, 4).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell(r, 5).value = 'KT. HIỆU TRƯỞNG';
+  ws.getCell(r, 5).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 5).alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(r).height = 19;
   r++;
 
   // PHÓ HIỆU TRƯỞNG
-  ws.getCell(r, 4).value = 'PHÓ HIỆU TRƯỞNG';
-  ws.getCell(r, 4).font = { name: 'Times New Roman', size: 11, bold: true };
-  ws.getCell(r, 4).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell(r, 5).value = 'PHÓ HIỆU TRƯỞNG';
+  ws.getCell(r, 5).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 5).alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(r).height = 19;
   r++;
 
@@ -3347,9 +3351,9 @@ function buildTeacherAnnouncementSheet(wb: ExcelJS.Workbook, plan: Ck1FullSchedu
   }
 
   // Họ tên người ký
-  ws.getCell(r, 4).value = 'Nguyễn Minh Trí';
-  ws.getCell(r, 4).font = { name: 'Times New Roman', size: 11, bold: true };
-  ws.getCell(r, 4).alignment = { horizontal: 'center', vertical: 'middle' };
+  ws.getCell(r, 5).value = 'Nguyễn Minh Trí';
+  ws.getCell(r, 5).font = { name: 'Times New Roman', size: 11, bold: true };
+  ws.getCell(r, 5).alignment = { horizontal: 'center', vertical: 'middle' };
   ws.getRow(r).height = 22;
 }
 
